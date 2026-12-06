@@ -1,0 +1,130 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { initialState, useJourney, snapshot, graphHeadIndex } from './store'
+
+const st = () => useJourney.getState()
+beforeEach(() => useJourney.setState({ ...initialState(), settings: { ...initialState().settings, reducedMotion: false } }))
+
+describe('journey store', () => {
+  it('starts on landing', () => {
+    expect(st().phase).toBe('landing')
+    expect(st().completed).toEqual([])
+  })
+
+  it('begin -> genesis 0a, advance through 0h into the graph', () => {
+    st().begin()
+    expect(st().phase).toBe('genesis')
+    expect(st().genesisStep).toBe(0)
+    for (let i = 0; i < 7; i++) st().advanceGenesis()
+    expect(st().genesisStep).toBe(7)
+    st().advanceGenesis()
+    expect(st().phase).toBe('graph')
+  })
+
+  it('skipIntro jumps to graph and back() restores genesis', () => {
+    st().begin()
+    st().setGenesisStep(3)
+    st().skipIntro()
+    expect(st().phase).toBe('graph')
+    st().back()
+    expect(st().phase).toBe('genesis')
+    expect(st().genesisStep).toBe(3)
+  })
+
+  it('enterScene sets start variant, resets settled, bumps epoch', () => {
+    st().enterGraph()
+    const e = st().epoch
+    st().enterScene(1)
+    expect(st().phase).toBe('scene')
+    expect(st().sceneId).toBe(1)
+    expect(st().stage[1]).toBe('start')
+    expect(st().epoch).toBe(e + 1)
+    expect(st().settled).toBe(false)
+  })
+
+  it('stage variants are per scene', () => {
+    st().enterScene(2)
+    st().setStage(2, 'acting')
+    st().enterScene(3)
+    expect(st().stage[2]).toBe('acting')
+    expect(st().stage[3]).toBe('start')
+  })
+
+  it('completeScene marks settled and is idempotent', () => {
+    st().enterScene(1)
+    st().completeScene(1)
+    st().completeScene(1)
+    expect(st().completed).toEqual([1])
+    expect(st().settled).toBe(true)
+  })
+
+  it('nextScene advances, and from scene 9 goes to reveal', () => {
+    st().enterScene(1)
+    st().nextScene()
+    expect(st().sceneId).toBe(2)
+    expect(st().completed).toContain(1)
+    st().enterScene(9)
+    st().nextScene()
+    expect(st().phase).toBe('reveal')
+  })
+
+  it('againScene remounts without leaving the scene', () => {
+    st().enterScene(4)
+    st().setStage(4, 'consequence')
+    st().completeScene(4)
+    const e = st().epoch
+    st().againScene()
+    expect(st().sceneId).toBe(4)
+    expect(st().stage[4]).toBe('start')
+    expect(st().settled).toBe(false)
+    expect(st().epoch).toBe(e + 1)
+    expect(st().completed).toContain(4)
+  })
+
+  it('back() pops history; no-op when empty', () => {
+    const before = snapshot(st())
+    st().back()
+    expect(snapshot(st())).toEqual(before)
+    st().enterGraph()
+    st().enterScene(5)
+    st().backToGraph()
+    st().back()
+    expect(st().phase).toBe('scene')
+    expect(st().sceneId).toBe(5)
+  })
+
+  it('pause only applies in interactive phases and closing pause closes settings', () => {
+    st().setPaused(true)
+    expect(st().paused).toBe(false)
+    st().enterScene(1)
+    st().setPaused(true)
+    expect(st().paused).toBe(true)
+    st().setSettingsOpen(true)
+    st().setPaused(false)
+    expect(st().settingsOpen).toBe(false)
+  })
+
+  it('settings toggles', () => {
+    st().setSetting('reducedMotion', true)
+    expect(st().settings.reducedMotion).toBe(true)
+    st().setSetting('graphLabels', true)
+    expect(st().settings.graphLabels).toBe(true)
+  })
+
+  it('restartJourney clears progress; exitToLanding keeps settings', () => {
+    st().enterScene(1)
+    st().completeScene(1)
+    st().setSetting('sound', true)
+    st().restartJourney()
+    expect(st().completed).toEqual([])
+    expect(st().phase).toBe('graph')
+    st().exitToLanding()
+    expect(st().phase).toBe('landing')
+    expect(st().settings.sound).toBe(true)
+  })
+
+  it('graphHeadIndex follows completion count, capped', () => {
+    expect(graphHeadIndex([])).toBe(0)
+    expect(graphHeadIndex([1, 2, 3])).toBe(3)
+    expect(graphHeadIndex([1, 2, 3, 4, 5, 6, 7, 8, 9])).toBe(8)
+  })
+})

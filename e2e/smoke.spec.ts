@@ -1,0 +1,104 @@
+import { expect, test } from '@playwright/test'
+
+type Dbg = { phase: string; genesisStep: string; sceneId: number | null; completed: number[]; paused: boolean }
+const dbg = (page: import('@playwright/test').Page) => page.evaluate(() => (window as unknown as { __IT_DEBUG: Dbg }).__IT_DEBUG)
+
+test('landing -> genesis -> skip intro -> graph -> scene 1 -> back to graph', async ({ page }) => {
+  const errors: string[] = []
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text())
+  })
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
+
+  await page.goto('/?test')
+  await expect(page.getByTestId('canvas')).toBeVisible()
+  await expect(page.locator('canvas')).toHaveCount(1)
+  await expect(page.getByTestId('begin')).toBeVisible()
+  expect((await dbg(page)).phase).toBe('landing')
+
+  // Scope: no About / Process anywhere
+  await expect(page.getByText(/About the group|Process/i)).toHaveCount(0)
+
+  await page.getByTestId('begin').click()
+  await expect(page.getByTestId('genesis-ui')).toBeVisible()
+  expect((await dbg(page)).phase).toBe('genesis')
+  expect((await dbg(page)).genesisStep).toBe('0a')
+
+  await page.getByTestId('skip-intro').click()
+  await expect(page.getByTestId('graph-ui')).toBeVisible()
+  expect((await dbg(page)).phase).toBe('graph')
+
+  const node = page.getByTestId('node-1')
+  await expect(node).toBeVisible()
+  const box = await node.boundingBox()
+  expect(box!.width).toBeGreaterThanOrEqual(44)
+  expect(box!.height).toBeGreaterThanOrEqual(44)
+  await node.click()
+
+  await expect(page.getByTestId('scene-ui')).toBeVisible()
+  await expect(page.getByTestId('narrative')).toContainText('A light at the edge of the night.')
+  expect(await dbg(page)).toMatchObject({ phase: 'scene', sceneId: 1 })
+
+  // pause overlay: Esc opens, Esc... Resume closes
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('pause-overlay')).toBeVisible()
+  await page.getByTestId('resume').click()
+  await expect(page.getByTestId('pause-overlay')).toHaveCount(0)
+
+  await page.getByTestId('back-to-graph').click()
+  await expect(page.getByTestId('graph-ui')).toBeVisible()
+  expect((await dbg(page)).phase).toBe('graph')
+
+  expect(errors, errors.join('\n')).toEqual([])
+})
+
+test('genesis plays through by touch and drag, then reaches the graph', async ({ page }) => {
+  await page.goto('/?test')
+  await page.getByTestId('begin').click()
+  // touch to wake (retry until the world has mounted its gesture handlers)
+  await expect
+    .poll(
+      async () => {
+        const step = (await dbg(page)).genesisStep
+        if (step === '0a') await page.mouse.click(720, 450)
+        return step
+      },
+      { timeout: 20_000, intervals: [400] },
+    )
+    .not.toBe('0a')
+  await expect.poll(async () => (await dbg(page)).genesisStep, { timeout: 15_000 }).toBe('0c')
+  await page.mouse.move(720, 450)
+  await page.mouse.down()
+  await page.mouse.move(720, 560, { steps: 8 })
+  await page.mouse.up()
+  await expect.poll(async () => (await dbg(page)).phase, { timeout: 30_000 }).toBe('graph')
+})
+
+test('keyboard: graph arrow navigation, N continues, G returns, reduce motion setting', async ({ page }) => {
+  await page.goto('/?test')
+  await page.getByTestId('begin').click()
+  await page.keyboard.press('Escape') // skip intro
+  await expect(page.getByTestId('graph-ui')).toBeVisible()
+  await page.getByTestId('node-1').focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByTestId('node-2')).toBeFocused()
+  await page.keyboard.press('Enter')
+  expect((await dbg(page)).sceneId).toBe(2)
+  await page.keyboard.press('n')
+  expect((await dbg(page)).sceneId).toBe(3)
+  await page.keyboard.press('g')
+  expect((await dbg(page)).phase).toBe('graph')
+  await page.getByTestId('graph-settings').click()
+  await page.getByTestId('setting-reducedMotion').click()
+  await expect(page.getByTestId('ui')).toHaveAttribute('data-reduced', 'true')
+})
+
+test('mobile viewport renders without overflow', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  const page = await ctx.newPage()
+  await page.goto('/?test')
+  await expect(page.getByTestId('begin')).toBeVisible()
+  const sw = await page.evaluate(() => document.documentElement.scrollWidth)
+  expect(sw).toBeLessThanOrEqual(390)
+  await ctx.close()
+})

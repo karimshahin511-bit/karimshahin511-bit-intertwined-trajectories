@@ -1,0 +1,150 @@
+import * as THREE from 'three'
+import { NOISE_GLSL } from './common.glsl'
+
+export const FIELD_MODE = { void: 0, genesis: 1, poster: 2, prismatic: 3 } as const
+export type FieldMode = keyof typeof FIELD_MODE
+export const MAX_FIELD_CHARS = 4
+
+const vert = /* glsl */ `
+varying vec2 vWorld;
+void main(){
+  vWorld = (modelMatrix * vec4(position, 1.0)).xy;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`
+
+/**
+ * Full-screen reactive light field.
+ *  - void:      #0a0a0c
+ *  - genesis:   indigo radial void (#525cb8) + wake light around the Pet
+ *  - poster:    the original Figma scene backdrop (video poster) with flow warp, pointer lens,
+ *               chromatic split and character light bounce
+ *  - prismatic: procedural blue / violet / amber band with chromatic soft blur (poster fallback)
+ * All positions are world units (= design px, origin frame centre, y up).
+ */
+const frag = /* glsl */ `
+precision highp float;
+varying vec2 vWorld;
+uniform float uTime; uniform float uMotion; uniform vec2 uView; uniform float uMode;
+uniform sampler2D uPoster; uniform float uPosterReady;
+uniform vec2 uPointer; uniform float uPointerStrength;
+uniform vec3 uChars[${MAX_FIELD_CHARS}]; uniform vec3 uCharCol[${MAX_FIELD_CHARS}];
+uniform float uEnergy; uniform float uEmotion; uniform float uDim; uniform float uOpacity;
+uniform vec3 uVoid;
+uniform vec2 uGenCentre; uniform float uGenVoid; uniform float uGenLight; uniform float uGenLightSize; uniform vec3 uGenInk; uniform vec3 uGenLightCol;
+uniform vec2 uBandShift;
+${NOISE_GLSL}
+
+vec3 prismatic(vec2 p, float t){
+  float x = p.x / 720.0;
+  float spine = -40.0 + 70.0 * sin(x * 1.4 + 0.6) - 60.0 * x + 14.0 * sin(t * 0.18 + x * 3.0);
+  spine += uBandShift.y;
+  float d = (p.y - spine) / 190.0;
+  float core = exp(-d * d * 1.6);
+  float wide = exp(-d * d * 0.28);
+  vec3 blue = vec3(0.56, 0.70, 1.00);
+  vec3 violet = vec3(0.64, 0.52, 0.96);
+  vec3 amber = vec3(1.00, 0.70, 0.40);
+  float hueT = smoothstep(-0.9, 1.0, x + uBandShift.x);
+  vec3 band = mix(mix(blue, violet, smoothstep(0.0, 0.5, hueT)), amber, smoothstep(0.45, 1.0, hueT));
+  // chromatic fringe: slight vertical offset per channel
+  float dr = (p.y - spine - 9.0) / 190.0; float db = (p.y - spine + 9.0) / 190.0;
+  vec3 fringe = vec3(exp(-dr*dr*1.6), core, exp(-db*db*1.6));
+  vec3 c = vec3(0.045, 0.05, 0.065) + band * (fringe * 0.78 + wide * 0.16);
+  c += vec3(0.05, 0.045, 0.03) * (1.0 - smoothstep(-1.0, 0.2, x));
+  return c;
+}
+
+void main(){
+  vec2 p = vWorld;
+  float t = uTime;
+  vec3 col = uVoid;
+
+  if (uMode > 0.5 && uMode < 1.5) {
+    float d = length(p - uGenCentre);
+    float ink = 1.0 - smoothstep(300.0, 700.0, d);
+    col = mix(uVoid, uGenInk, clamp(uGenVoid * 1.43 * ink, 0.0, 1.0));
+    float sig = max(1.0, uGenLightSize * 0.255);
+    float l = exp(-pow(d / sig, 3.0)) * uGenLight / 0.95;
+    col += uGenLightCol * l;
+    col += vec3(0.01) * (fbm(p * 0.01 + t * 0.03 * uMotion) - 0.5) * uGenLight;
+  } else if (uMode > 1.5) {
+    vec2 uv;
+    float va = uView.x / uView.y; float ta = 16.0 / 9.0;
+    vec2 q = p / uView;
+    uv = va > ta ? vec2(q.x, q.y * ta / va) : vec2(q.x * va / ta, q.y);
+    uv += 0.5;
+    float m = uMotion;
+    vec2 w = vec2(fbm(p * 0.0016 + t * 0.05), fbm(p * 0.0016 + 31.7 - t * 0.04)) - 0.5;
+    uv += w * 0.016 * m * (0.6 + uEnergy);
+    vec2 dp = p - uPointer;
+    float f = exp(-dot(dp, dp) / (2.0 * 280.0 * 280.0));
+    uv -= normalize(dp + 1e-3) * f * 0.0055 * uPointerStrength * m;
+    vec3 c;
+    if (uMode < 2.5 && uPosterReady > 0.5) {
+      float ca = 0.0016 * (0.4 + uEnergy * 1.6) * m;
+      vec2 dir = normalize(p + 1e-3);
+      vec2 o = dir * ca * vec2(1.0, va);
+      c = vec3(texture2D(uPoster, uv + o).r, texture2D(uPoster, uv).g, texture2D(uPoster, uv - o).b);
+    } else {
+      c = prismatic(p, t);
+    }
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    c = mix(vec3(l), c, 0.78 + 0.45 * uEmotion);
+    c += vec3(0.05, 0.025, 0.0) * uEmotion;
+    col = c;
+  }
+
+  for (int i = 0; i < ${MAX_FIELD_CHARS}; i++) {
+    float s = uChars[i].z;
+    if (s > 0.001) {
+      float d = length(p - uChars[i].xy);
+      float g = exp(-d * d / (2.0 * 150.0 * 150.0));
+      col += uCharCol[i] * g * s * 0.16 * (0.7 + uEnergy * 0.8);
+    }
+  }
+  col *= 1.0 - uDim;
+  gl_FragColor = vec4(col, uOpacity);
+  #include <colorspace_fragment>
+}
+`
+
+export function createOpticalFieldMaterial() {
+  const chars = Array.from({ length: MAX_FIELD_CHARS }, () => new THREE.Vector3(0, 0, 0))
+  const cols = Array.from({ length: MAX_FIELD_CHARS }, () => new THREE.Color('#ffffff'))
+  const blank = new THREE.DataTexture(new Uint8Array([10, 10, 12, 255]), 1, 1)
+  blank.needsUpdate = true
+  return new THREE.ShaderMaterial({
+    vertexShader: vert,
+    fragmentShader: frag,
+    depthWrite: false,
+    depthTest: false,
+    transparent: true,
+    toneMapped: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uMotion: { value: 1 },
+      uView: { value: new THREE.Vector2(1440, 900) },
+      uMode: { value: FIELD_MODE.void },
+      uPoster: { value: blank },
+      uPosterReady: { value: 0 },
+      uPointer: { value: new THREE.Vector2(0, 0) },
+      uPointerStrength: { value: 0 },
+      uChars: { value: chars },
+      uCharCol: { value: cols },
+      uEnergy: { value: 0 },
+      uEmotion: { value: 0.4 },
+      uDim: { value: 0 },
+      uOpacity: { value: 1 },
+      uVoid: { value: new THREE.Color('#0a0a0c') },
+      uGenCentre: { value: new THREE.Vector2(0, 0) },
+      uGenVoid: { value: 0.12 },
+      uGenLight: { value: 0.15 },
+      uGenLightSize: { value: 260 },
+      uGenInk: { value: new THREE.Color('#525cb8') },
+      uGenLightCol: { value: new THREE.Color().setRGB(0.74, 0.8, 0.8) },
+      uBandShift: { value: new THREE.Vector2(0, 0) },
+    },
+  })
+}
+export type OpticalFieldMaterial = ReturnType<typeof createOpticalFieldMaterial>

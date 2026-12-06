@@ -1,0 +1,17 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="940" height="880" viewBox="0 0 940 880" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Spill" filter="url(#filter0_f_0_47)" style="mix-blend-mode:screen">
+<ellipse cx="470" cy="440" rx="380" ry="350" fill="url(#paint0_radial_0_47)"/>
+</g>
+<defs>
+<filter id="filter0_f_0_47" x="0" y="0" width="940" height="880" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="45" result="effect1_foregroundBlur_0_47"/>
+</filter>
+<radialGradient id="paint0_radial_0_47" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(470 440) scale(380 350)">
+<stop stop-color="#FF7366" stop-opacity="0.3"/>
+<stop offset="0.5" stop-color="#FF7366" stop-opacity="0.1"/>
+<stop offset="1" stop-color="#FF7366" stop-opacity="0"/>
+</radialGradient>
+</defs>
+</svg>

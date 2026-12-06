@@ -1,0 +1,16 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="582" height="200" viewBox="0 0 582 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Trajectory">
+<g id="Line / Self glow" opacity="0.25" filter="url(#filter0_f_0_52)">
+<path d="M11 180H571" stroke-width="10" stroke-linecap="round" stroke="#A9C7E8"/>
+</g>
+<path id="Line / Self" d="M11 180H571" stroke-width="3" stroke-linecap="round" stroke="#A9C7E8"/>
+<path id="Line / Self marker" opacity="0.8" d="M11 180H12M571 180H570M18 180H20M26 180H28M34 180H36M42 180H44M50 180H52M58 180H60M66 180H68M74 180H76M82 180H84M90 180H92M98 180H100M106 180H108M114 180H116M122 180H124M130 180H132M138 180H140M146 180H148M154 180H156M162 180H164M170 180H172M178 180H180M186 180H188M194 180H196M202 180H204M210 180H212M218 180H220M226 180H228M234 180H236M242 180H244M250 180H252M258 180H260M266 180H268M274 180H276M282 180H284M290 180H292M298 180H300M306 180H308M314 180H316M322 180H324M330 180H332M338 180H340M346 180H348M354 180H356M362 180H364M370 180H372M378 180H380M386 180H388M394 180H396M402 180H404M410 180H412M418 180H420M426 180H428M434 180H436M442 180H444M450 180H452M458 180H460M466 180H468M474 180H476M482 180H484M490 180H492M498 180H500M506 180H508M514 180H516M522 180H524M530 180H532M538 180H540M546 180H548M554 180H556M562 180H564" stroke-linecap="round" stroke="white"/>
+</g>
+<defs>
+<filter id="filter0_f_0_52" x="0" y="169" width="582" height="22" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="3" result="effect1_foregroundBlur_0_52"/>
+</filter>
+</defs>
+</svg>

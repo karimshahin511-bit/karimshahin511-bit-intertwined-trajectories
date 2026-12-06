@@ -1,0 +1,97 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Canvas, useThree } from '@react-three/fiber'
+import { PerformanceMonitor } from '@react-three/drei'
+import { EffectComposer, Bloom, Noise, Vignette } from '@react-three/postprocessing'
+import { BlendFunction } from 'postprocessing'
+import * as THREE from 'three'
+import { attachKeys, attachPointer } from './input'
+import { computeStage } from './stage'
+import { useStageMetrics } from './metrics'
+import { useJourney } from '../state/store'
+
+/**
+ * Display-referred colour: Figma composites in sRGB space, so the Canvas runs `legacy` + `linear`
+ * (colour management off, raw sRGB values end to end; textures are NoColorSpace). Blends/glows
+ * then match the design 1:1.
+ */
+
+/** Keeps the orthographic camera zoom and shared StageMetrics in sync with the canvas size. */
+function StageRig() {
+  const size = useThree((s) => s.size)
+  const camera = useThree((s) => s.camera)
+  const setMetrics = useStageMetrics((s) => s.set)
+  useEffect(() => {
+    const m = computeStage(size.width, size.height)
+    if (camera instanceof THREE.OrthographicCamera) {
+      camera.zoom = m.scale
+      camera.updateProjectionMatrix()
+    }
+    setMetrics(m)
+  }, [size.width, size.height, camera, setMetrics])
+  return null
+}
+
+function Post({ low }: { low: boolean }) {
+  const reduced = useJourney((s) => s.settings.reducedMotion)
+  return (
+    <EffectComposer multisampling={0} enableNormalPass={false}>
+      <Bloom mipmapBlur intensity={low ? 0.18 : 0.3} luminanceThreshold={0.9} luminanceSmoothing={0.2} radius={0.6} />
+      <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={reduced ? 0 : 0.025} />
+      <Vignette offset={0.45} darkness={0.2} />
+    </EffectComposer>
+  )
+}
+
+/**
+ * R3F canvas host: dpr clamp [1,2] adapted by PerformanceMonitor, ACES + sRGB output,
+ * orthographic camera (1 world unit = 1 design px), pointer/keys capture, visibility pause.
+ */
+export function Host({ children }: { children: ReactNode }) {
+  const wrap = useRef<HTMLDivElement>(null)
+  const [dpr, setDpr] = useState(1.5)
+  const [low, setLow] = useState(false)
+  const [visible, setVisible] = useState(typeof document === 'undefined' || !document.hidden)
+
+  useEffect(() => {
+    const el = wrap.current
+    if (!el) return
+    const offP = attachPointer(el)
+    const offK = attachKeys()
+    const vis = () => setVisible(!document.hidden)
+    document.addEventListener('visibilitychange', vis)
+    return () => {
+      offP()
+      offK()
+      document.removeEventListener('visibilitychange', vis)
+    }
+  }, [])
+
+  return (
+    <div ref={wrap} className="stage" data-testid="stage">
+      <Canvas
+        orthographic
+        linear
+        legacy
+        dpr={Math.min(2, Math.max(1, dpr))}
+        frameloop={visible ? 'always' : 'never'}
+        camera={{ position: [0, 0, 100], zoom: 1, near: 0.1, far: 1000 }}
+        gl={{ antialias: false, alpha: false, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, outputColorSpace: THREE.LinearSRGBColorSpace }}
+        onCreated={({ gl }) => gl.setClearColor('#0a0a0c')}
+        aria-hidden="true"
+        data-testid="canvas"
+      >
+        <StageRig />
+        <PerformanceMonitor
+          flipflops={3}
+          onChange={({ factor }) => setDpr(Math.round((1 + factor) * 4) / 4)}
+          onFallback={() => {
+            setDpr(1)
+            setLow(true)
+          }}
+        />
+        {children}
+        <Post low={low} />
+      </Canvas>
+    </div>
+  )
+}

@@ -1,0 +1,265 @@
+{
+ "_note": "get_motion_context(recursive) returned no animated nodes (nodes:[]) for Landing 10:1185; the desktop metadata has no hasMotion=true nodes. All motion is Figma PROTOTYPE behaviour (variant state machines + Smart Animate), recorded below.",
+ "durationsSeconds": {
+  "reducedMotionDissolve": 0.2,
+  "sceneDefault": 0.6,
+  "smartDefault": 0.6,
+  "breathIn": 4,
+  "breathOut": 6
+ },
+ "rule": "Every transition = IF reducedMotion -> DISSOLVE (0.2-0.6s, EASE_OUT) ELSE SMART_ANIMATE(easing, duration)",
+ "easings": {
+  "E_OUT": "ease-out",
+  "E_IN_AND_OUT": "ease-in-out",
+  "GENTLE": "Figma gentle spring preset (~0.8s)",
+  "QUICK": "Figma quick spring preset (~0.3s)",
+  "cubicBeziers": [
+   "[0.45,-0.2,0.2,1]",
+   "[0.5,0,0.75,0]",
+   "[0.65,0,0.35,1]",
+   "[0.23,-0.15,0.2,1]",
+   "[0.37,0,0.2,1]",
+   "[0.25,1,0.5,1]"
+  ]
+ },
+ "navigation": {
+  "landing->0a": "SA 1s E_IN_AND_OUT (dissolve .2 reduced)",
+  "0a->0b": "SA .9s E_OUT (dissolve .3)",
+  "0b->0c": "SA 1.2s E_IN_AND_OUT after 1.6s",
+  "0c->0d": "SA .6s E_OUT on drag",
+  "0d->0e": "auto 1.2s",
+  "0e->0f": "auto 1.2s",
+  "0f->0g": "SA 1.6s E_OUT after 1s",
+  "0g->0h": "SA 2.2s E_IN_AND_OUT after 2.6s",
+  "0h->graphIntro": "SA 1.6s E_IN_AND_OUT after .8s",
+  "skipIntro/Esc": "DISSOLVE .4 E_OUT",
+  "graph->scene": "DISSOLVE .6 (hotspot .4)",
+  "scene->scene (N/Continue)": "DISSOLVE .6",
+  "pause overlay": "DISSOLVE .2",
+  "scene Again": "DISSOLVE .2 or SA .6",
+  "ending->9b": "DISSOLVE 1",
+  "graph scroll": "SCROLL_ANIMATE .8s after .3s"
+ },
+ "loops": {
+  "auraBreath": {
+   "in": 4,
+   "out": 6,
+   "reduced": "opacity-only"
+  },
+  "lightField": {
+   "inOut": "1.8-2.2s ease-in-out after 0.01s timer"
+  },
+  "cuePulse": {
+   "dimBright": 1.4
+  },
+  "tipCue": {
+   "freq": "~0.3Hz",
+   "swell": 1.6
+  },
+  "ghostGesture": {
+   "waiting->a": 4,
+   "tap": 2,
+   "reduced": "holds phase a"
+  },
+  "hintDelayed": "shown after 9-12s, SA .6s ease-out",
+  "continueDwell": "12/15/20/45s variants"
+ },
+ "sceneStepTimers": {
+  "scene-1-encounter": {
+   "start->approach idle": 15,
+   "acting->consequence": 6,
+   "consequence->settled": 2.5
+  },
+  "scene-2-curiosity": {
+   "rest->noticed": 4,
+   "near->met": 2.5,
+   "rushed->wary": 2,
+   "wary->settled": 3,
+   "stay->settled": 6,
+   "back->followed": 1.5,
+   "noticed->stay": 5,
+   "met/followed->settled": 3
+  },
+  "scene-3-connection": {
+   "held-1->held-2": 2.5,
+   "held-2->held-3": 2.5,
+   "woven->braid": 4,
+   "pulse->woven": 2.2,
+   "answered->settled": 3,
+   "loose->settled": 6,
+   "touch->settled": 15
+  },
+  "scene-4-uncertainty": {
+   "tangle decay": 4,
+   "breathe->clear": 6,
+   "clear->reply": 3.5,
+   "reply->settled": 2,
+   "followed->reply": 2.5,
+   "away->diverge/reject": 3,
+   "diverge/reject->settled": 3
+  },
+  "scene-5-rejection": {
+   "start idle->alt": 8,
+   "acting->consequence": 1.2,
+   "alt->consequence": 1.5,
+   "consequence->settled": 2.5,
+   "dissipating": 3
+  },
+  "scene-6-withdrawal": {
+   "idle hint": 4,
+   "acting->acting-2": 4,
+   "acting-2->consequence": 4,
+   "alt->start": 3,
+   "consequence->settled": 3
+  },
+  "scene-7-real-meeting": {
+   "start idle->alt": 6,
+   "alt->meet": 7,
+   "hold->consequence": 2,
+   "consequence->settled": 2
+  },
+  "scene-8-shared-moments": {
+   "call->start": 1,
+   "beads sequence": 1.2,
+   "echo->start": 3,
+   "draw start->acting-1": 4,
+   "consequence->settled": 2.5
+  }
+ },
+ "smartAnimateSteps": {
+  "scene-1-encounter start->approach": "0.8s GENTLE",
+  "click Pet pulse": "0.3s QUICK",
+  "scene-3 held-1->held-2": "1.2s [0.65,0,0.35,1]",
+  "scene-5 start->acting": "0.8s GENTLE",
+  "scene-5 alt": "1.4s [0.5,0,0.75,0]",
+  "scene-8 call": "0.35s [0.23,-0.15,0.2,1]",
+  "scene-9 pos step": "0.6s [0.37,0,0.2,1]",
+  "scene-9 arrive": "1.6s [0.25,1,0.5,1]",
+  "'-arrive' variants": "0.01s timer into smart-animate 0.8-1.6s"
+ },
+ "emotionCurve": {
+  "source": "Journey page 1:5 frame 12:5, vector 12:6 at (210,226) size 2400x208, stroke #a9c7e8 w3",
+  "vectorPath": "M 0 169 C 100 169 200 208 300 208 C 400 208 500 143 600 143 C 700 143 800 104 900 104 C 1000 104 1100 52 1200 52 C 1300 52 1400 13 1500 13 C 1600 13 1700 130 1800 130 C 1900 130 2000 26 2100 26 C 2200 26 2300 0 2400 0",
+  "anchorPoints": [
+   {
+    "index": 0,
+    "scene": "Scene 0 Rejection",
+    "journeyXY": [
+     210,
+     395
+    ],
+    "vectorXY": [
+     0,
+     169
+    ],
+    "level": 0.188
+   },
+   {
+    "index": 1,
+    "scene": "Scene 1 Withdrawal",
+    "journeyXY": [
+     510,
+     434
+    ],
+    "vectorXY": [
+     300,
+     208
+    ],
+    "level": 0.0
+   },
+   {
+    "index": 2,
+    "scene": "Scene 2 Encounter",
+    "journeyXY": [
+     810,
+     369
+    ],
+    "vectorXY": [
+     600,
+     143
+    ],
+    "level": 0.312
+   },
+   {
+    "index": 3,
+    "scene": "Scene 3 Curiosity",
+    "journeyXY": [
+     1110,
+     330
+    ],
+    "vectorXY": [
+     900,
+     104
+    ],
+    "level": 0.5
+   },
+   {
+    "index": 4,
+    "scene": "Scene 4 Connection",
+    "journeyXY": [
+     1410,
+     278
+    ],
+    "vectorXY": [
+     1200,
+     52
+    ],
+    "level": 0.75
+   },
+   {
+    "index": 5,
+    "scene": "Scene 5 Shared moments",
+    "journeyXY": [
+     1710,
+     239
+    ],
+    "vectorXY": [
+     1500,
+     13
+    ],
+    "level": 0.938
+   },
+   {
+    "index": 6,
+    "scene": "Scene 6 Uncertainty",
+    "journeyXY": [
+     2010,
+     356
+    ],
+    "vectorXY": [
+     1800,
+     130
+    ],
+    "level": 0.375
+   },
+   {
+    "index": 7,
+    "scene": "Scene 7 Real meeting",
+    "journeyXY": [
+     2310,
+     252
+    ],
+    "vectorXY": [
+     2100,
+     26
+    ],
+    "level": 0.875
+   },
+   {
+    "index": 8,
+    "scene": "Scene 8 Ending",
+    "journeyXY": [
+     2610,
+     226
+    ],
+    "vectorXY": [
+     2400,
+     0
+    ],
+    "level": 1.0
+   }
+  ],
+  "note": "level 0 = lowest (y=208), 1 = highest (y=0). Anchors are 300 apart in x; scenes in Figma numeric order 0..8 (not prototype order)."
+ },
+ "rawScreenshotsNote": "No keyframe tracks exist in the file."
+}

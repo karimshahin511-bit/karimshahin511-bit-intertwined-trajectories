@@ -1,0 +1,1299 @@
+{
+ "_note": "Order = prototype/roadmap order on desktop (Graph Intro -> Encounter ... Rejection -> Withdrawal -> Real meeting -> Shared moments -> Ending). Journey page labels these with older Figma 'Scene N' numbers (figmaScene). Layout 'norm' = x/1440, y/900 of the full frame; stage coords given in raw form are relative to the Stage instance at (0,40) 1440x760. Narrative lines are hidden text layers; show one per step. Backgrounds are VIDEO fills (not retrievable); poster PNGs provided.",
+ "frameSize": [
+  1440,
+  900
+ ],
+ "stageInstance": [
+  0,
+  40,
+  1440,
+  760
+ ],
+ "commonSceneControls": {
+  "pause": {
+   "px": [
+    1296,
+    8,
+    84,
+    44
+   ],
+   "norm": [
+    0.9,
+    0.0089,
+    0.0583,
+    0.0489
+   ]
+  },
+  "backToGraph": {
+   "px": [
+    60,
+    828,
+    136,
+    44
+   ],
+   "norm": [
+    0.0417,
+    0.92,
+    0.0944,
+    0.0489
+   ]
+  },
+  "continueDwellSlot": {
+   "px": [
+    1144,
+    828,
+    104,
+    44
+   ],
+   "norm": [
+    0.7944,
+    0.92,
+    0.0722,
+    0.0489
+   ]
+  },
+  "forwardSlot": {
+   "px": [
+    1276,
+    828,
+    104,
+    44
+   ],
+   "norm": [
+    0.8861,
+    0.92,
+    0.0722,
+    0.0489
+   ]
+  },
+  "again": {
+   "px": [
+    1183,
+    828,
+    81,
+    44
+   ],
+   "norm": [
+    0.8215,
+    0.92,
+    0.0563,
+    0.0489
+   ]
+  },
+  "keys": {
+   "Esc": "Pause overlay (DISSOLVE .2)",
+   "G": "Graph (settled=false, DISSOLVE .6)",
+   "N": "next scene (DISSOLVE .6)",
+   "R": "Again (relay frame)"
+  },
+  "note": "Control y values are screen coords on the 1440x900 frame: Pause (1296,8), Back to graph (60,828), Forward/Continue (1276,828)"
+ },
+ "commonSceneFrame": {
+  "bgRect": [
+   0,
+   0,
+   1440,
+   900
+  ],
+  "textScrim": "linear gradient rect (0,480,1440,420) #0a0a0c alpha 0 / .52 @.55 / .7 @1",
+  "narrativeText": {
+   "pos": [
+    80,
+    584
+   ],
+   "size": [
+    560,
+    31
+   ],
+   "font": "Inter Medium 24 white@0.95"
+  },
+  "onEnter": "after 0.01s SET currentScene=N; SET settled=false",
+  "continueRule": "settled=true (set by stage timer) reveals Forward/Continue after 4s check (wait-1 -> wait-2); Continue slot dwell timer variants 12/15/20/45s; Continue never pulses"
+ },
+ "scenes": [
+  {
+   "id": "landing",
+   "order": -2,
+   "frame": "10:1185",
+   "title": "Landing",
+   "copy": [
+    "Intertwined Trajectories",
+    "Skip to content",
+    "Begin",
+    "Reduce motion",
+    "Experience | Graph | About the group | Process"
+   ],
+   "layout": {
+    "aura": {
+     "px": [
+      560,
+      290,
+      320,
+      320
+     ],
+     "norm": [
+      0.3889,
+      0.3222,
+      0.2222,
+      0.3556
+     ]
+    },
+    "touchRing": {
+     "px": [
+      638.1,
+      368.1,
+      163.8,
+      163.8
+     ],
+     "norm": [
+      0.4431,
+      0.409,
+      0.1138,
+      0.182
+     ]
+    },
+    "pet": {
+     "px": [
+      656,
+      386,
+      128,
+      128
+     ],
+     "norm": [
+      0.4556,
+      0.4289,
+      0.0889,
+      0.1422
+     ]
+    },
+    "title": {
+     "px": [
+      582.5,
+      225,
+      0,
+      0
+     ],
+     "norm": [
+      0.4045,
+      0.25,
+      0.0,
+      0.0
+     ]
+    },
+    "begin": {
+     "px": [
+      679.5,
+      648,
+      81,
+      44
+     ],
+     "norm": [
+      0.4719,
+      0.72,
+      0.0563,
+      0.0489
+     ]
+    },
+    "reduceMotion": {
+     "px": [
+      60,
+      796,
+      144,
+      44
+     ],
+     "norm": [
+      0.0417,
+      0.8844,
+      0.1,
+      0.0489
+     ]
+    },
+    "skipToContent": {
+     "px": [
+      60,
+      68,
+      0,
+      0
+     ],
+     "norm": [
+      0.0417,
+      0.0756,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "colors": {
+    "bg": "#0a0a0c",
+    "aura": "radial #a8c7e8@0.35 -> 0, stroke #a9c7e8@0.5 w1.6",
+    "touchRing": "white w1.3 @0.6"
+   },
+   "mechanic": "Click Begin / click Pet / Enter / nav Experience -> 0a Origin (smart-animate 1s E_IN_AND_OUT; reduced: dissolve .2). Aura loops breath (4s in, 6s out). Reduce motion toggles reducedMotion variable.",
+   "minDwell": 0,
+   "assets": [
+    "characters/pet-neutral.svg",
+    "components/aura-breath-in-default.svg",
+    "components/touch-ring-visible.svg"
+   ]
+  },
+  {
+   "id": "genesis-0a",
+   "order": -1.8,
+   "frame": "179:3484",
+   "title": "0a Origin",
+   "copy": {
+    "instruction": "Touch to wake",
+    "narrative": "Before anything: a small light, asleep."
+   },
+   "stage": {
+    "pet": {
+     "px": [
+      656,
+      386,
+      128,
+      128
+     ],
+     "norm": [
+      0.4556,
+      0.4289,
+      0.0889,
+      0.1422
+     ]
+    },
+    "petOpacity": 0.35,
+    "voidOpacity": 0.12,
+    "lightPet": [
+     590,
+     320,
+     260
+    ],
+    "lightPetOpacity": 0.15,
+    "hitAwaken": [
+     550,
+     280,
+     340,
+     340
+    ]
+   },
+   "mechanic": "Tap/Enter/Space/mouse-down on Awaken hit -> 0b (SA .9s E_OUT). After 5s idle -> '0a Origin hint' 179:3562 (hint text visible, Awaken rings, Pet opacity .42).",
+   "controls": [
+    "Skip intro (1289,816,91x44, opacity .5) -> Graph Intro, Esc same"
+   ],
+   "minDwell": 0
+  },
+  {
+   "id": "genesis-0b",
+   "order": -1.7,
+   "frame": "179:3640",
+   "title": "0b Awakening",
+   "copy": {
+    "narrative": "It wakes. Its light opens outward."
+   },
+   "stage": {
+    "pet": [
+     650,
+     380,
+     140
+    ],
+    "lightPet": [
+     400,
+     130,
+     640
+    ],
+    "lightPetOpacity": 0.95,
+    "voidOpacity": 0.35
+   },
+   "mechanic": "auto 1.6s -> 0c (SA 1.2s E_IN_AND_OUT)"
+  },
+  {
+   "id": "genesis-0c",
+   "order": -1.6,
+   "frame": "179:3717",
+   "title": "0c Emergence",
+   "copy": {
+    "instruction": "Drag down",
+    "narrative": "A thread of light slips out beneath it."
+   },
+   "stage": {
+    "pet": [
+     656,
+     386,
+     128
+    ],
+    "tip": [
+     713.45,
+     541
+    ],
+    "tipOpacity": 0.9,
+    "trajectoryClipHeight": 108,
+    "hitDraw": [
+     420,
+     330,
+     600,
+     560
+    ]
+   },
+   "mechanic": "Drag down (or click/Enter/Space/Down arrow) -> 0d (SA .6s E_OUT). 9s idle -> hint frame 179:3795 (instruction .75, cue .32)."
+  },
+  {
+   "id": "genesis-0d",
+   "order": -1.5,
+   "frame": "179:3873",
+   "title": "0d Trajectory 1",
+   "copy": {
+    "narrative": "Where it moves, the light stays."
+   },
+   "stage": {
+    "trajectoryFrame": [
+     -199,
+     142,
+     1845,
+     328
+    ],
+    "pet": [
+     664,
+     414,
+     112
+    ],
+    "lightPet": [
+     485,
+     235,
+     470
+    ]
+   },
+   "mechanic": "auto 1.2s or drag/click/Enter/Space/Down -> 0e"
+  },
+  {
+   "id": "genesis-0e",
+   "order": -1.4,
+   "frame": "179:3951",
+   "title": "0e Trajectory 2",
+   "copy": {
+    "narrative": "A path, drawn by moving."
+   },
+   "stage": {
+    "trajectoryFrame": [
+     -187.72,
+     -103.5,
+     1665,
+     573.5
+    ],
+    "pet": [
+     670,
+     420,
+     100
+    ],
+    "lightPet": [
+     500,
+     250,
+     440
+    ]
+   },
+   "mechanic": "auto 1.2s or drag/click/Enter/Space/Down -> 0f"
+  },
+  {
+   "id": "genesis-0f",
+   "order": -1.3,
+   "frame": "179:4029",
+   "title": "0f Trajectory 3",
+   "copy": {
+    "narrative": "The path bends toward something."
+   },
+   "stage": {
+    "trajectoryFrame": [
+     -144.6,
+     -289,
+     1485,
+     759
+    ],
+    "pet": [
+     674,
+     424,
+     92
+    ]
+   },
+   "mechanic": "auto 1s -> 0g (SA 1.6s E_OUT)"
+  },
+  {
+   "id": "genesis-0g",
+   "order": -1.2,
+   "frame": "179:4106",
+   "title": "0g Presence",
+   "copy": {
+    "narrative": "Another light, faint and violet, on its own course."
+   },
+   "stage": {
+    "graphWorld": [
+     -15,
+     -455.4,
+     1260,
+     8540
+    ],
+    "graphWorldOpacity": 0,
+    "lightOther": [
+     792.6,
+     128.2,
+     300
+    ],
+    "lightOtherOpacity": 0.3,
+    "otherHead": [
+     893.32,
+     228.92,
+     98.56
+    ],
+    "petHead": [
+     658.4,
+     408.4,
+     123.2
+    ]
+   },
+   "colors": {
+    "otherGlow": "#7a70d6@0.85 blur20",
+    "otherCore": "#e5e0ff",
+    "petGlow": "#bfd9ff@0.85",
+    "petCore": "#ffffff"
+   },
+   "mechanic": "auto 2.6s or Enter -> 0h (SA 2.2s E_IN_AND_OUT)"
+  },
+  {
+   "id": "genesis-0h",
+   "order": -1.1,
+   "frame": "179:4291",
+   "title": "0h Pullback",
+   "copy": {
+    "narrative": "The view widens: every path is part of one graph."
+   },
+   "stage": {
+    "graphWorld": [
+     235,
+     -156,
+     900,
+     6100
+    ],
+    "graphWorldOpacity": 0.9,
+    "otherHead": [
+     791,
+     400,
+     88
+    ],
+    "petHead": [
+     716,
+     461,
+     88
+    ],
+    "lightOther": [
+     715,
+     324,
+     240
+    ],
+    "lightPet": [
+     639,
+     384,
+     240
+    ]
+   },
+   "mechanic": "auto 0.8s or Enter -> Graph Intro 10:1186 (SA 1.6s E_IN_AND_OUT)",
+   "note": "All genesis frames: Esc / Skip intro -> Graph Intro (DISSOLVE .4). Pet shrinks 128->112->100->92 while Pet Line vector shrinks 1748->777 wide."
+  },
+  {
+   "id": "graph-intro",
+   "order": 0,
+   "frame": "10:1186",
+   "title": "Graph \u2014 Intro",
+   "copy": [
+    "Settings",
+    "Continue"
+   ],
+   "mechanic": "See graph.json statesAfterScene."
+  },
+  {
+   "id": "scene-1-encounter",
+   "order": 1,
+   "figmaScene": 2,
+   "frame": "10:1195",
+   "stageFrame": "10:1195",
+   "title": "1 Encounter",
+   "stage": {
+    "pet": {
+     "px": [
+      336,
+      263,
+      192,
+      192
+     ],
+     "norm": [
+      0.2333,
+      0.2922,
+      0.1333,
+      0.2133
+     ]
+    },
+    "other": {
+     "px": [
+      1260,
+      266,
+      56,
+      96
+     ],
+     "norm": [
+      0.875,
+      0.2956,
+      0.0389,
+      0.1067
+     ]
+    },
+    "hotspots": {
+     "back": [
+      60,
+      139,
+      240,
+      360
+     ],
+     "forward": [
+      564,
+      139,
+      300,
+      360
+     ],
+     "pet": [
+      300,
+      187,
+      264,
+      264
+     ]
+    }
+   },
+   "steps": [
+    "start",
+    "acting",
+    "alt",
+    "consequence",
+    "peek",
+    "approach",
+    "pulse"
+   ],
+   "narrative": {
+    "start": "A light at the edge of the night.",
+    "acting": "Someone. Cool, and moving on its own.",
+    "alt": "You turn away. Their light keeps its own course.",
+    "consequence": "Two lights, noticing each other."
+   },
+   "petStates": {
+    "start": "neutral",
+    "consequence": "curious (336,212)"
+   },
+   "mechanic": "Drag Pet toward Forward zone (or click Other / Enter) to approach; Left key or Back zone = turn away (alt: Pet to x=120). Hover Forward 0.15s -> peek. Click Pet -> pulse (SA .3 QUICK). 15s idle -> approach. acting: Other (779,178 112x192) ; 6s or Enter -> consequence (Pet curious (336,212), Other (1024,284)); 2.5s -> settled.",
+   "transitions": "start->approach SA .8 GENTLE",
+   "minDwell": 12,
+   "openDecision": "T2 \u00b7 T5",
+   "bg": "backgrounds/scene-1-encounter-video-poster.png (video fill not retrievable)"
+  },
+  {
+   "id": "scene-2-curiosity",
+   "order": 2,
+   "figmaScene": 3,
+   "frame": "10:1196",
+   "title": "2 Curiosity",
+   "stage": {
+    "pet": "270x270",
+    "other": "134x230 at ~(1013,30)",
+    "betweenGlow": {
+     "px": [
+      470,
+      130,
+      600,
+      280
+     ],
+     "norm": [
+      0.3264,
+      0.1444,
+      0.4167,
+      0.3111
+     ]
+    },
+    "betweenGlowStyle": "#a9c7e8@0.24 blur 70",
+    "pullField": "#c2c7ff blur 28",
+    "hotspots": {
+     "petHead": [
+      420,
+      220,
+      170,
+      160
+     ],
+     "back": [
+      290,
+      360,
+      160,
+      170
+     ]
+    }
+   },
+   "steps": [
+    "rest",
+    "near",
+    "wary",
+    "stay",
+    "back",
+    "met",
+    "met-slips",
+    "noticed",
+    "rushed",
+    "followed"
+   ],
+   "narrative": {
+    "rest": "Something draws the Pet closer.",
+    "near": "Closer. Violet light, cool to the touch.",
+    "noticed": "They notice. Their light pulls in a little.",
+    "stay": "You stayed. Their light turns, briefly, toward yours.",
+    "back": "You step away. The light between you thins.",
+    "met": "Their lights touch. Neither looks away.",
+    "met-slips": "It slips. They drift on their own course.",
+    "rushed": "Too fast. They draw back to keep their own light.",
+    "followed": "You stepped back. For once, they came closer.",
+    "wary": "Too fast. They draw back to keep their own light.",
+    "_alt": "'You let the distance be. They drift, unhurried.' is the line for the slow approach (near->met)"
+   },
+   "mechanic": "Drag/Right/click head = approach (near); Left/drag back = step back. near: 2.5s -> met (met-slips if outcomeMode always-rejected-then-fated; SET approachTempo=slow); Right again = rushed (2s -> wary, approachTempo=fast, 3s settled). rest 4s idle -> noticed (5s -> stay, approachTempo=waited, 6s settled). back 1.5s -> followed (stepBacks=true), 3s settled. met 3s settled.",
+   "pet": "neutral/curious/uncertain",
+   "minDwell": 15,
+   "openDecision": "T4 \u00b7 D2"
+  },
+  {
+   "id": "scene-3-connection",
+   "order": 3,
+   "figmaScene": 4,
+   "frame": "10:1197",
+   "title": "3 Connection",
+   "stage": {
+    "pet": "260x260 curious/connected; (490,270) when touching",
+    "other": [
+     750,
+     285,
+     140,
+     240
+    ],
+    "ring": [
+     568,
+     308,
+     384,
+     204
+    ],
+    "ringMode": "loop with calm/pulse/pulse-b",
+    "betweenGlowOpacity": "0.3 -> 0.9 as held",
+    "partnerHead": [
+     710,
+     285,
+     220,
+     240
+    ]
+   },
+   "steps": [
+    "apart",
+    "touch",
+    "held-1",
+    "held-2",
+    "held-3",
+    "woven",
+    "pulse",
+    "answered",
+    "loose"
+   ],
+   "narrative": {
+    "apart": "Two lights on the same loop. Each its own colour.",
+    "touch": "They touch. The edges shimmer.",
+    "held-1": "Held. Blue and violet, side by side.",
+    "held-3": "Paths crossing, again and again.",
+    "pulse": "A pulse from them. Small, and brief.",
+    "answered": "Answered. For now.",
+    "held-2": "Closer. Their light leans a little away.",
+    "woven": "Close, and still not one.",
+    "loose": "You loosen your hold. Their light drifts on."
+   },
+   "mechanic": "Drag/Right -> touch. Hold Space: touch->held-1 (2.5s)->held-2 (2.5s)->held-3 -> Space->woven (4s -> braid=woven, settled, then pulse). pulse: Enter/click Partner head -> braid=answered -> answered (3s settled); no answer 2.2s -> woven. Space released at held-2 -> loose (6s braid=loose, settled).",
+   "minDwell": 20,
+   "bg": "video poster"
+  },
+  {
+   "id": "scene-4-uncertainty",
+   "order": 4,
+   "figmaScene": 6,
+   "frame": "10:1199",
+   "title": "4 Uncertainty",
+   "stage": {
+    "pet": [
+     585,
+     265,
+     270,
+     270
+    ],
+    "other": [
+     1187,
+     445,
+     87,
+     150
+    ],
+    "ring": "coil 468->324 px shrinking with tangle",
+    "auraRing": "stroke #a9c7e8@0.4 w3"
+   },
+   "steps": [
+    "quiet",
+    "tangle-1",
+    "tangle-2",
+    "tangle-3",
+    "breathe",
+    "away",
+    "reply",
+    "clear",
+    "followed",
+    "away-diverge",
+    "away-reject"
+   ],
+   "narrative": {
+    "quiet": "Silence. What does it mean?",
+    "tangle-1": "Every guess pulls tighter.",
+    "tangle-2": "Doubt, louder than anything they said.",
+    "tangle-3": "Too tight to see them.",
+    "breathe": "Breathe. The ring loosens.",
+    "away": "You turn away. The silence follows.",
+    "reply": "A reply. Late, and brief.",
+    "clear": "Clearer. Their light, still far.",
+    "followed": "They follow, at their own distance.",
+    "away-diverge": "The distance grows.",
+    "away-reject": "Some doubts are never answered."
+   },
+   "mechanic": "Tap/Enter (poke) tangles: quiet->tangle-1 (tangle=some)->tangle-2->tangle-3 (tangle=high); each decays back after 4s. Hold still (Space) -> breathe -> 6s -> clear (3.5s -> reply, 2s settled). Left -> away (3s: stepBacks=true then away-diverge if outcomeMode=choice-driven else away-reject; 3s settled). Ring flinches on click.",
+   "minDwell": 20,
+   "openDecision": "T7 \u00b7 D2"
+  },
+  {
+   "id": "scene-5-rejection",
+   "order": 5,
+   "figmaScene": 0,
+   "frame": "10:1193",
+   "title": "5 Rejection",
+   "stage": {
+    "pet": {
+     "px": [
+      408,
+      263,
+      192,
+      192
+     ],
+     "norm": [
+      0.2833,
+      0.2922,
+      0.1333,
+      0.2133
+     ]
+    },
+    "other": {
+     "px": [
+      792,
+      208,
+      144,
+      210
+     ],
+     "norm": [
+      0.55,
+      0.2311,
+      0.1,
+      0.2333
+     ]
+    }
+   },
+   "steps": [
+    "start",
+    "acting",
+    "alt",
+    "consequence",
+    "dissipating",
+    "pulse"
+   ],
+   "narrative": {
+    "start": "Someone you hoped for.",
+    "acting": "The closer you reach, the further they drift.",
+    "alt": "You stop reaching. The space settles.",
+    "consequence": "It wasn't about what you did."
+   },
+   "petStates": {
+    "start": "neutral",
+    "acting": "curious (552,223)",
+    "consequence": "rejected (552,254)"
+   },
+   "mechanic": "Drag Pet toward Other (or ArrowRight): acting - Pet curious moves to (552,223), Other (907,134) turns away opacity .75 and drifts; 1.2s -> consequence (Other opacity 0, Pet rejected). 8s idle -> alt (SA 1.4s [0.5,0,0.75,0]), 1.5s -> consequence. consequence 2.5s -> settled. Click Pet -> pulse. dissipating: 3s or Left -> consequence.",
+   "minDwell": 12,
+   "openDecision": "D3 \u00b7 T6",
+   "otherFigure": "other-rejects-pet (present/turning-away/gone)"
+  },
+  {
+   "id": "scene-6-withdrawal",
+   "order": 6,
+   "figmaScene": 1,
+   "frame": "10:1194",
+   "title": "6 Withdrawal",
+   "stage": {
+    "pet": [
+     668.8,
+     268,
+     102.4
+    ],
+    "aura": [
+     590,
+     189.2,
+     260
+    ],
+    "roomOverlay": "black@0.7 -> .35-.5",
+    "light": "60x60 radial #fff6e4/#ffe8be/#f2c27a",
+    "breath": "ellipse radial #a9c7e8@0.2"
+   },
+   "steps": [
+    "start",
+    "acting",
+    "acting-2",
+    "alt",
+    "consequence",
+    "kept"
+   ],
+   "narrative": {
+    "start": "Stay as long as you need.",
+    "acting": "In. Out. A little light returns.",
+    "alt": "Darker now. Rest here a while.",
+    "consequence": "Lighter. Able to look outward again."
+   },
+   "mechanic": "Press-and-hold Pet (or Space): acting, breathing; release (MOUSE_UP/Space) -> kept; 4s -> acting-2 -> 4s -> consequence (Pet neutral 108.8 at (694.4,264.8), 3s -> settled). Tap hotspot / Enter = alt (Pet shrinks to 83.2 at (592,323.2), 3s -> start). 4s idle -> idle hint on.",
+   "minDwell": 20,
+   "openDecision": "T3"
+  },
+  {
+   "id": "scene-7-real-meeting",
+   "order": 7,
+   "figmaScene": 7,
+   "frame": "10:1200",
+   "title": "7 Real meeting",
+   "stage": {
+    "pet": [
+     204,
+     324,
+     192,
+     192
+    ],
+    "partner": [
+     1200,
+     110,
+     192,
+     192
+    ],
+    "idleHint": [
+     177,
+     307,
+     246,
+     246
+    ]
+   },
+   "steps": [
+    "start",
+    "acting",
+    "alt",
+    "meet",
+    "hold",
+    "consequence",
+    "pulse"
+   ],
+   "narrative": {
+    "start": "A warm light, already turning toward the Pet.",
+    "acting": "Every step is seen. They move too.",
+    "alt": "You hesitate. They wait, unhurried.",
+    "meet": "There you are.",
+    "hold": "Their light answers yours.",
+    "consequence": "Real. Two lights in the same room."
+   },
+   "mechanic": "Drag Pet/Right: Pet (344,330) curious, Partner (984,171). Right again -> meet: Pet (520,255), Partner (728,227). Hold Space/mouse down on Pet 2s -> hold (Pet connected) -> consequence (warm light #fff2d6 60x60 blur14 opacity .5; 2s settled). Release -> meet. 6s idle -> alt (Partner pulse at (696,158); 7s -> meet).",
+   "minDwell": 15,
+   "openDecision": "D9 \u00b7 D5 \u00b7 D4 \u00b7 T8",
+   "partnerForm": "amber-blob"
+  },
+  {
+   "id": "scene-8-shared-moments",
+   "order": 8,
+   "figmaScene": 5,
+   "frame": "10:1198",
+   "title": "8 Shared moments",
+   "stage": {
+    "pet": [
+     512,
+     300.8,
+     128,
+     128
+    ],
+    "partner": [
+     742.4,
+     300.8,
+     128,
+     128
+    ],
+    "beads": "4 x 18px radial",
+    "light": "60x60 #fff2d6 blur14"
+   },
+   "steps": {
+    "rhythm": [
+     "start",
+     "call",
+     "echo",
+     "overlap",
+     "consequence"
+    ],
+    "draw": [
+     "start",
+     "acting-1",
+     "acting-2",
+     "acting-3",
+     "consequence"
+    ]
+   },
+   "narrative": {
+    "start": "Small moments, shared.",
+    "call": "They call, softly.",
+    "echo": "You answer. They echo.",
+    "overlap": "In time. Neither leads.",
+    "consequence": "Moments, adding up.",
+    "draw-start": "Together, a little higher.",
+    "acting-1": "Higher. A path forms below.",
+    "acting-2": "They keep pace, unasked.",
+    "acting-3": "Almost there."
+   },
+   "mechanic": "rhythm (default, T1): tap Pet / Enter / Space -> call (SA .35 [0.23,-0.15,0.2,1]); Partner echoes (pulse) -> if tapped in time -> overlap: after 1.2s beads set bead1..bead4 sequentially -> consequence (2.5s settled). draw variant: drag/Right/4s -> acting-1..3, Pet+Partner climb along beads at (351,500.2),(711,409),(1071,317.8),(1387.8,264.3).",
+   "minDwell": 20,
+   "openDecision": "T1"
+  },
+  {
+   "id": "scene-9-ending",
+   "order": 9,
+   "figmaScene": 8,
+   "frame": "10:1201",
+   "title": "9 Ending",
+   "copy": [
+    "Look back along the path.",
+    "A first light at the edge of the night,",
+    "a closeness that drifted its own way,",
+    "a silence that tightened,",
+    "a door that closed, not because of you,",
+    "a quiet room to breathe in,",
+    "and then someone who turned toward you,",
+    "small moments, kept. Two lights, each its own.",
+    "Intertwined Trajectories"
+   ],
+   "stage": {
+    "pet": "96x96",
+    "partner": "96x96",
+    "playhead": "44x608 at (122+144k,114) line #fff@0.8 w2, handle 20x20 white",
+    "petXRange": [
+     312,
+     600
+    ],
+    "partnerXRange": [
+     1032,
+     744
+    ],
+    "endPet": [
+     600,
+     332
+    ],
+    "endPartner": [
+     744,
+     332
+    ],
+    "title": [
+     582.5,
+     29.6
+    ]
+   },
+   "steps": [
+    "pos-0",
+    "pos-1",
+    "pos-2",
+    "pos-3",
+    "pos-4",
+    "pos-5",
+    "pos-6",
+    "pos-7",
+    "end"
+   ],
+   "petStates": [
+    "neutral",
+    "curious",
+    "connected",
+    "uncertain",
+    "rejected",
+    "withdrawn",
+    "curious",
+    "connected",
+    "connected"
+   ],
+   "partnerStates": [
+    "default",
+    "default",
+    "glance",
+    "default",
+    "pulse",
+    "default",
+    "quiet",
+    "pulse",
+    "default"
+   ],
+   "mechanic": "Scrub: drag forward/Right = next pos (SA .6 [0.37,0,0.2,1]; arrive SA 1.6 [0.25,1,0.5,1]); Left/Back hotspot previous; Home pos-0; End -> end. End: Pet and Partner side by side, title, 'About the group'. Buttons: Back to graph -> 9b Final Reveal (DISSOLVE 1), About the group (1227,828 153x44) -> About, Again (1134,828) -> Graph Intro (beads/stepBacks reset). Keys G -> 9b, N -> About, R -> Graph Intro.",
+   "minDwell": 0,
+   "extra": "9b 185:4013, 9c 185:4185, 9d 185:4357 Final Reveal (Close, Pullback, Whole graph) - see screenshot d-9b-final-reveal.png",
+   "openDecision": "D10 \u00b7 T9",
+   "scrim": "full-frame #0a0a0c@0.5"
+  }
+ ],
+ "overlays": {
+  "pause": {
+   "frame": "10:1191",
+   "backdrop": "#000000@0.6",
+   "sheet": {
+    "pos": [
+     510,
+     225
+    ],
+    "size": [
+     420,
+     450
+    ],
+    "fill": "#141418",
+    "stroke": "#ffffff@0.12",
+    "radius": 24
+   },
+   "title": {
+    "text": "Paused",
+    "pos": [
+     41,
+     41
+    ]
+   },
+   "items": [
+    "Resume",
+    "Again",
+    "Skip scene",
+    "Back to graph",
+    "Settings",
+    "Exit"
+   ],
+   "itemY": [
+    85,
+    141,
+    197,
+    253,
+    309,
+    365
+   ],
+   "itemX": 41,
+   "behaviour": {
+    "Resume": "close overlay",
+    "Again": "scene-dependent relay frame",
+    "Skip scene": "next scene",
+    "Back to graph": "graph",
+    "Settings": "swap to Settings overlay 10:1192",
+    "Exit": "navigate Landing 10:1185"
+   }
+  },
+  "settings": {
+   "frame": "10:1192",
+   "sheet": {
+    "pos": [
+     400,
+     60
+    ],
+    "size": [
+     640,
+     780
+    ]
+   },
+   "content": [
+    40,
+    40,
+    560,
+    280
+   ],
+   "title": "Settings",
+   "options": [
+    {
+     "label": "Reduce motion",
+     "type": "toggle control",
+     "pos": [
+      0,
+      46
+     ],
+     "variable": "reducedMotion"
+    },
+    {
+     "label": "Sound \u2014 off"
+    },
+    {
+     "label": "Idle advance \u2014 off. Continue appears when you pause."
+    },
+    {
+     "label": "Demo pacing \u2014 normal"
+    },
+    {
+     "label": "Graph labels \u2014 off"
+    },
+    {
+     "label": "Keys \u2014 N continue \u00b7 R again \u00b7 G graph \u00b7 Esc pause"
+    }
+   ],
+   "hiddenLines": [
+    "Hints \u2014 fade after first use",
+    "Scene text \u2014 one line"
+   ],
+   "close": {
+    "label": "Close",
+    "pos": [
+     919,
+     92,
+     81,
+     44
+    ],
+    "keys": "Esc closes"
+   }
+  }
+ },
+ "mobile": {
+  "size": [
+   390,
+   844
+  ],
+  "differences": [
+   "Frames 390x844 (About 390x1500, Process 390x2100); same scene set and ids prefixed 'M / '",
+   "Nav bar becomes 390x96 column (padding 22/12, gap 18)",
+   "Per-scene gesture caption shown instead of long narrative: Rejection 'Drag closer', Encounter 'Drag to explore', Curiosity 'Drag, or wait', Connection 'Drag closer', Shared moments 'Tap on glow', Uncertainty 'Hold', Ending 'Drag forward' + 'About the group'",
+   "Graph frames: Intro, After Encounter..After Shared moments, Mid-journey, Complete (no After Rejection? uses Mid-journey)",
+   "Genesis 0a-0h and Final Reveal 9b-9d exist on mobile (180:*/185:7129..)",
+   "Notes frames per scene (team notes, not shipped)"
+  ],
+  "frames": {
+   "Landing": "11:2",
+   "GraphIntro": "11:3",
+   "Mid": "11:4",
+   "Complete": "11:5",
+   "Pause": "11:8",
+   "Settings": "11:9",
+   "5": "11:10",
+   "6": "11:11",
+   "1": "11:12",
+   "2": "11:13",
+   "3": "11:14",
+   "8": "11:15",
+   "4": "11:16",
+   "7": "11:17",
+   "9": "11:18"
+  },
+  "coverageNote": "Mobile layout positions were not transcribed; only structure/copy. Desktop is source of truth."
+ },
+ "alternateFlow": {
+  "name": "Sketch order (rejection as end) \u2014 open decision, not resolved",
+  "order": [
+   "Graph \u2014 Intro",
+   "Scene 2",
+   "Scene 3",
+   "Scene 4",
+   "Scene 5",
+   "Scene 6",
+   "Scene 0",
+   "Scene 1",
+   "Scene 8",
+   "About the group"
+  ],
+  "figmaSceneNumbers": true
+ },
+ "mainFlow": [
+  "Landing",
+  "Graph \u2014 Intro",
+  "Scene 0",
+  "Scene 1",
+  "Scene 2",
+  "Scene 3",
+  "Scene 4",
+  "Scene 5",
+  "Scene 6",
+  "Scene 7",
+  "Scene 8",
+  "About the group"
+ ],
+ "mainFlowNote": "Journey page Flow 1 lists Figma scene numbers in numeric order; the desktop prototype (graph Continue chain) actually runs Encounter(S2) -> Curiosity(S3) -> Connection(S4) -> Uncertainty(S6) -> Rejection(S0) -> Withdrawal(S1) -> Real meeting(S7) -> Shared moments(S5) -> Ending(S8). Use the prototype order for the build; see EXTRACTION.md.",
+ "journeyRows": [
+  {
+   "figmaScene": 0,
+   "name": "Rejection",
+   "pet": "neutral \u2192 rejected",
+   "partner": "absent (other figure)",
+   "action": "Drag toward the figure",
+   "discovery": "Your own pull makes it leave; waiting does not save it."
+  },
+  {
+   "figmaScene": 1,
+   "name": "Withdrawal",
+   "pet": "rejected \u2192 withdrawn",
+   "partner": "absent",
+   "action": "Hold to breathe",
+   "discovery": "Taps make you smaller; only the held breath steadies."
+  },
+  {
+   "figmaScene": 2,
+   "name": "Encounter",
+   "pet": "withdrawn \u2192 curious",
+   "partner": "arrives uninvited, glance",
+   "action": "Tap beside / notice the glint",
+   "discovery": "It comes without being sought; the crossing leaves the first knot."
+  },
+  {
+   "figmaScene": 3,
+   "name": "Curiosity",
+   "pet": "curious (uncertain on step back)",
+   "partner": "mirrors your tempo",
+   "action": "Drag: approach \u00b7 stay \u00b7 step back",
+   "discovery": "It answers how you move, not only where."
+  },
+  {
+   "figmaScene": 4,
+   "name": "Connection",
+   "pet": "curious \u2192 connected",
+   "partner": "answers and initiates (pulse)",
+   "action": "Drag into ring, hold, answer the pulse",
+   "discovery": "Lines wrap only while both stay."
+  },
+  {
+   "figmaScene": 5,
+   "name": "Shared moments",
+   "pet": "connected \u2194 excited",
+   "partner": "travels with you",
+   "action": "Call and response (rhythm) / draw",
+   "discovery": "Turn-taking leaves beads on both lines."
+  },
+  {
+   "figmaScene": 6,
+   "name": "Uncertainty",
+   "pet": "uncertain \u2194 agitated",
+   "partner": "goes quiet, still there",
+   "action": "Resist tapping; hold still",
+   "discovery": "Anxious taps tangle your own line; stillness loosens it."
+  },
+  {
+   "figmaScene": 7,
+   "name": "Real meeting",
+   "pet": "uncertain \u2192 connected",
+   "partner": "moves only while you move",
+   "action": "Meet halfway, hold 2 s",
+   "discovery": "Neither alone nor carried."
+  },
+  {
+   "figmaScene": 8,
+   "name": "Ending",
+   "pet": "connected + excited spark",
+   "partner": "beside you",
+   "action": "Scrub your own trajectory",
+   "discovery": "The curve is the shape of your own actions."
+  }
+ ]
+}

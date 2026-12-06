@@ -1,0 +1,209 @@
+import { useEffect, useState } from 'react'
+import { useJourney } from '../state/store'
+import { SCENES } from '../scenes'
+import { GENESIS_COPY, GENESIS_STEPS } from '../data/journey'
+import { useGenesisHint } from '../scenes/00-genesis'
+import { useReveal } from '../scenes/10-reveal'
+import { nextSceneId } from '../graph/GraphScreen'
+import { useStageMetrics } from '../engine/metrics'
+import { Button } from './Button'
+import { GraphNodes } from './GraphNodes'
+import { Narrative } from './Narrative'
+import { PauseOverlay, SettingsOverlay } from './Overlays'
+import { useFigmaY } from './useStageCss'
+
+function useHotkeys() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const s = useJourney.getState()
+      const k = e.key
+      if (k === 'Escape') {
+        if (s.settingsOpen) s.setSettingsOpen(false)
+        else if (s.phase === 'genesis') s.skipIntro()
+        else if (s.phase === 'scene' || s.phase === 'graph' || s.phase === 'reveal') s.togglePause()
+        return
+      }
+      if (s.paused || s.phase === 'landing' || s.phase === 'genesis') return
+      const lower = k.toLowerCase()
+      if (lower === 'g' && (s.phase === 'scene' || s.phase === 'reveal')) s.backToGraph()
+      else if (lower === 'r' && s.phase === 'scene') s.againScene()
+      else if (lower === 'r' && s.phase === 'reveal') s.restartJourney()
+      else if (lower === 'n') {
+        if (s.phase === 'scene') s.nextScene()
+        else if (s.phase === 'graph') {
+          const n = nextSceneId(s.completed)
+          if (n) s.enterScene(n)
+        }
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+}
+
+function Header({ graph }: { graph?: boolean }) {
+  const begin = useJourney((s) => s.begin)
+  const exit = useJourney((s) => s.exitToLanding)
+  const enterGraph = useJourney((s) => s.enterGraph)
+  return (
+    <header className="header">
+      <p className="brand">Intertwined Trajectories</p>
+      <nav className="nav" aria-label="Primary">
+        <button type="button" onClick={graph ? exit : begin} data-testid="nav-experience">Experience</button>
+        <button type="button" onClick={graph ? undefined : enterGraph} aria-current={graph ? 'page' : undefined} data-testid="nav-graph">Graph</button>
+      </nav>
+    </header>
+  )
+}
+
+function Landing() {
+  const begin = useJourney((s) => s.begin)
+  const reduced = useJourney((s) => s.settings.reducedMotion)
+  const setSetting = useJourney((s) => s.setSetting)
+  const y = useFigmaY()
+  return (
+    <div className="layer" data-testid="landing-ui">
+      <a className="skip-link" href="#begin" data-testid="skip-content">Skip to content</a>
+      <Header />
+      <h1 className="title" style={{ top: y(241) }}>Intertwined Trajectories</h1>
+      <Button id="begin" kind="primary" className="center-x" style={{ top: y(648) }} onClick={begin} data-testid="begin" aria-label="Begin">Begin</Button>
+      <Button className="corner corner--bl" aria-pressed={reduced} onClick={() => setSetting('reducedMotion', !reduced)} data-testid="reduce-motion" style={{ background: reduced ? 'rgba(255,255,255,0.22)' : undefined }}>Reduce motion</Button>
+    </div>
+  )
+}
+
+function Genesis() {
+  const step = useJourney((s) => s.genesisStep)
+  const skip = useJourney((s) => s.skipIntro)
+  const hint = useGenesisHint((s) => s.hint)
+  const y = useFigmaY()
+  const id = GENESIS_STEPS[step]
+  const copy = GENESIS_COPY[id]
+  const showInstruction = !!copy.instruction && hint
+  return (
+    <div className="layer" data-testid="genesis-ui" data-step={id}>
+      <p className="narrative narrative--genesis" style={{ top: y(690) }} aria-live="polite" role="status" data-testid="narrative" key={id}>{copy.narrative}</p>
+      {copy.instruction && (
+        <p className="instruction" style={{ top: y(781), opacity: showInstruction ? (step === 2 ? 0.75 : 0.9) : 0 }} aria-hidden={!showInstruction} data-testid="instruction">
+          {copy.instruction}
+        </p>
+      )}
+      <Button kind="ghost" className="corner corner--br" onClick={skip} data-testid="skip-intro" aria-label="Skip intro" style={{ opacity: 0.5 }}>Skip intro</Button>
+      <span className="sr-only" data-testid="genesis-step">{id}</span>
+    </div>
+  )
+}
+
+function GraphUi() {
+  const completed = useJourney((s) => s.completed)
+  const enterScene = useJourney((s) => s.enterScene)
+  const restart = useJourney((s) => s.restartJourney)
+  const openSettings = useJourney((s) => s.setSettingsOpen)
+  const next = nextSceneId(completed)
+  return (
+    <div className="layer" data-testid="graph-ui">
+      <Header graph />
+      <GraphNodes />
+      <Button className="corner corner--bl" onClick={() => openSettings(true)} data-testid="graph-settings">Settings</Button>
+      <div className="corner corner--br">
+        {next ? (
+          <Button kind="primary" onClick={() => enterScene(next)} data-testid="graph-continue">Continue</Button>
+        ) : (
+          <Button kind="primary" onClick={restart} data-testid="graph-again">Again</Button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function SceneUi() {
+  const id = useJourney((s) => s.sceneId)
+  const epoch = useJourney((s) => s.epoch)
+  const settled = useJourney((s) => s.settled)
+  const paused = useJourney((s) => s.paused)
+  const idleAdvance = useJourney((s) => s.settings.idleAdvance)
+  const { setPaused, backToGraph, nextScene, againScene } = useJourney.getState()
+  const mod = id ? SCENES[id - 1] : null
+  const [dwell, setDwell] = useState(false)
+
+  useEffect(() => {
+    setDwell(false)
+    if (!mod) return
+    if (mod.minDwellMs <= 0) {
+      setDwell(true)
+      return
+    }
+    const t = window.setTimeout(() => setDwell(true), mod.minDwellMs)
+    return () => window.clearTimeout(t)
+  }, [mod, epoch])
+
+  const ready = settled && dwell
+  useEffect(() => {
+    if (!ready || !idleAdvance || paused) return
+    const t = window.setTimeout(() => useJourney.getState().nextScene(), 12000)
+    return () => window.clearTimeout(t)
+  }, [ready, idleAdvance, paused])
+
+  return (
+    <div className="layer" data-testid="scene-ui" data-scene={id ?? ''}>
+      <Narrative />
+      <Button className="corner corner--tr" onClick={() => setPaused(true)} data-testid="pause" aria-label="Pause">Pause</Button>
+      <Button className="corner corner--bl" onClick={backToGraph} data-testid="back-to-graph">Back to graph</Button>
+      {ready && (
+        <div className="corner corner--br" data-testid="scene-end-controls">
+          <Button onClick={againScene} data-testid="again">Again</Button>
+          <Button kind="primary" onClick={nextScene} data-testid="continue">Continue</Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function RevealUi() {
+  const step = useReveal((s) => s.step)
+  const setStep = useReveal((s) => s.set)
+  const enterGraph = useJourney((s) => s.enterGraph)
+  const restart = useJourney((s) => s.restartJourney)
+  const completeAll = () => {
+    const s = useJourney.getState()
+    for (let i = 1; i <= 9; i++) s.completeScene(i)
+  }
+  useEffect(completeAll, [])
+  return (
+    <div className="layer" data-testid="reveal-ui" data-step={step}>
+      <Button className="corner corner--tr" onClick={() => useJourney.getState().setPaused(true)} data-testid="pause" aria-label="Pause">Pause</Button>
+      {step < 2 ? (
+        <Button kind="ghost" className="corner corner--br" onClick={() => setStep(step + 1)} data-testid="reveal-skip" style={{ opacity: 0.5 }}>Skip</Button>
+      ) : (
+        <div className="corner corner--br" data-testid="reveal-end-controls">
+          <Button onClick={restart} data-testid="again">Again</Button>
+          <Button kind="primary" onClick={enterGraph} data-testid="back-to-graph">Back to graph</Button>
+        </div>
+      )}
+      <p className="sr-only" aria-live="polite" role="status">
+        {step === 0 ? 'Two lights, each its own.' : step === 1 ? 'The view widens.' : 'The whole graph.'}
+      </p>
+    </div>
+  )
+}
+
+/** DOM overlay: all essential controls. Everything is a real button (44px target, focus ring). */
+export function Ui() {
+  const phase = useJourney((s) => s.phase)
+  const paused = useJourney((s) => s.paused)
+  const settingsOpen = useJourney((s) => s.settingsOpen)
+  const reduced = useJourney((s) => s.settings.reducedMotion)
+  const m = useStageMetrics((s) => s.m)
+  useHotkeys()
+  return (
+    <div className="ui" data-testid="ui" data-phase={phase} data-reduced={reduced} style={{ ['--s' as string]: m.scale }}>
+      {phase === 'landing' && <Landing />}
+      {phase === 'genesis' && <Genesis />}
+      {phase === 'graph' && <GraphUi />}
+      {phase === 'scene' && <SceneUi />}
+      {phase === 'reveal' && <RevealUi />}
+      {settingsOpen ? <SettingsOverlay /> : paused ? <PauseOverlay /> : null}
+    </div>
+  )
+}

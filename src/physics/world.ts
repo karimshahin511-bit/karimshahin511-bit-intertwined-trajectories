@@ -1,0 +1,370 @@
+/**
+ * Small continuous physics for the experience (design-pixel space, y down like Figma).
+ * Semi-implicit Euler bodies, spring-damper targets, softened inverse-square magnetic
+ * fields, drag with fling carry-over, verlet ropes, fixed-timestep accumulator.
+ */
+
+export interface Vec2 {
+  x: number
+  y: number
+}
+
+export interface Body {
+  id: string
+  pos: Vec2
+  vel: Vec2
+  /** Accumulated force for this step (cleared each substep). */
+  force: Vec2
+  mass: number
+  /** Collision/interaction radius (design px). */
+  radius: number
+  /** Linear drag coefficient (1/s). */
+  drag: number
+  /** If set, a spring-damper pulls the body toward target. */
+  target: Vec2 | null
+  stiffness: number
+  damping: number
+  /** Pinned bodies integrate nothing (still movable by hand). */
+  pinned: boolean
+  /** Hard cap on speed (px/s). */
+  maxSpeed: number
+}
+
+export interface BodyInit {
+  id: string
+  x: number
+  y: number
+  mass?: number
+  radius?: number
+  drag?: number
+  stiffness?: number
+  damping?: number
+  pinned?: boolean
+  maxSpeed?: number
+}
+
+export function createBody(init: BodyInit): Body {
+  return {
+    id: init.id,
+    pos: { x: init.x, y: init.y },
+    vel: { x: 0, y: 0 },
+    force: { x: 0, y: 0 },
+    mass: init.mass ?? 1,
+    radius: init.radius ?? 60,
+    drag: init.drag ?? 2.2,
+    target: null,
+    stiffness: init.stiffness ?? 40,
+    damping: init.damping ?? 9,
+    pinned: init.pinned ?? false,
+    maxSpeed: init.maxSpeed ?? 2400,
+  }
+}
+
+export const len = (v: Vec2) => Math.hypot(v.x, v.y)
+
+/** Spring-damper force toward target (critically damped when damping = 2*sqrt(k*m)). */
+export function springForce(pos: Vec2, vel: Vec2, target: Vec2, k: number, c: number, out: Vec2 = { x: 0, y: 0 }): Vec2 {
+  out.x = (target.x - pos.x) * k - vel.x * c
+  out.y = (target.y - pos.y) * k - vel.y * c
+  return out
+}
+
+export interface FieldOptions {
+  /** Positive attracts, negative repels. */
+  strength: number
+  /** Plummer-style softening length (px) so force stays finite at r -> 0. */
+  softening?: number
+  /** Hard cap on force magnitude. */
+  maxForce?: number
+  /** Beyond this distance the field is zero (px). Infinity by default. */
+  range?: number
+}
+
+/**
+ * Force on `a` due to a point source at `b`: F = s * d / (r^2 + eps^2)^(3/2) (inverse-square, softened).
+ * Magnitude clamped to maxForce. Returned vector points from a toward b when strength > 0.
+ */
+export function fieldForce(a: Vec2, b: Vec2, o: FieldOptions, out: Vec2 = { x: 0, y: 0 }): Vec2 {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const r2 = dx * dx + dy * dy
+  const range = o.range ?? Infinity
+  if (r2 > range * range) {
+    out.x = 0
+    out.y = 0
+    return out
+  }
+  const eps = o.softening ?? 30
+  const inv = o.strength / Math.pow(r2 + eps * eps, 1.5)
+  let fx = dx * inv
+  let fy = dy * inv
+  const max = o.maxForce ?? Infinity
+  const m = Math.hypot(fx, fy)
+  if (m > max) {
+    fx = (fx / m) * max
+    fy = (fy / m) * max
+  }
+  out.x = fx
+  out.y = fy
+  return out
+}
+
+export interface FieldPair extends FieldOptions {
+  a: Body
+  b: Body
+  /** If true, only `a` is moved (b acts as fixed source). */
+  oneWay?: boolean
+}
+
+export interface Rope {
+  /** Points from head (index 0) to tail. */
+  points: Vec2[]
+  prev: Vec2[]
+  restLength: number
+  stiffness: number
+  damping: number
+  gravity: Vec2
+}
+
+export function createRope(n: number, origin: Vec2, dir: Vec2, segment: number, opts: Partial<Pick<Rope, 'stiffness' | 'damping' | 'gravity'>> = {}): Rope {
+  const points: Vec2[] = []
+  const prev: Vec2[] = []
+  for (let i = 0; i < n; i++) {
+    const p = { x: origin.x + dir.x * segment * i, y: origin.y + dir.y * segment * i }
+    points.push(p)
+    prev.push({ ...p })
+  }
+  return { points, prev, restLength: segment, stiffness: opts.stiffness ?? 0.9, damping: opts.damping ?? 0.985, gravity: opts.gravity ?? { x: 0, y: 0 } }
+}
+
+/** Verlet integration + distance constraints; head point is pinned to `head`. */
+export function stepRope(r: Rope, head: Vec2, dt: number, iterations = 4): void {
+  const n = r.points.length
+  if (n === 0) return
+  const g = r.gravity
+  for (let i = 1; i < n; i++) {
+    const p = r.points[i]
+    const q = r.prev[i]
+    const vx = (p.x - q.x) * r.damping
+    const vy = (p.y - q.y) * r.damping
+    q.x = p.x
+    q.y = p.y
+    p.x += vx + g.x * dt * dt
+    p.y += vy + g.y * dt * dt
+  }
+  r.points[0].x = head.x
+  r.points[0].y = head.y
+  r.prev[0].x = head.x
+  r.prev[0].y = head.y
+  for (let it = 0; it < iterations; it++) {
+    r.points[0].x = head.x
+    r.points[0].y = head.y
+    for (let i = 0; i < n - 1; i++) {
+      const a = r.points[i]
+      const b = r.points[i + 1]
+      const dx = b.x - a.x
+      const dy = b.y - a.y
+      const d = Math.hypot(dx, dy) || 1e-6
+      const diff = ((d - r.restLength) / d) * r.stiffness
+      if (i === 0) {
+        b.x -= dx * diff
+        b.y -= dy * diff
+      } else {
+        const hx = dx * diff * 0.5
+        const hy = dy * diff * 0.5
+        a.x += hx
+        a.y += hy
+        b.x -= hx
+        b.y -= hy
+      }
+    }
+  }
+}
+
+interface Sample {
+  t: number
+  x: number
+  y: number
+}
+
+export interface PhysicsOptions {
+  /** Fixed step in seconds. */
+  fixedDt?: number
+  /** Max substeps per frame (avoids spiral of death). */
+  maxSubsteps?: number
+}
+
+export class PhysicsWorld {
+  bodies: Body[] = []
+  fields: FieldPair[] = []
+  ropes: { rope: Rope; head: Body }[] = []
+  readonly fixedDt: number
+  readonly maxSubsteps: number
+  time = 0
+  private acc = 0
+  private grabbed: Body | null = null
+  private grabOffset: Vec2 = { x: 0, y: 0 }
+  private samples: Sample[] = []
+  /** Pointer attractor/repeller (acts on all non-grabbed bodies if strength != 0). */
+  pointer: { pos: Vec2; active: boolean } & FieldOptions = { pos: { x: 0, y: 0 }, active: false, strength: 0, softening: 60, maxForce: 2500, range: 420 }
+  bounds: { minX: number; minY: number; maxX: number; maxY: number } | null = null
+  private tmp: Vec2 = { x: 0, y: 0 }
+
+  constructor(opts: PhysicsOptions = {}) {
+    this.fixedDt = opts.fixedDt ?? 1 / 120
+    this.maxSubsteps = opts.maxSubsteps ?? 8
+  }
+
+  add(body: Body): Body {
+    this.bodies.push(body)
+    return body
+  }
+
+  remove(body: Body): void {
+    this.bodies = this.bodies.filter((b) => b !== body)
+    this.fields = this.fields.filter((f) => f.a !== body && f.b !== body)
+    this.ropes = this.ropes.filter((r) => r.head !== body)
+    if (this.grabbed === body) this.grabbed = null
+  }
+
+  addField(f: FieldPair): FieldPair {
+    this.fields.push(f)
+    return f
+  }
+
+  addRope(head: Body, rope: Rope): Rope {
+    this.ropes.push({ rope, head })
+    return rope
+  }
+
+  get isDragging(): boolean {
+    return this.grabbed != null
+  }
+
+  /** Begin dragging a body; it follows the pointer exactly until release. */
+  grab(body: Body, x: number, y: number, now = this.time): void {
+    this.grabbed = body
+    this.grabOffset = { x: body.pos.x - x, y: body.pos.y - y }
+    body.vel.x = 0
+    body.vel.y = 0
+    this.samples = [{ t: now, x, y }]
+  }
+
+  dragTo(x: number, y: number, now = this.time): void {
+    if (!this.grabbed) return
+    this.samples.push({ t: now, x, y })
+    while (this.samples.length > 2 && now - this.samples[0].t > 0.12) this.samples.shift()
+    this.grabbed.pos.x = x + this.grabOffset.x
+    this.grabbed.pos.y = y + this.grabOffset.y
+  }
+
+  /** Release and fling with the recent pointer velocity (velocity carry-over). */
+  release(now = this.time): Vec2 {
+    const b = this.grabbed
+    this.grabbed = null
+    const out = { x: 0, y: 0 }
+    if (!b) return out
+    const s = this.samples
+    if (s.length >= 2) {
+      const first = s[0]
+      const last = s[s.length - 1]
+      const dt = Math.max(1e-3, last.t - first.t)
+      if (now - last.t < 0.12) {
+        out.x = (last.x - first.x) / dt
+        out.y = (last.y - first.y) / dt
+      }
+    }
+    const m = Math.hypot(out.x, out.y)
+    if (m > b.maxSpeed) {
+      out.x = (out.x / m) * b.maxSpeed
+      out.y = (out.y / m) * b.maxSpeed
+    }
+    b.vel.x = out.x
+    b.vel.y = out.y
+    this.samples = []
+    return out
+  }
+
+  /** Advance by real frame time using the fixed-step accumulator. Returns substeps run. */
+  step(frameDt: number): number {
+    this.acc += Math.min(frameDt, 0.25)
+    let n = 0
+    while (this.acc >= this.fixedDt && n < this.maxSubsteps) {
+      this.substep(this.fixedDt)
+      this.acc -= this.fixedDt
+      n++
+    }
+    if (n === this.maxSubsteps) this.acc = 0
+    return n
+  }
+
+  /** Interpolation factor between last two fixed states (for render smoothing). */
+  get alpha(): number {
+    return this.acc / this.fixedDt
+  }
+
+  private substep(dt: number): void {
+    this.time += dt
+    for (const b of this.bodies) {
+      b.force.x = 0
+      b.force.y = 0
+    }
+    for (const b of this.bodies) {
+      if (b.target && b !== this.grabbed) {
+        springForce(b.pos, b.vel, b.target, b.stiffness * b.mass, b.damping * b.mass, this.tmp)
+        b.force.x += this.tmp.x
+        b.force.y += this.tmp.y
+      }
+    }
+    for (const f of this.fields) {
+      fieldForce(f.a.pos, f.b.pos, f, this.tmp)
+      if (f.a !== this.grabbed) {
+        f.a.force.x += this.tmp.x
+        f.a.force.y += this.tmp.y
+      }
+      if (!f.oneWay && f.b !== this.grabbed) {
+        f.b.force.x -= this.tmp.x
+        f.b.force.y -= this.tmp.y
+      }
+    }
+    if (this.pointer.active && this.pointer.strength !== 0) {
+      for (const b of this.bodies) {
+        if (b === this.grabbed) continue
+        fieldForce(b.pos, this.pointer.pos, this.pointer, this.tmp)
+        b.force.x += this.tmp.x
+        b.force.y += this.tmp.y
+      }
+    }
+    for (const b of this.bodies) {
+      if (b === this.grabbed || b.pinned) continue
+      // semi-implicit Euler: v first, then x with the new v
+      const ax = b.force.x / b.mass - b.vel.x * b.drag
+      const ay = b.force.y / b.mass - b.vel.y * b.drag
+      b.vel.x += ax * dt
+      b.vel.y += ay * dt
+      const sp = Math.hypot(b.vel.x, b.vel.y)
+      if (sp > b.maxSpeed) {
+        b.vel.x = (b.vel.x / sp) * b.maxSpeed
+        b.vel.y = (b.vel.y / sp) * b.maxSpeed
+      }
+      b.pos.x += b.vel.x * dt
+      b.pos.y += b.vel.y * dt
+      if (this.bounds) {
+        const bd = this.bounds
+        if (b.pos.x < bd.minX) { b.pos.x = bd.minX; b.vel.x = Math.abs(b.vel.x) * 0.4 }
+        if (b.pos.x > bd.maxX) { b.pos.x = bd.maxX; b.vel.x = -Math.abs(b.vel.x) * 0.4 }
+        if (b.pos.y < bd.minY) { b.pos.y = bd.minY; b.vel.y = Math.abs(b.vel.y) * 0.4 }
+        if (b.pos.y > bd.maxY) { b.pos.y = bd.maxY; b.vel.y = -Math.abs(b.vel.y) * 0.4 }
+      }
+    }
+    for (const r of this.ropes) stepRope(r.rope, r.head.pos, dt)
+  }
+
+  dispose(): void {
+    this.bodies = []
+    this.fields = []
+    this.ropes = []
+    this.grabbed = null
+    this.samples = []
+  }
+}

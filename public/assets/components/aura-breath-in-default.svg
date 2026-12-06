@@ -1,0 +1,14 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="200" height="200" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Aura">
+<g id="Aura_2">
+<circle cx="100" cy="100" r="68" fill="url(#paint0_radial_0_18)"/>
+<circle cx="100" cy="100" r="67.5" stroke="#A9C7E8" stroke-opacity="0.5"/>
+</g>
+</g>
+<defs>
+<radialGradient id="paint0_radial_0_18" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(100 100) scale(68)">
+<stop stop-color="#A8C7E8" stop-opacity="0.35"/>
+<stop offset="1" stop-color="#A8C7E8" stop-opacity="0"/>
+</radialGradient>
+</defs>
+</svg>

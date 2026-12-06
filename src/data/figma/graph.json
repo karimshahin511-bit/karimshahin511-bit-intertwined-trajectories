@@ -1,0 +1,2058 @@
+{
+ "_note": "Graph World symbol (component 64:3) is 450x3050 user units; every layer is at 0,0. Instances on graph frames are 675x4575 (scale 1.5) at (382.5,24); frame is 1440 wide, vertically scrolled (Scroll anchor). Genesis 0g/0h instance 1260x8540 / 900x6100 (non-uniform scale vs layout, art stretched). Normalised coords below = x/450, y/3050.",
+ "symbol": {
+  "id": "64:3",
+  "width": 450,
+  "height": 3050
+ },
+ "instanceOnGraphFrames": {
+  "x": 382.5,
+  "y": 24,
+  "width": 675,
+  "height": 4575,
+  "scale": 1.5
+ },
+ "lines": {
+  "petLine": {
+   "color": "#DBEBFF",
+   "strokeWidth": 1.8,
+   "glow": {
+    "stroke": "#CFE3FF",
+    "strokeWidth": 5,
+    "strokeOpacity": 0.9,
+    "layerOpacity": 0.28,
+    "blurStdDev": 3.5
+   },
+   "path": {
+    "start": [
+     214.0,
+     100.0
+    ],
+    "cubicSegments": [
+     [
+      [
+       216.7,
+       123.3
+      ],
+      [
+       217.4,
+       146.1
+      ],
+      [
+       222.0,
+       170.0
+      ]
+     ],
+     [
+      [
+       227.0,
+       196.0
+      ],
+      [
+       237.3,
+       223.3
+      ],
+      [
+       244.0,
+       250.0
+      ]
+     ],
+     [
+      [
+       250.6,
+       276.6
+      ],
+      [
+       264.7,
+       303.8
+      ],
+      [
+       262.0,
+       330.0
+      ]
+     ],
+     [
+      [
+       259.3,
+       357.1
+      ],
+      [
+       241.7,
+       384.3
+      ],
+      [
+       226.0,
+       410.0
+      ]
+     ],
+     [
+      [
+       209.0,
+       437.8
+      ],
+      [
+       176.0,
+       461.7
+      ],
+      [
+       162.0,
+       490.0
+      ]
+     ],
+     [
+      [
+       149.4,
+       515.4
+      ],
+      [
+       140.5,
+       543.6
+      ],
+      [
+       142.0,
+       570.0
+      ]
+     ],
+     [
+      [
+       143.5,
+       596.9
+      ],
+      [
+       156.9,
+       627.9
+      ],
+      [
+       172.0,
+       650.0
+      ]
+     ],
+     [
+      [
+       186.2,
+       670.7
+      ],
+      [
+       205.1,
+       684.2
+      ],
+      [
+       228.0,
+       700.0
+      ]
+     ],
+     [
+      [
+       257.1,
+       720.1
+      ],
+      [
+       306.0,
+       733.3
+      ],
+      [
+       336.0,
+       756.0
+      ]
+     ],
+     [
+      [
+       362.7,
+       776.2
+      ],
+      [
+       389.8,
+       798.8
+      ],
+      [
+       402.0,
+       826.0
+      ]
+     ],
+     [
+      [
+       413.8,
+       852.4
+      ],
+      [
+       418.0,
+       886.4
+      ],
+      [
+       410.0,
+       916.0
+      ]
+     ],
+     [
+      [
+       400.5,
+       951.2
+      ],
+      [
+       370.0,
+       990.9
+      ],
+      [
+       336.0,
+       1020.0
+      ]
+     ],
+     [
+      [
+       295.7,
+       1054.5
+      ],
+      [
+       218.8,
+       1071.3
+      ],
+      [
+       176.0,
+       1100.0
+      ]
+     ],
+     [
+      [
+       143.0,
+       1122.1
+      ],
+      [
+       116.3,
+       1140.4
+      ],
+      [
+       96.0,
+       1170.0
+      ]
+     ],
+     [
+      [
+       73.7,
+       1202.5
+      ],
+      [
+       56.5,
+       1250.3
+      ],
+      [
+       52.0,
+       1290.0
+      ]
+     ],
+     [
+      [
+       47.8,
+       1327.0
+      ],
+      [
+       50.6,
+       1369.6
+      ],
+      [
+       66.0,
+       1400.0
+      ]
+     ],
+     [
+      [
+       80.8,
+       1429.1
+      ],
+      [
+       112.2,
+       1450.2
+      ],
+      [
+       140.0,
+       1470.0
+      ]
+     ],
+     [
+      [
+       168.7,
+       1490.4
+      ],
+      [
+       204.0,
+       1503.3
+      ],
+      [
+       236.0,
+       1520.0
+      ]
+     ],
+     [
+      [
+       253.6,
+       1537.6
+      ],
+      [
+       271.1,
+       1555.1
+      ],
+      [
+       288.7,
+       1572.7
+      ]
+     ],
+     [
+      [
+       295.7,
+       1579.7
+      ],
+      [
+       298.5,
+       1589.9
+      ],
+      [
+       296.1,
+       1599.5
+      ]
+     ],
+     [
+      [
+       292.7,
+       1613.2
+      ],
+      [
+       289.3,
+       1626.8
+      ],
+      [
+       285.9,
+       1640.5
+      ]
+     ],
+     [
+      [
+       283.5,
+       1650.1
+      ],
+      [
+       287.0,
+       1659.4
+      ],
+      [
+       295.3,
+       1665.0
+      ]
+     ],
+     [
+      [
+       311.1,
+       1675.7
+      ],
+      [
+       326.9,
+       1686.3
+      ],
+      [
+       342.7,
+       1697.0
+      ]
+     ],
+     [
+      [
+       351.0,
+       1702.6
+      ],
+      [
+       354.4,
+       1711.9
+      ],
+      [
+       351.8,
+       1721.4
+      ]
+     ],
+     [
+      [
+       347.3,
+       1737.8
+      ],
+      [
+       342.7,
+       1754.2
+      ],
+      [
+       338.2,
+       1770.6
+      ]
+     ],
+     [
+      [
+       335.6,
+       1780.1
+      ],
+      [
+       337.7,
+       1790.8
+      ],
+      [
+       343.7,
+       1798.8
+      ]
+     ],
+     [
+      [
+       353.9,
+       1812.3
+      ],
+      [
+       364.1,
+       1825.7
+      ],
+      [
+       374.3,
+       1839.2
+      ]
+     ],
+     [
+      [
+       380.3,
+       1847.2
+      ],
+      [
+       379.0,
+       1855.5
+      ],
+      [
+       370.9,
+       1861.1
+      ]
+     ],
+     [
+      [
+       337.9,
+       1884.1
+      ],
+      [
+       305.0,
+       1907.0
+      ],
+      [
+       272.0,
+       1930.0
+      ]
+     ],
+     [
+      [
+       240.0,
+       1944.0
+      ],
+      [
+       207.9,
+       1956.6
+      ],
+      [
+       176.0,
+       1972.0
+      ]
+     ],
+     [
+      [
+       143.2,
+       1987.8
+      ],
+      [
+       102.7,
+       1999.1
+      ],
+      [
+       78.0,
+       2024.0
+      ]
+     ],
+     [
+      [
+       53.6,
+       2048.6
+      ],
+      [
+       34.1,
+       2085.2
+      ],
+      [
+       28.0,
+       2120.0
+      ]
+     ],
+     [
+      [
+       21.5,
+       2156.8
+      ],
+      [
+       28.8,
+       2204.1
+      ],
+      [
+       44.0,
+       2240.0
+      ]
+     ],
+     [
+      [
+       59.3,
+       2276.1
+      ],
+      [
+       89.8,
+       2309.4
+      ],
+      [
+       120.0,
+       2336.0
+      ]
+     ],
+     [
+      [
+       150.4,
+       2362.8
+      ],
+      [
+       212.9,
+       2372.2
+      ],
+      [
+       226.0,
+       2400.0
+      ]
+     ],
+     [
+      [
+       236.6,
+       2422.5
+      ],
+      [
+       218.3,
+       2453.4
+      ],
+      [
+       214.0,
+       2480.0
+      ]
+     ],
+     [
+      [
+       209.7,
+       2506.7
+      ],
+      [
+       213.7,
+       2535.5
+      ],
+      [
+       200.0,
+       2560.0
+      ]
+     ],
+     [
+      [
+       183.4,
+       2589.9
+      ],
+      [
+       130.9,
+       2605.7
+      ],
+      [
+       110.0,
+       2640.0
+      ]
+     ],
+     [
+      [
+       87.1,
+       2677.5
+      ],
+      [
+       68.4,
+       2734.4
+      ],
+      [
+       74.0,
+       2780.0
+      ]
+     ],
+     [
+      [
+       79.9,
+       2827.9
+      ],
+      [
+       112.1,
+       2898.9
+      ],
+      [
+       150.0,
+       2920.0
+      ]
+     ],
+     [
+      [
+       185.6,
+       2939.8
+      ],
+      [
+       257.7,
+       2935.6
+      ],
+      [
+       290.0,
+       2912.0
+      ]
+     ],
+     [
+      [
+       323.6,
+       2887.4
+      ],
+      [
+       345.6,
+       2816.0
+      ],
+      [
+       344.0,
+       2770.0
+      ]
+     ],
+     [
+      [
+       342.5,
+       2725.4
+      ],
+      [
+       309.8,
+       2676.1
+      ],
+      [
+       284.0,
+       2640.0
+      ]
+     ],
+     [
+      [
+       260.7,
+       2607.5
+      ],
+      [
+       228.0,
+       2586.7
+      ],
+      [
+       204.5,
+       2565.5
+      ]
+     ]
+    ]
+   }
+  },
+  "partnerLine": {
+   "color": "#F7B55C",
+   "strokeWidth": 1.8,
+   "linecap": "round",
+   "linejoin": "round",
+   "glow": {
+    "stroke": "#FFAD45",
+    "strokeWidth": 5,
+    "strokeOpacity": 0.9,
+    "layerOpacity": 0.28,
+    "blurStdDev": 3.5
+   },
+   "path": {
+    "start": [
+     540.0,
+     130.0
+    ],
+    "cubicSegments": [
+     [
+      [
+       506.7,
+       152.0
+      ],
+      [
+       472.9,
+       173.8
+      ],
+      [
+       440.0,
+       196.0
+      ]
+     ],
+     [
+      [
+       407.6,
+       217.8
+      ],
+      [
+       374.3,
+       239.1
+      ],
+      [
+       344.0,
+       262.0
+      ]
+     ],
+     [
+      [
+       315.1,
+       283.9
+      ],
+      [
+       264.2,
+       305.2
+      ],
+      [
+       262.0,
+       330.0
+      ]
+     ],
+     [
+      [
+       259.9,
+       354.6
+      ],
+      [
+       311.5,
+       381.2
+      ],
+      [
+       330.0,
+       410.0
+      ]
+     ],
+     [
+      [
+       348.0,
+       438.0
+      ],
+      [
+       367.8,
+       467.8
+      ],
+      [
+       372.0,
+       500.0
+      ]
+     ],
+     [
+      [
+       376.4,
+       534.2
+      ],
+      [
+       371.9,
+       578.4
+      ],
+      [
+       352.0,
+       610.0
+      ]
+     ],
+     [
+      [
+       328.7,
+       647.0
+      ],
+      [
+       265.5,
+       665.3
+      ],
+      [
+       228.0,
+       700.0
+      ]
+     ],
+     [
+      [
+       190.0,
+       735.2
+      ],
+      [
+       154.9,
+       779.7
+      ],
+      [
+       126.0,
+       820.0
+      ]
+     ],
+     [
+      [
+       99.9,
+       856.4
+      ],
+      [
+       73.5,
+       892.9
+      ],
+      [
+       60.0,
+       930.0
+      ]
+     ],
+     [
+      [
+       48.0,
+       963.0
+      ],
+      [
+       35.1,
+       1004.4
+      ],
+      [
+       44.0,
+       1030.0
+      ]
+     ],
+     [
+      [
+       51.4,
+       1051.4
+      ],
+      [
+       75.2,
+       1066.4
+      ],
+      [
+       96.0,
+       1078.0
+      ]
+     ],
+     [
+      [
+       118.6,
+       1090.5
+      ],
+      [
+       146.0,
+       1087.3
+      ],
+      [
+       176.0,
+       1100.0
+      ]
+     ],
+     [
+      [
+       220.1,
+       1118.6
+      ],
+      [
+       293.4,
+       1151.5
+      ],
+      [
+       330.0,
+       1190.0
+      ]
+     ],
+     [
+      [
+       361.8,
+       1223.5
+      ],
+      [
+       387.4,
+       1270.0
+      ],
+      [
+       392.0,
+       1310.0
+      ]
+     ],
+     [
+      [
+       396.2,
+       1346.7
+      ],
+      [
+       381.3,
+       1390.7
+      ],
+      [
+       364.0,
+       1420.0
+      ]
+     ],
+     [
+      [
+       348.8,
+       1445.7
+      ],
+      [
+       322.2,
+       1462.9
+      ],
+      [
+       300.0,
+       1480.0
+      ]
+     ],
+     [
+      [
+       279.4,
+       1495.8
+      ],
+      [
+       257.3,
+       1506.7
+      ],
+      [
+       236.0,
+       1520.0
+      ]
+     ],
+     [
+      [
+       219.4,
+       1539.9
+      ],
+      [
+       202.8,
+       1559.8
+      ],
+      [
+       186.2,
+       1579.7
+      ]
+     ],
+     [
+      [
+       179.9,
+       1587.3
+      ],
+      [
+       177.8,
+       1597.8
+      ],
+      [
+       180.7,
+       1607.3
+      ]
+     ],
+     [
+      [
+       184.9,
+       1621.1
+      ],
+      [
+       189.1,
+       1634.9
+      ],
+      [
+       193.3,
+       1648.7
+      ]
+     ],
+     [
+      [
+       196.2,
+       1658.2
+      ],
+      [
+       193.3,
+       1667.9
+      ],
+      [
+       185.7,
+       1674.2
+      ]
+     ],
+     [
+      [
+       170.6,
+       1686.7
+      ],
+      [
+       155.4,
+       1699.3
+      ],
+      [
+       140.3,
+       1711.8
+      ]
+     ],
+     [
+      [
+       132.7,
+       1718.1
+      ],
+      [
+       129.7,
+       1727.9
+      ],
+      [
+       132.3,
+       1737.4
+      ]
+     ],
+     [
+      [
+       136.8,
+       1753.1
+      ],
+      [
+       141.2,
+       1768.9
+      ],
+      [
+       145.7,
+       1784.6
+      ]
+     ],
+     [
+      [
+       148.3,
+       1794.1
+      ],
+      [
+       146.1,
+       1804.7
+      ],
+      [
+       139.9,
+       1812.4
+      ]
+     ],
+     [
+      [
+       128.6,
+       1826.1
+      ],
+      [
+       117.4,
+       1839.9
+      ],
+      [
+       106.1,
+       1853.6
+      ]
+     ],
+     [
+      [
+       99.9,
+       1861.3
+      ],
+      [
+       101.7,
+       1868.1
+      ],
+      [
+       111.0,
+       1871.5
+      ]
+     ],
+     [
+      [
+       164.7,
+       1891.0
+      ],
+      [
+       218.3,
+       1910.5
+      ],
+      [
+       272.0,
+       1930.0
+      ]
+     ],
+     [
+      [
+       298.0,
+       1963.3
+      ],
+      [
+       325.1,
+       1996.3
+      ],
+      [
+       350.0,
+       2030.0
+      ]
+     ],
+     [
+      [
+       374.4,
+       2063.0
+      ],
+      [
+       404.7,
+       2094.2
+      ],
+      [
+       420.0,
+       2130.0
+      ]
+     ],
+     [
+      [
+       434.7,
+       2164.4
+      ],
+      [
+       444.2,
+       2205.4
+      ],
+      [
+       442.0,
+       2240.0
+      ]
+     ],
+     [
+      [
+       440.0,
+       2271.8
+      ],
+      [
+       431.2,
+       2306.3
+      ],
+      [
+       412.0,
+       2330.0
+      ]
+     ],
+     [
+      [
+       391.7,
+       2355.1
+      ],
+      [
+       351.9,
+       2372.4
+      ],
+      [
+       320.0,
+       2384.0
+      ]
+     ],
+     [
+      [
+       289.8,
+       2395.0
+      ],
+      [
+       228.5,
+       2388.6
+      ],
+      [
+       226.0,
+       2400.0
+      ]
+     ],
+     [
+      [
+       223.6,
+       2411.0
+      ],
+      [
+       275.4,
+       2431.1
+      ],
+      [
+       300.0,
+       2450.0
+      ]
+     ],
+     [
+      [
+       326.8,
+       2470.6
+      ],
+      [
+       353.7,
+       2499.2
+      ],
+      [
+       380.0,
+       2520.0
+      ]
+     ],
+     [
+      [
+       403.6,
+       2538.7
+      ],
+      [
+       425.1,
+       2552.8
+      ],
+      [
+       450.0,
+       2570.0
+      ]
+     ],
+     [
+      [
+       478.0,
+       2589.3
+      ],
+      [
+       510.0,
+       2610.0
+      ],
+      [
+       540.0,
+       2630.0
+      ]
+     ]
+    ]
+   }
+  },
+  "viewBox": [
+   0,
+   0,
+   549.498,
+   3050
+  ],
+  "note": "Pet Line starts (214,100) and ends (204.5,2565.5); Partner Line starts (540,130) off the right edge, converges with Pet at nodes 0,1,2,3,4,5 (shared points 262/330, 228/700, 176/1100, 236/1520, 272/1930, 226/2400) and exits right at (540,2630). Reveal is driven by region booleans, lines are static art."
+ },
+ "nodes": [
+  {
+   "index": 0,
+   "label": "Encounter",
+   "x": 262.0,
+   "y": 330.0,
+   "nx": 0.5822,
+   "ny": 0.1082,
+   "coreRadius": 2.25,
+   "coreFill": "#ffffff@0.95",
+   "haloRadius": 9,
+   "haloFill": "#ffffff@0.5",
+   "haloLayerOpacity": 0.5,
+   "haloBlur": "filter"
+  },
+  {
+   "index": 1,
+   "label": "Curiosity",
+   "x": 228.0,
+   "y": 700.0,
+   "nx": 0.5067,
+   "ny": 0.2295,
+   "coreRadius": 2.25,
+   "coreFill": "#ffffff@0.95",
+   "haloRadius": 9,
+   "haloFill": "#ffffff@0.5",
+   "haloLayerOpacity": 0.5,
+   "haloBlur": "filter"
+  },
+  {
+   "index": 2,
+   "label": "Connection",
+   "x": 176.0,
+   "y": 1100.0,
+   "nx": 0.3911,
+   "ny": 0.3607,
+   "coreRadius": 2.25,
+   "coreFill": "#ffffff@0.95",
+   "haloRadius": 9,
+   "haloFill": "#ffffff@0.5",
+   "haloLayerOpacity": 0.5,
+   "haloBlur": "filter"
+  },
+  {
+   "index": 3,
+   "label": "Uncertainty",
+   "x": 236.0,
+   "y": 1520.0,
+   "nx": 0.5244,
+   "ny": 0.4984,
+   "coreRadius": 2.25,
+   "coreFill": "#ffffff@0.95",
+   "haloRadius": 9,
+   "haloFill": "#ffffff@0.5",
+   "haloLayerOpacity": 0.5,
+   "haloBlur": "filter"
+  },
+  {
+   "index": 4,
+   "label": "Rejection",
+   "x": 272.0,
+   "y": 1930.0,
+   "nx": 0.6044,
+   "ny": 0.6328,
+   "coreRadius": 2.25,
+   "coreFill": "#ffffff@0.95",
+   "haloRadius": 9,
+   "haloFill": "#ffffff@0.5",
+   "haloLayerOpacity": 0.5,
+   "haloBlur": "filter"
+  },
+  {
+   "index": 5,
+   "label": "Withdrawal",
+   "x": 226.0,
+   "y": 2400.0,
+   "nx": 0.5022,
+   "ny": 0.7869,
+   "coreRadius": 2.25,
+   "coreFill": "#ffffff@0.95",
+   "haloRadius": 9,
+   "haloFill": "#ffffff@0.5",
+   "haloLayerOpacity": 0.5,
+   "haloBlur": "filter"
+  },
+  {
+   "index": 6,
+   "label": "Real meeting",
+   "x": 200.0,
+   "y": 2560.0,
+   "nx": 0.4444,
+   "ny": 0.8393,
+   "coreRadius": 2.25,
+   "coreFill": "#ffffff@0.95",
+   "haloRadius": 9,
+   "haloFill": "#ffffff@0.5",
+   "haloLayerOpacity": 0.5,
+   "haloBlur": "filter"
+  }
+ ],
+ "nodeNote": "Symbol has 7 node dots (journey scenes 1-6 & 7 region anchors). Graph-frame hotspots/labels exist for 9 scenes (see frameHotspots).",
+ "frameHotspots": {
+  "unit": "px in 1440x900-wide graph frame, absolute, scroll content y",
+  "node44": {
+   "Encounter": [
+    753.5,
+    497
+   ],
+   "Curiosity": [
+    702.5,
+    1052
+   ],
+   "Connection": [
+    624.5,
+    1652
+   ],
+   "Uncertainty": [
+    714.5,
+    2282
+   ],
+   "Rejection": [
+    768.5,
+    2897
+   ],
+   "Withdrawal": [
+    699.5,
+    3602
+   ],
+   "Real meeting": [
+    660.5,
+    3842
+   ],
+   "Shared moments": [
+    471.5,
+    4172
+   ],
+   "Equilibrium": [
+    795.5,
+    4370
+   ]
+  },
+  "hotspotSize": [
+   44,
+   44
+  ],
+  "hotspotTopLeftIsCentreMinus22": true
+ },
+ "pathHotspots": {
+  "Encounter": [
+   595.26,
+   519,
+   347.56,
+   555
+  ],
+  "Curiosity(Attraction)": [
+   444.06,
+   1074,
+   559.61,
+   600
+  ],
+  "Connection": [
+   457.86,
+   1674,
+   513.72,
+   630
+  ],
+  "Uncertainty(Instability)": [
+   536.21,
+   2304,
+   413.35,
+   615
+  ],
+  "Rejection(Separation)": [
+   420.93,
+   2919,
+   625.04,
+   705
+  ],
+  "RealMeeting(Equilibrium)": [
+   492,
+   3864,
+   406.62,
+   558.89
+  ]
+ },
+ "sceneNodeFrames": {
+  "Shared moments": [
+   480,
+   4180.5,
+   27,
+   27
+  ],
+  "Equilibrium": [
+   804,
+   4378.5,
+   27,
+   27
+  ]
+ },
+ "regions": {
+  "files": [
+   "region-encounter.svg",
+   "region-attraction.svg",
+   "region-connection.svg",
+   "region-instability.svg",
+   "region-separation.svg",
+   "region-equilibrium.svg"
+  ],
+  "structure": "Each teardrop = Haze (blur ~23), Revealed Body, Core (blur 17), Rim. Visible only when '<Region> reached' or '<Region> next' boolean is true (next = dimmer preview).",
+  "palette": {
+   "Encounter": {
+    "body": "#809CC4",
+    "highlight": "#BACCE3",
+    "mid": "#7D94B8",
+    "dark": "#2B3B54",
+    "core": "#BACCE3@0.55"
+   },
+   "Instability": {
+    "body": "#4F57D6",
+    "highlight": "#8A8FF5",
+    "mid": "#4045A8",
+    "dark": "#14173D",
+    "rim": "#ADB3FF"
+   }
+  },
+  "note": "Other regions (Attraction, Connection, Separation, Equilibrium) share structure; read exact colours from the SVG files."
+ },
+ "facets": {
+  "file": "facets.svg",
+  "shownWhen": "Instability reached",
+  "stroke": "#C7CCFF",
+  "strokeOpacity": 0.16,
+  "strokeWidth": 0.8,
+  "count": 3
+ },
+ "dust": {
+  "file": "dust.svg",
+  "fills": [
+   "#D6E3FF",
+   "#FFE3B8"
+  ],
+  "count": 40,
+  "particles": [
+   {
+    "x": 415.34,
+    "y": 908.47,
+    "r": 1.0,
+    "fill": "#D6E3FF",
+    "opacity": 0.41
+   },
+   {
+    "x": 150.15,
+    "y": 2265.48,
+    "r": 1.96,
+    "fill": "#FFE3B8",
+    "opacity": 0.34
+   },
+   {
+    "x": 288.39,
+    "y": 2455.33,
+    "r": 2.23,
+    "fill": "#D6E3FF",
+    "opacity": 0.28
+   },
+   {
+    "x": 316.395,
+    "y": 220.165,
+    "r": 2.275,
+    "fill": "#FFE3B8",
+    "opacity": 0.31
+   },
+   {
+    "x": 365.99,
+    "y": 422.57,
+    "r": 2.66,
+    "fill": "#FFE3B8",
+    "opacity": 0.47
+   },
+   {
+    "x": 291.93,
+    "y": 1754.12,
+    "r": 2.24,
+    "fill": "#FFE3B8",
+    "opacity": 0.47
+   },
+   {
+    "x": 152.59,
+    "y": 2514.58,
+    "r": 1.67,
+    "fill": "#D6E3FF",
+    "opacity": 0.2
+   },
+   {
+    "x": 194.345,
+    "y": 925.515,
+    "r": 1.535,
+    "fill": "#FFE3B8",
+    "opacity": 0.35
+   },
+   {
+    "x": 397.345,
+    "y": 234.075,
+    "r": 2.315,
+    "fill": "#D6E3FF",
+    "opacity": 0.35
+   },
+   {
+    "x": 191.565,
+    "y": 627.255,
+    "r": 1.915,
+    "fill": "#FFE3B8",
+    "opacity": 0.17
+   },
+   {
+    "x": 156.52,
+    "y": 2008.41,
+    "r": 1.66,
+    "fill": "#FFE3B8",
+    "opacity": 0.33
+   },
+   {
+    "x": 183.83,
+    "y": 892.23,
+    "r": 1.3,
+    "fill": "#D6E3FF",
+    "opacity": 0.3
+   },
+   {
+    "x": 240.85,
+    "y": 1860.75,
+    "r": 1.6,
+    "fill": "#D6E3FF",
+    "opacity": 0.47
+   },
+   {
+    "x": 390.185,
+    "y": 1922.76,
+    "r": 1.825,
+    "fill": "#FFE3B8",
+    "opacity": 0.33
+   },
+   {
+    "x": 311.96,
+    "y": 2814.86,
+    "r": 1.91,
+    "fill": "#D6E3FF",
+    "opacity": 0.4
+   },
+   {
+    "x": 265.54,
+    "y": 1088.67,
+    "r": 1.45,
+    "fill": "#D6E3FF",
+    "opacity": 0.29
+   },
+   {
+    "x": 397.33,
+    "y": 387.88,
+    "r": 2.43,
+    "fill": "#FFE3B8",
+    "opacity": 0.18
+   },
+   {
+    "x": 70.84,
+    "y": 289.93,
+    "r": 1.73,
+    "fill": "#FFE3B8",
+    "opacity": 0.23
+   },
+   {
+    "x": 67.05,
+    "y": 1401.46,
+    "r": 2.14,
+    "fill": "#FFE3B8",
+    "opacity": 0.2
+   },
+   {
+    "x": 400.71,
+    "y": 2672.04,
+    "r": 2.66,
+    "fill": "#FFE3B8",
+    "opacity": 0.47
+   },
+   {
+    "x": 126.31,
+    "y": 93.1,
+    "r": 2.37,
+    "fill": "#D6E3FF",
+    "opacity": 0.18
+   },
+   {
+    "x": 278.585,
+    "y": 738.935,
+    "r": 1.005,
+    "fill": "#FFE3B8",
+    "opacity": 0.32
+   },
+   {
+    "x": 109.36,
+    "y": 2646.75,
+    "r": 2.24,
+    "fill": "#D6E3FF",
+    "opacity": 0.28
+   },
+   {
+    "x": 55.88,
+    "y": 1496.14,
+    "r": 2.61,
+    "fill": "#D6E3FF",
+    "opacity": 0.47
+   },
+   {
+    "x": 417.095,
+    "y": 123.665,
+    "r": 2.145,
+    "fill": "#FFE3B8",
+    "opacity": 0.22
+   },
+   {
+    "x": 257.125,
+    "y": 2053.32,
+    "r": 2.745,
+    "fill": "#D6E3FF",
+    "opacity": 0.23
+   },
+   {
+    "x": 255.355,
+    "y": 214.745,
+    "r": 1.375,
+    "fill": "#FFE3B8",
+    "opacity": 0.4
+   },
+   {
+    "x": 226.465,
+    "y": 158.185,
+    "r": 2.285,
+    "fill": "#D6E3FF",
+    "opacity": 0.47
+   },
+   {
+    "x": 310.775,
+    "y": 2677.8,
+    "r": 1.235,
+    "fill": "#D6E3FF",
+    "opacity": 0.46
+   },
+   {
+    "x": 449.28,
+    "y": 2858.62,
+    "r": 2.55,
+    "fill": "#FFE3B8",
+    "opacity": 0.3
+   },
+   {
+    "x": 328.895,
+    "y": 2646.33,
+    "r": 1.445,
+    "fill": "#D6E3FF",
+    "opacity": 0.23
+   },
+   {
+    "x": 400.87,
+    "y": 1698.94,
+    "r": 1.73,
+    "fill": "#D6E3FF",
+    "opacity": 0.37
+   },
+   {
+    "x": 153.085,
+    "y": 2187.16,
+    "r": 2.325,
+    "fill": "#D6E3FF",
+    "opacity": 0.22
+   },
+   {
+    "x": 445.03,
+    "y": 2974.41,
+    "r": 1.56,
+    "fill": "#FFE3B8",
+    "opacity": 0.46
+   },
+   {
+    "x": 92.445,
+    "y": 1953.13,
+    "r": 2.655,
+    "fill": "#D6E3FF",
+    "opacity": 0.32
+   },
+   {
+    "x": 349.135,
+    "y": 2833.1,
+    "r": 2.005,
+    "fill": "#D6E3FF",
+    "opacity": 0.22
+   },
+   {
+    "x": 76.555,
+    "y": 2003.25,
+    "r": 1.805,
+    "fill": "#FFE3B8",
+    "opacity": 0.35
+   },
+   {
+    "x": 342.63,
+    "y": 1123.9,
+    "r": 1.91,
+    "fill": "#FFE3B8",
+    "opacity": 0.16
+   },
+   {
+    "x": 245.3,
+    "y": 655.62,
+    "r": 1.54,
+    "fill": "#FFE3B8",
+    "opacity": 0.25
+   },
+   {
+    "x": 298.235,
+    "y": 1318.89,
+    "r": 1.425,
+    "fill": "#D6E3FF",
+    "opacity": 0.42
+   }
+  ]
+ },
+ "heads": {
+  "size": 66,
+  "pet": {
+   "glow": {
+    "fill": "#bfd9ff@0.85",
+    "blur": 13.5,
+    "opacity": 0.8
+   },
+   "core": {
+    "size": 16.5,
+    "offset": 24.75,
+    "fill": "#ffffff"
+   }
+  },
+  "other": {
+   "glow": "#7a70d6@0.85",
+   "core": "#e5e0ff"
+  },
+  "partner": {
+   "glow": "#ffb559@0.85",
+   "core": "#fff2d6"
+  },
+  "note": "Pet Head and Other Head are offset 1.2px on x. Other Head is violet (pre-meeting); after Rejection (10:1187) Partner Head replaces it, opacity 0.35 at first."
+ },
+ "statesAfterScene": [
+  {
+   "frame": "10:1186",
+   "name": "Graph Intro",
+   "lastGraph": "intro",
+   "reached": [],
+   "next": "Encounter",
+   "petHead": [
+    741.9,
+    486
+   ],
+   "otherHead": [
+    743.1,
+    486
+   ],
+   "scrollAnchorY": 114,
+   "continueTo": "1 Encounter"
+  },
+  {
+   "frame": "67:1360",
+   "name": "After Encounter",
+   "lastGraph": "a1",
+   "reached": [
+    "Encounter"
+   ],
+   "next": "Attraction",
+   "petHead": [
+    690.9,
+    1041
+   ],
+   "otherHead": [
+    692.1,
+    1041
+   ],
+   "scrollAnchorY": 669,
+   "continueTo": "2 Curiosity"
+  },
+  {
+   "frame": "67:1509",
+   "name": "After Curiosity",
+   "lastGraph": "a2",
+   "reached": [
+    "Encounter",
+    "Attraction"
+   ],
+   "next": "Connection",
+   "petHead": [
+    612.9,
+    1641
+   ],
+   "otherHead": [
+    614.1,
+    1641
+   ],
+   "scrollAnchorY": 1269,
+   "continueTo": "3 Connection"
+  },
+  {
+   "frame": "67:1665",
+   "name": "After Connection",
+   "lastGraph": "a3",
+   "reached": [
+    "Encounter",
+    "Attraction",
+    "Connection"
+   ],
+   "next": "Instability",
+   "petHead": [
+    702.9,
+    2271
+   ],
+   "otherHead": [
+    704.1,
+    2271
+   ],
+   "scrollAnchorY": 1899,
+   "continueTo": "4 Uncertainty"
+  },
+  {
+   "frame": "67:1825",
+   "name": "After Uncertainty",
+   "lastGraph": "a4",
+   "reached": [
+    "Encounter",
+    "Attraction",
+    "Connection",
+    "Instability"
+   ],
+   "next": "Separation",
+   "petHead": [
+    756.9,
+    2886
+   ],
+   "otherHead": [
+    758.1,
+    2886
+   ],
+   "scrollAnchorY": 2514,
+   "continueTo": "5 Rejection"
+  },
+  {
+   "frame": "10:1187",
+   "name": "Mid-journey (after Rejection)",
+   "lastGraph": "a5",
+   "reached": [
+    "Encounter",
+    "Attraction",
+    "Connection",
+    "Instability",
+    "Separation"
+   ],
+   "next": null,
+   "petHead": [
+    687.9,
+    3591
+   ],
+   "partnerHead": [
+    778.5,
+    3631
+   ],
+   "partnerHeadOpacity": 0.35,
+   "scrollAnchorY": 3219,
+   "continueTo": "6 Withdrawal"
+  },
+  {
+   "frame": "67:2136",
+   "name": "After Withdrawal",
+   "lastGraph": "a6",
+   "reached": [
+    "Encounter",
+    "Attraction",
+    "Connection",
+    "Instability",
+    "Separation"
+   ],
+   "next": "Equilibrium",
+   "petHead": [
+    648.9,
+    3831
+   ],
+   "partnerHead": [
+    650.1,
+    3831
+   ],
+   "scrollAnchorY": 3459,
+   "continueTo": "7 Real meeting"
+  },
+  {
+   "frame": "67:2306",
+   "name": "After Real meeting",
+   "lastGraph": "a7",
+   "reached": [
+    "Encounter",
+    "Attraction",
+    "Connection",
+    "Instability",
+    "Separation",
+    "Equilibrium"
+   ],
+   "next": null,
+   "petHead": [
+    459.9,
+    4161
+   ],
+   "partnerHead": [
+    461.1,
+    4161
+   ],
+   "scrollAnchorY": 3789,
+   "continueTo": "8 Shared moments"
+  },
+  {
+   "frame": "67:2480",
+   "name": "After Shared moments",
+   "lastGraph": "a8",
+   "reached": [
+    "Encounter",
+    "Attraction",
+    "Connection",
+    "Instability",
+    "Separation",
+    "Equilibrium"
+   ],
+   "next": null,
+   "petHead": [
+    783.9,
+    4359
+   ],
+   "partnerHead": [
+    785.1,
+    4359
+   ],
+   "scrollAnchorY": 3987,
+   "continueTo": "9 Ending"
+  },
+  {
+   "frame": "10:1188",
+   "name": "Complete",
+   "lastGraph": "complete",
+   "reached": [
+    "Encounter",
+    "Attraction",
+    "Connection",
+    "Instability",
+    "Separation",
+    "Equilibrium"
+   ],
+   "next": null,
+   "petHead": [
+    783.9,
+    4359
+   ],
+   "partnerHead": [
+    785.1,
+    4359
+   ],
+   "scrollAnchorY": 3987,
+   "buttons": [
+    "Settings",
+    "Again",
+    "About the group"
+   ],
+   "keys": {
+    "Enter": "Graph Intro",
+    "Esc": "Landing"
+   }
+  }
+ ],
+ "graphFrameBehaviour": {
+  "onEnter": "AFTER_TIMEOUT 0.3s: SET lastGraph; SCROLL_TO 'Scroll anchor \u00b7 current position' (SCROLL_ANIMATE 0.8s)",
+  "keys": "Enter/N -> next scene (DISSOLVE 0.6)",
+  "hotspotNav": "click node/path hotspot -> that scene (DISSOLVE 0.4)"
+ },
+ "genesisGraph": {
+  "0g": {
+   "instance": [
+    -15,
+    -455.4,
+    1260,
+    8540
+   ],
+   "opacity": 0,
+   "props": {
+    "Encounter next": true
+   },
+   "fadeIn": "SMART_ANIMATE 2.2s E_IN_AND_OUT to 0h"
+  },
+  "0h": {
+   "instance": [
+    235,
+    -156,
+    900,
+    6100
+   ],
+   "opacity": 0.9,
+   "petHead": [
+    716,
+    461,
+    88
+   ],
+   "otherHead": [
+    791,
+    400,
+    88
+   ],
+   "lightPet": [
+    639,
+    384,
+    240
+   ],
+   "lightOther": [
+    715,
+    324,
+    240
+   ]
+  }
+ },
+ "genesisTrajectory": {
+  "petLine": {
+   "color": "#dbebff",
+   "strokeWidth": 4.45,
+   "glow": {
+    "color": "#cfe3ff@0.9",
+    "strokeWidth": 12.38,
+    "blur": 31.5,
+    "opacity": 0.28
+   }
+  },
+  "clipHeights": [
+   0.01,
+   108,
+   328,
+   573.5,
+   759
+  ],
+  "note": "Genesis uses a taller scaled Pet Line vector revealed by a growing clip frame."
+ }
+}
