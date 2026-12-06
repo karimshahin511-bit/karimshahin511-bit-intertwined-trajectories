@@ -41,3 +41,31 @@ Add `data-testid`s for any new DOM. Dispose textures and geometries you create.
 Step machine (`useStepMachine`, motion.json timers, wall-clock), `useIntents` (mouse/touch/keyboard),
 `useStageSync`, `useHintDelay`, `useStageClock`, `LiveAura`/`RefAura`, `GlowDot`, `Rect`, math helpers, and
 `useBody`/`useField` (StrictMode-safe physics registration, from `src/physics`).
+
+## Interaction layer (shared, additive)
+Everything below is on by default inside `<PhysicsProvider>`; no scene needs to opt in.
+- **Proximity** (`world.proximity`): the pointer is a gentle magnetic field. Bodies within ~200 px are drawn toward it
+  (peak 260 px/s^2, zero at the range and at the pointer; `strength < 0` repels, `body.magnet = 0` opts a body out; off under
+  reduced motion). A grabbed body is exempt.
+- **Soft collisions** (`world.collisions`): bodies closer than `0.5 * (ra + rb)` are eased apart by a damped contact spring,
+  never snapped (`body.collide = false` opts out).
+- **Rewind** (`src/physics/rewind.ts`): every scene records ~14 s of history (20 Hz ring buffer: bodies, field state, stage,
+  step machine). Hold Z, hold two fingers, or press the Rewind pill (appears after the first input; tap = jump back ~3 s,
+  hold = scrub) to replay it backwards; letting go resumes from that moment and discards the rewound future.
+  `useStepMachine` registers itself. For scene-local refs use `useRewindState(key, capture, restore)` (plain data in, plain
+  data out). While `world.rewinding` is true (or `useIsRewinding()()`), freeze your own frame logic; `useIntents` is muted
+  automatically. `rewindInput.held` / `rewindInput.jump` are the raw inputs; `useRewind` is the DOM-facing store.
+- **Direct manipulation**: `useGrab(world, body, opts)` replaces `useDraggableBody` (1:1 drag, fling, hit area >= 44 CSS px
+  and 80 % of the body radius, cursor `grab`, a ripple in the light on press) and returns eased `hover` / `press` refs for
+  `<GrabHalo body grab />`. `grabRadius(bodyRadius, extra)` is the shared hit radius.
+- **Reactive optical field** (`src/engine/field.ts`): `fieldState.mood` (`neutral | curious | connected | wary | tense | calm |
+  withdrawn | warm`) picks the optics (lens bend toward/away from characters, swirl, chromatic split, tint, glow gain);
+  `fieldState.tension` (0..1) makes the whole field shiver; `fieldRipple(x, y, strength)` is a ring of light + lens ripple
+  (fired automatically on every press); `fieldPush(x, y, vx, vy, amp)` sculpts the light (automatic while dragging, gain
+  `fieldState.sculpt`); `dentEnergy()` reads how bent it is. Characters bend, shear and split the light by their position and
+  velocity; the pointer adds a soft glow and chromatic split with speed. All Figma px.
+- **Intents** (`useIntents(fn, enabled, { holdDragPx, swipeFrom })`): `holdDragPx = Infinity` lets a held press drag without
+  becoming a swipe (weaving, stroking); `swipeFrom(x, y)` can veto pointer swipes that start on a draggable thing.
+- **Pointer bus** (`src/engine/input.ts`): `subscribeWheel`, `subscribePinch`, `subscribeTouches`, `input.touches`.
+- **Controls** (`src/ui`): bottom-left dock = navigation (ghost "Back to graph") + the Rewind pill; top-right = Pause;
+  bottom-right = end of scene (primary Continue, ghost Again). One primary at a time.

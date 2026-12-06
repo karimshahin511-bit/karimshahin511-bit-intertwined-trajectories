@@ -4,6 +4,8 @@ import { NOISE_GLSL } from './common.glsl'
 export const FIELD_MODE = { void: 0, genesis: 1, poster: 2, prismatic: 3 } as const
 export type FieldMode = keyof typeof FIELD_MODE
 export const MAX_FIELD_CHARS = 4
+export const MAX_FIELD_DENTS = 8
+export const MAX_FIELD_RIPPLES = 4
 
 const vert = /* glsl */ `
 varying vec2 vWorld;
@@ -33,6 +35,10 @@ uniform float uEnergy; uniform float uEmotion; uniform float uDim; uniform float
 uniform vec3 uVoid;
 uniform vec2 uGenCentre; uniform float uGenVoid; uniform float uGenLight; uniform float uGenLightSize; uniform vec3 uGenInk; uniform vec3 uGenLightCol;
 uniform vec2 uBandShift;
+uniform vec2 uCharVel[${MAX_FIELD_CHARS}];
+uniform vec4 uDents[${MAX_FIELD_DENTS}];
+uniform vec4 uRipples[${MAX_FIELD_RIPPLES}];
+uniform vec3 uMoodTint; uniform vec4 uMoodOpt; uniform float uTension; uniform float uRewind; uniform float uPointerVel;
 ${NOISE_GLSL}
 
 vec3 prismatic(vec2 p, float t){
@@ -80,18 +86,58 @@ void main(){
     vec2 dp = p - uPointer;
     float f = exp(-dot(dp, dp) / (2.0 * 280.0 * 280.0));
     uv -= normalize(dp + 1e-3) * f * 0.0055 * uPointerStrength * m;
+    vec2 uv0 = uv;
+    float nearC = 0.0;
+    // characters bend the light toward (or, when wary, away from) themselves, shear it along their velocity and swirl it
+    for (int i = 0; i < ${MAX_FIELD_CHARS}; i++) {
+      float s = uChars[i].z;
+      if (s > 0.001) {
+        vec2 dc = p - uChars[i].xy;
+        float g = exp(-dot(dc, dc) / (2.0 * 230.0 * 230.0));
+        uv -= normalize(dc + 1e-3) * g * s * 0.010 * uMoodOpt.x * m;
+        uv -= uCharVel[i] * g * s * 0.014 * m;
+        uv += vec2(-dc.y, dc.x) / (length(dc) + 40.0) * g * s * uMoodOpt.y * 0.010 * sin(t * 0.9 + float(i)) * m;
+        nearC += g * s;
+      }
+    }
+    // tension: the whole field shivers
+    uv += (vec2(fbm(p * 0.004 + t * 0.42), fbm(p * 0.004 + 17.0 - t * 0.36)) - 0.5) * uTension * 0.014 * m;
+    // sculpted dents (the player pushed the light)
+    float dentGlow = 0.0;
+    for (int i = 0; i < ${MAX_FIELD_DENTS}; i++) {
+      vec4 dn = uDents[i];
+      if (abs(dn.z) + abs(dn.w) > 0.001) {
+        vec2 dd = p - dn.xy;
+        float g = exp(-dot(dd, dd) / (2.0 * 190.0 * 190.0));
+        uv -= dn.zw * g * 0.05 * m;
+        dentGlow += g * length(dn.zw);
+      }
+    }
+    // ripples (a micro-reaction to every input)
+    for (int i = 0; i < ${MAX_FIELD_RIPPLES}; i++) {
+      vec4 rp = uRipples[i];
+      if (rp.w > 0.001) {
+        vec2 dr2 = p - rp.xy;
+        float dl = length(dr2);
+        float ring = exp(-pow((dl - (rp.z * 520.0 + 18.0)) / 48.0, 2.0)) * (1.0 - rp.z) * (1.0 - rp.z) * rp.w;
+        uv -= dr2 / (dl + 1.0) * ring * 0.011 * m;
+      }
+    }
     vec3 c;
     if (uMode < 2.5 && uPosterReady > 0.5) {
-      float ca = 0.0016 * (0.4 + uEnergy * 1.6) * m;
+      float ca = (0.0016 * (0.4 + uEnergy * 1.6) + uMoodOpt.z + uTension * 0.0028 + nearC * 0.0014 + uPointerVel * 0.0012 + uRewind * 0.0034) * m;
       vec2 dir = normalize(p + 1e-3);
       vec2 o = dir * ca * vec2(1.0, va);
       c = vec3(texture2D(uPoster, uv + o).r, texture2D(uPoster, uv).g, texture2D(uPoster, uv - o).b);
     } else {
-      c = prismatic(p, t);
+      c = prismatic(p - (uv - uv0) * 1440.0, t);
     }
     float l = dot(c, vec3(0.299, 0.587, 0.114));
     c = mix(vec3(l), c, 0.78 + 0.45 * uEmotion);
     c += vec3(0.05, 0.025, 0.0) * uEmotion;
+    c += uMoodTint * (0.55 + uEnergy) * (0.5 + nearC);
+    c += vec3(0.55, 0.62, 0.9) * dentGlow * 0.045;
+    c = mix(c, vec3(l) * vec3(0.78, 0.95, 1.22), uRewind * 0.5);
     col = c;
   }
 
@@ -100,9 +146,20 @@ void main(){
     if (s > 0.001) {
       float d = length(p - uChars[i].xy);
       float g = exp(-d * d / (2.0 * 150.0 * 150.0));
-      col += uCharCol[i] * g * s * 0.16 * (0.7 + uEnergy * 0.8);
+      col += uCharCol[i] * g * s * 0.16 * (0.7 + uEnergy * 0.8) * uMoodOpt.w;
     }
   }
+  // ripple rings + pointer glow add light in every mode
+  for (int i = 0; i < ${MAX_FIELD_RIPPLES}; i++) {
+    vec4 rp = uRipples[i];
+    if (rp.w > 0.001) {
+      float dl = length(p - rp.xy);
+      float ring = exp(-pow((dl - (rp.z * 520.0 + 18.0)) / 34.0, 2.0)) * (1.0 - rp.z) * (1.0 - rp.z) * rp.w;
+      col += vec3(0.62, 0.72, 1.0) * ring * 0.16;
+    }
+  }
+  vec2 dpg = p - uPointer;
+  col += vec3(0.55, 0.66, 1.0) * exp(-dot(dpg, dpg) / (2.0 * 130.0 * 130.0)) * uPointerStrength * 0.045 * uMotion;
   col *= 1.0 - uDim;
   gl_FragColor = vec4(col, uOpacity);
   #include <colorspace_fragment>
@@ -144,6 +201,14 @@ export function createOpticalFieldMaterial() {
       uGenInk: { value: new THREE.Color('#525cb8') },
       uGenLightCol: { value: new THREE.Color().setRGB(0.74, 0.8, 0.8) },
       uBandShift: { value: new THREE.Vector2(0, 0) },
+      uCharVel: { value: Array.from({ length: MAX_FIELD_CHARS }, () => new THREE.Vector2(0, 0)) },
+      uDents: { value: Array.from({ length: MAX_FIELD_DENTS }, () => new THREE.Vector4(0, 0, 0, 0)) },
+      uRipples: { value: Array.from({ length: MAX_FIELD_RIPPLES }, () => new THREE.Vector4(0, 0, 0, 0)) },
+      uMoodTint: { value: new THREE.Color(0, 0, 0) },
+      uMoodOpt: { value: new THREE.Vector4(1, 0, 0, 1) },
+      uTension: { value: 0 },
+      uRewind: { value: 0 },
+      uPointerVel: { value: 0 },
     },
   })
 }

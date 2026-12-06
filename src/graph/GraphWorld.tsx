@@ -52,7 +52,18 @@ export function defaultGraphParams(): GraphParams {
 }
 
 /** Mutable UI state shared with the DOM node buttons (hover/focus feedback). */
-export const graphUi = { hover: -1, focus: -1 }
+export const graphUi = {
+  hover: -1,
+  focus: -1,
+  /** Node the pointer is magnetically drawn to (within reach, no button hover needed), or -1. */
+  near: -1,
+  /** Per-node magnetic pull toward the pointer, Figma px (eased by the DOM layer). */
+  pull: GRAPH_NODES.map(() => ({ x: 0, y: 0 })),
+  /** Per-node scene light colour (loaded from the poster on hover / when visited). */
+  light: GRAPH_NODES.map(() => null as string | null),
+}
+/** The node the hover / focus / magnet currently points at. */
+export const hotNode = () => (graphUi.hover >= 0 ? graphUi.hover : graphUi.focus >= 0 ? graphUi.focus : graphUi.near)
 
 const flip = (pts: Pt[]): Pt[] => pts.map((p) => ({ x: p.x, y: -p.y }))
 
@@ -211,12 +222,18 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
     GRAPH_NODES.forEach((n, i) => {
       const done = pr.completed.includes(n.scene)
       const isNext = pr.nextScene === n.scene
-      const hot = graphUi.hover === i || graphUi.focus === i
+      const hot = hotNode() === i
       const target = (done ? 1 : isNext ? 0.75 + 0.25 * pulse : 0.5) * pr.nodeOpacity * v.opacity
       nodeAlpha.current[i] += (target - nodeAlpha.current[i]) * (1 - Math.exp(-8 * dt))
       const al = nodeAlpha.current[i]
-      halos.set(i, n.x, n.y, hot ? 30 : isNext ? 18 + 4 * pulse : 18, al * (hot ? 0.9 : 0.5), '#ffffff')
-      cores.set(i, n.x, n.y, hot ? 6.4 : 4.5, Math.min(1, al * 0.95 + (hot ? 0.2 : 0)), '#ffffff')
+      const pull = graphUi.pull[i]
+      const nx = n.x + pull.x / v.s
+      const ny = n.y + pull.y / v.s
+      // visited scenes glow in their own light; the hovered one swells
+      const tint = (done || hot) && graphUi.light[i] ? graphUi.light[i]! : '#ffffff'
+      const swell = done ? 1.35 : 1
+      halos.set(i, nx, ny, (hot ? 34 : isNext ? 18 + 4 * pulse : 18) * swell, al * (hot ? 0.95 : done ? 0.72 : 0.5), tint)
+      cores.set(i, nx, ny, hot ? 6.8 : 4.5, Math.min(1, al * 0.95 + (hot ? 0.2 : 0)), done ? '#ffffff' : '#ffffff')
     })
     // heads
     const hi = GRAPH_NODES.length

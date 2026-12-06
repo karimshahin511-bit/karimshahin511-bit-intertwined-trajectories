@@ -1,6 +1,7 @@
 /** One intent stream (mouse + touch + keyboard) for scenes 2-10. */
 import { useEffect, useRef } from 'react'
 import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
+import { useRewinder } from '../../physics'
 
 export interface Intent {
   type: 'right' | 'left' | 'up' | 'down' | 'select' | 'tap' | 'holdStart' | 'holdEnd'
@@ -22,12 +23,25 @@ const DRAG_PX = 60
  * Pointer: swipes emit right/left/up/down (repeating every STEP_PX of travel), a short press is a `tap`,
  * a press held still past HOLD_MS is holdStart .. holdEnd. Keys: arrows, Enter (select), Space hold.
  */
-export function useIntents(fn: (i: Intent) => void, enabled = true): void {
+export interface IntentOptions {
+  /** Travel (Figma px) after which a held press counts as a swipe instead (default 60). Infinity = a hold may drag (weaving, stroking). */
+  holdDragPx?: number
+  /** Return false to suppress pointer swipes that START at (x, y) (e.g. strokes on an object that is itself draggable). */
+  swipeFrom?: (x: number, y: number) => boolean
+}
+
+export function useIntents(fn: (i: Intent) => void, enabled = true, opts: IntentOptions = {}): void {
+  const optRef = useRef(opts)
+  optRef.current = opts
   const ref = useRef(fn)
   ref.current = fn
+  const rw = useRewinder()
   useEffect(() => {
     if (!enabled) return
-    const emit = (i: Intent) => ref.current(i)
+    // no intents while history is replayed backwards
+    const emit = (i: Intent) => {
+      if (!rw?.active) ref.current(i)
+    }
     const holders = new Set<string>()
     const hold = (id: string, on: boolean, x: number, y: number, src: Intent['src']) => {
       const was = holders.size > 0
@@ -40,6 +54,7 @@ export function useIntents(fn: (i: Intent) => void, enabled = true): void {
     let timer: number | undefined
     let pointerHeld = false
     let travelled = false
+    let swipeOk = true
     let levels = { r: 0, l: 0, u: 0, d: 0 }
     let last = { x: 720, y: 450 }
     const offG = subscribeGesture((e) => {
@@ -48,6 +63,7 @@ export function useIntents(fn: (i: Intent) => void, enabled = true): void {
         travelled = false
         pointerHeld = false
         levels = { r: 0, l: 0, u: 0, d: 0 }
+        swipeOk = optRef.current.swipeFrom ? optRef.current.swipeFrom(e.x, e.y) : true
         window.clearTimeout(timer)
         timer = window.setTimeout(() => {
           if (!travelled) {
@@ -60,13 +76,13 @@ export function useIntents(fn: (i: Intent) => void, enabled = true): void {
           travelled = true
           window.clearTimeout(timer)
         }
-        if (pointerHeld && Math.hypot(e.dx, e.dy) > DRAG_PX) {
+        if (pointerHeld && Math.hypot(e.dx, e.dy) > (optRef.current.holdDragPx ?? DRAG_PX)) {
           // a hold that turns into a clear drag is a swipe after all
           pointerHeld = false
           travelled = true
           hold('pointer', false, e.x, e.y, 'pointer')
         }
-        if (pointerHeld || !travelled) return
+        if (pointerHeld || !travelled || !swipeOk) return
         const sp = input.speed
         const mk = (type: Intent['type']): Intent => ({ type, x: e.x, y: e.y, src: 'pointer', speed: sp })
         const lr = Math.floor(e.dx / STEP_PX)
@@ -109,6 +125,6 @@ export function useIntents(fn: (i: Intent) => void, enabled = true): void {
       offG()
       offK()
     }
-  }, [enabled])
+  }, [enabled, rw])
 }
 

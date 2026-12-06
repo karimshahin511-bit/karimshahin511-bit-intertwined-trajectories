@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useJourney, type StageVariant } from '../../state/store'
+import { useRewinder } from '../../physics'
 import type { SceneApi } from '../api'
 
 /**
@@ -53,6 +54,7 @@ export function useStepMachine<S extends string>(o: StepMachineOpts<S>): StepMac
   const done = useRef(false)
   const opts = useRef(o)
   opts.current = o
+  const rw = useRewinder()
   const go = useCallback((s: S) => {
     if (stepRef.current === s) return
     stepRef.current = s
@@ -62,9 +64,24 @@ export function useStepMachine<S extends string>(o: StepMachineOpts<S>): StepMac
   const touch = useCallback(() => {
     idle.current = 0
   }, [])
+  // rewind: the step, its clock and the done flag are part of the scene history
+  useEffect(() => {
+    if (!rw) return
+    return rw.register(`step:${o.initial}`, {
+      capture: () => ({ step: stepRef.current, time: time.current, done: done.current }),
+      restore: (v) => {
+        const s = v as { step: S; time: number; done: boolean }
+        go(s.step)
+        time.current = s.time
+        done.current = s.done
+        idle.current = 0
+      },
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rw, go])
   useFrame((_, dt) => {
     const c = opts.current
-    if (c.paused) return
+    if (c.paused || rw?.active) return
     const d = wallDt(dt)
     idle.current += d
     const s = stepRef.current

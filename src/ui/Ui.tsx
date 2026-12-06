@@ -9,6 +9,8 @@ import { Button } from './Button'
 import { GraphNodes } from './GraphNodes'
 import { Narrative } from './Narrative'
 import { PauseOverlay, SettingsOverlay } from './Overlays'
+import { RewindControl } from './RewindControl'
+import { useRewind } from '../physics'
 import { useFigmaY } from './useStageCss'
 
 function useHotkeys() {
@@ -145,10 +147,13 @@ function SceneUi() {
     <div className="layer" data-testid="scene-ui" data-scene={id ?? ''}>
       <Narrative />
       <Button className="corner corner--tr" onClick={() => setPaused(true)} data-testid="pause" aria-label="Pause">Pause</Button>
-      <Button className="corner corner--bl" onClick={backToGraph} data-testid="back-to-graph">Back to graph</Button>
+      <div className="corner corner--bl dock" data-testid="scene-nav">
+        <Button kind="ghost" onClick={backToGraph} data-testid="back-to-graph">Back to graph</Button>
+        <RewindControl sceneKey={key} />
+      </div>
       {ready && (
         <div className="corner corner--br" data-testid="scene-end-controls">
-          <Button onClick={againScene} data-testid="again">Again</Button>
+          <Button kind="ghost" onClick={againScene} data-testid="again">Again</Button>
           <Button kind="primary" onClick={nextScene} data-testid="continue">Continue</Button>
         </div>
       )}
@@ -218,10 +223,11 @@ export function Ui() {
   const settingsOpen = useJourney((s) => s.settingsOpen)
   const reduced = useJourney((s) => s.settings.reducedMotion)
   const m = useStageMetrics((s) => s.m)
+  const rewinding = useRewind((s) => s.active)
   const overlay = useOverlayPresence(settingsOpen ? 'settings' : paused ? 'pause' : null, reduced)
   useHotkeys()
   return (
-    <div className="ui" data-testid="ui" data-phase={phase} data-reduced={reduced} style={{ ['--s' as string]: m.scale }}>
+    <div className="ui" data-testid="ui" data-phase={phase} data-reduced={reduced} data-rewinding={rewinding} style={{ ['--s' as string]: m.scale }}>
       {phase === 'landing' && <Landing />}
       {phase === 'genesis' && <Genesis />}
       {phase === 'graph' && <GraphUi />}
