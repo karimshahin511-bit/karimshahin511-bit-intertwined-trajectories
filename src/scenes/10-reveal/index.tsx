@@ -15,9 +15,9 @@ export const useReveal = create<{ step: number; set(n: number): void }>()((set) 
 
 const END = GRAPH_NODES[8]
 const TARGETS = [
-  { s: 4.4, fx: END.x, fy: END.y, ax: 720, ay: 500, chars: 1, heads: 0, auto: 5.5 },
-  { s: 1.5, fx: END.x, fy: END.y, ax: 720, ay: 519, chars: 0, heads: 1, auto: 4.5 },
-  { s: 0.27, fx: 225, fy: 1525, ax: 720, ay: 450, chars: 0, heads: 1, auto: null },
+  { s: 4.4, fx: END.x, fy: END.y, ax: 720, ay: 500, chars: 1, heads: 0, ink: 0.62, region: 0.5, auto: 5.5 },
+  { s: 1.5, fx: END.x, fy: END.y, ax: 720, ay: 519, chars: 0, heads: 1, ink: 0.85, region: 0.8, auto: 4.5 },
+  { s: 0.27, fx: 225, fy: 1525, ax: 720, ay: 450, chars: 0, heads: 1, ink: 1, region: 1, auto: null },
 ] as const
 
 export function RevealWorld() {
@@ -25,7 +25,7 @@ export function RevealWorld() {
   const stepRef = useRef(step)
   stepRef.current = step
   const params = useRef<GraphParams>({ ...defaultGraphParams(), reached: [...REGIONS], next: null, completed: [1, 2, 3, 4, 5, 6, 7, 8, 9], nextScene: null })
-  const live = useRef({ s: 4.4, fx: END.x, fy: END.y, ax: 720, ay: 500, chars: 1, heads: 0, t: 0, last: -1 })
+  const live = useRef({ s: 4.4, fx: END.x, fy: END.y, ax: 720, ay: 500, chars: 1, heads: 0, ink: 0.62, region: 0.5, t: 0, last: -1 })
 
   useEffect(() => {
     useReveal.getState().set(0)
@@ -57,11 +57,15 @@ export function RevealWorld() {
     L.ay += (T.ay - L.ay) * k
     L.chars += (T.chars - L.chars) * k
     L.heads += (T.heads - L.heads) * k
+    L.ink += (T.ink - L.ink) * k
+    L.region += (T.region - L.region) * k
     Object.assign(graphView, { s: L.s, fx: L.fx, fy: L.fy, ax: L.ax, ay: L.ay, opacity: 1 })
     const p = params.current
     p.pet = { pt: { x: END.x, y: END.y }, opacity: L.heads }
     p.other = { pt: { x: END.x + 0.8, y: END.y }, opacity: L.heads, color: '#ffb559', core: '#fff2d6' }
     p.nodeOpacity = L.heads
+    p.lineOpacity = L.ink
+    p.regionOpacity = L.region
   })
 
   return (

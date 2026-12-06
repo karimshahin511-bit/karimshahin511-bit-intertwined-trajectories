@@ -1,0 +1,215 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const QA = '/tmp/claude-0/s/189494965801/scratchpad/qa/'
+type Dbg = { phase: string; sceneId: number | null; settled: boolean; completed: number[] }
+const dbg = (page: Page) => page.evaluate(() => (window as unknown as { __IT_DEBUG: Dbg }).__IT_DEBUG)
+const narrative = (page: Page) => page.getByTestId('narrative')
+const waitNarrative = (page: Page, text: string | RegExp, timeout = 20_000) => expect(narrative(page)).toContainText(text, { timeout })
+
+function watchErrors(page: Page): string[] {
+  const errors: string[] = []
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text())
+  })
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
+  return errors
+}
+
+/** landing -> skip intro -> graph, then N repeatedly walks the prototype order (N counts a scene as passed). */
+async function gotoScene(page: Page, id: number, firstLine: string) {
+  // The app mounts the incoming scene under the outgoing world's key for half a dissolve and remounts it afterwards
+  // (App.useDissolvedKey), which is slow on a software-GL CI machine. Track the curtain so we can wait for it to settle.
+  await page.addInitScript(() => {
+    ;(window as unknown as { __curtainOnAt: number }).__curtainOnAt = performance.now()
+    setInterval(() => {
+      const c = document.querySelector('[data-testid=curtain]')
+      if (c && c.className.includes('curtain--on')) (window as unknown as { __curtainOnAt: number }).__curtainOnAt = performance.now()
+    }, 40)
+  })
+  await page.goto('/?test')
+  await page.getByTestId('begin').click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('graph-ui')).toBeVisible()
+  await page.keyboard.press('n')
+  for (let i = 1; i < id; i++) {
+    await expect.poll(async () => (await dbg(page)).sceneId, { timeout: 15_000 }).toBe(i)
+    await page.waitForTimeout(700)
+    await page.keyboard.press('n')
+  }
+  await expect.poll(async () => (await dbg(page)).sceneId, { timeout: 15_000 }).toBe(id)
+  await waitNarrative(page, firstLine, 25_000)
+  await page.waitForTimeout(400)
+  await page.waitForFunction(() => performance.now() - (window as unknown as { __curtainOnAt: number }).__curtainOnAt > 1800, null, { polling: 100, timeout: 30_000 })
+  await waitNarrative(page, firstLine, 10_000)
+}
+
+/** Narrative flashes by quickly on slow frames: poll in the page itself. */
+const untilNarrative = (page: Page, text: string, timeout = 25_000) =>
+  page.waitForFunction((t) => document.querySelector('[data-testid=narrative]')?.textContent?.includes(t), text, { polling: 40, timeout })
+
+test.describe('scenes 6-9 and the final reveal', () => {
+  test.setTimeout(150_000)
+
+  test('06 Withdrawal: press and hold breathes the light back (mouse), Continue appears', async ({ page }) => {
+    const errors = watchErrors(page)
+    await gotoScene(page, 6, 'Stay as long as you need.')
+    await page.screenshot({ path: QA + 'scenes-06-start.png' })
+    await page.mouse.move(720, 359)
+    await page.mouse.down()
+    await waitNarrative(page, 'In. Out. A little light returns.', 10_000)
+    await page.screenshot({ path: QA + 'scenes-06-acting.png' })
+    await waitNarrative(page, 'Lighter. Able to look outward again.', 30_000)
+    await page.mouse.up()
+    await expect.poll(async () => (await dbg(page)).settled, { timeout: 5_000 }).toBe(true)
+    await page.waitForTimeout(2_500)
+    await page.screenshot({ path: QA + 'scenes-06-consequence.png' })
+    await expect(page.getByTestId('continue')).toBeVisible({ timeout: 30_000 })
+    expect(errors, errors.join('\n')).toEqual([])
+  })
+
+  test('06 Withdrawal: Enter curls the Pet in (alt) and returns; Space hold finishes it (keyboard)', async ({ page }) => {
+    const errors = watchErrors(page)
+    await gotoScene(page, 6, 'Stay as long as you need.')
+    await page.keyboard.press('Enter')
+    await waitNarrative(page, 'Darker now. Rest here a while.', 10_000)
+    await page.screenshot({ path: QA + 'scenes-06-alt.png' })
+    await waitNarrative(page, 'Stay as long as you need.', 15_000)
+    await page.keyboard.down('Space')
+    await waitNarrative(page, 'In. Out. A little light returns.', 10_000)
+    await waitNarrative(page, 'Lighter. Able to look outward again.', 30_000)
+    await page.keyboard.up('Space')
+    await expect.poll(async () => (await dbg(page)).settled, { timeout: 5_000 }).toBe(true)
+    expect(errors, errors.join('\n')).toEqual([])
+  })
+
+  test('07 Real meeting: drag to meet halfway, hold 2 s together (mouse), Continue appears', async ({ page }) => {
+    const errors = watchErrors(page)
+    await gotoScene(page, 7, 'A warm light, already turning toward the Pet.')
+    await page.screenshot({ path: QA + 'scenes-07-start.png' })
+    await page.mouse.move(300, 460)
+    await page.mouse.down()
+    await page.mouse.move(450, 465, { steps: 10 })
+    await waitNarrative(page, 'Every step is seen. They move too.', 10_000)
+    await page.mouse.move(640, 395, { steps: 10 })
+    await page.mouse.up()
+    await waitNarrative(page, 'There you are.', 30_000)
+    await page.screenshot({ path: QA + 'scenes-07-meet.png' })
+    await page.mouse.move(616, 391)
+    await page.mouse.down()
+    await untilNarrative(page, 'Their light answers yours.')
+    await waitNarrative(page, 'Real. Two lights in the same room.', 15_000)
+    await page.mouse.up()
+    await expect.poll(async () => (await dbg(page)).settled, { timeout: 5_000 }).toBe(true)
+    await page.waitForTimeout(2_000)
+    await page.screenshot({ path: QA + 'scenes-07-consequence.png' })
+    await expect(page.getByTestId('continue')).toBeVisible({ timeout: 30_000 })
+    expect(errors, errors.join('\n')).toEqual([])
+  })
+
+  test('07 Real meeting: keyboard (Right x2, then hold Space)', async ({ page }) => {
+    const errors = watchErrors(page)
+    await gotoScene(page, 7, 'A warm light, already turning toward the Pet.')
+    await page.keyboard.press('ArrowRight')
+    await waitNarrative(page, 'Every step is seen. They move too.', 10_000)
+    await page.keyboard.press('ArrowRight')
+    await waitNarrative(page, 'There you are.', 30_000)
+    await page.keyboard.down('Space')
+    await waitNarrative(page, 'Real. Two lights in the same room.', 20_000)
+    await page.keyboard.up('Space')
+    await expect.poll(async () => (await dbg(page)).settled, { timeout: 5_000 }).toBe(true)
+    expect(errors, errors.join('\n')).toEqual([])
+  })
+
+  test('08 Shared moments: answer the Partner in rhythm (mouse and Space) to build four beads', async ({ page }) => {
+    const errors = watchErrors(page)
+    await gotoScene(page, 8, 'Small moments, shared.')
+    await page.screenshot({ path: QA + 'scenes-08-start.png' })
+    for (let n = 1; n <= 4; n++) {
+      await untilNarrative(page, 'They call, softly.', 30_000)
+      if (n % 2) await page.mouse.click(576, 405)
+      else await page.keyboard.press('Space')
+      if (n === 2) {
+        await waitNarrative(page, /In time|You answer/, 10_000)
+        await page.screenshot({ path: QA + 'scenes-08-acting.png' })
+      }
+    }
+    await waitNarrative(page, 'Moments, adding up.', 15_000)
+    await expect.poll(async () => (await dbg(page)).settled, { timeout: 5_000 }).toBe(true)
+    await page.waitForTimeout(2_000)
+    await page.screenshot({ path: QA + 'scenes-08-consequence.png' })
+    await expect(page.getByTestId('continue')).toBeVisible({ timeout: 30_000 })
+    expect(errors, errors.join('\n')).toEqual([])
+  })
+
+  test('08 Shared moments: draw variant by keyboard (Right climbs the beads)', async ({ page }) => {
+    const errors = watchErrors(page)
+    await gotoScene(page, 8, 'Small moments, shared.')
+    await page.keyboard.press('ArrowRight')
+    await waitNarrative(page, 'Together, a little higher.', 10_000)
+    await page.keyboard.press('ArrowRight')
+    await waitNarrative(page, 'Higher. A path forms below.', 10_000)
+    await page.keyboard.press('ArrowRight')
+    await waitNarrative(page, 'They keep pace, unasked.', 10_000)
+    await page.keyboard.press('ArrowRight')
+    await waitNarrative(page, 'Almost there.', 10_000)
+    await page.keyboard.press('ArrowRight')
+    await waitNarrative(page, 'Moments, adding up.', 10_000)
+    await expect.poll(async () => (await dbg(page)).settled, { timeout: 5_000 }).toBe(true)
+    expect(errors, errors.join('\n')).toEqual([])
+  })
+
+  test('09 Ending: scrub with the pointer and keys, then Continue opens the reveal; Back to graph', async ({ page }) => {
+    const errors = watchErrors(page)
+    await gotoScene(page, 9, 'Look back along the path.')
+    await page.screenshot({ path: QA + 'scenes-09-start.png' })
+    await page.mouse.move(400, 500)
+    await page.mouse.down()
+    await page.mouse.move(700, 500, { steps: 12 })
+    await waitNarrative(page, 'a closeness that drifted its own way,', 10_000)
+    await page.screenshot({ path: QA + 'scenes-09-mid.png' })
+    await page.mouse.up()
+    await page.keyboard.press('ArrowLeft')
+    await waitNarrative(page, 'A first light at the edge of the night,', 10_000)
+    await page.keyboard.press('End')
+    await waitNarrative(page, 'Intertwined Trajectories', 15_000)
+    await expect.poll(async () => (await dbg(page)).settled, { timeout: 5_000 }).toBe(true)
+    await page.waitForTimeout(2_500)
+    await page.screenshot({ path: QA + 'scenes-09-consequence.png' })
+
+    // Continue -> Final Reveal 9b close
+    await page.getByTestId('continue').click()
+    await expect(page.getByTestId('reveal-ui')).toBeVisible({ timeout: 10_000 })
+    expect((await dbg(page)).phase).toBe('reveal')
+    await expect(page.getByTestId('reveal-ui')).toHaveAttribute('data-step', '0')
+    await page.waitForTimeout(2_500)
+    await page.screenshot({ path: QA + 'scenes-10-close.png' })
+    // keyboard: Enter -> pullback, Enter -> whole graph
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('reveal-ui')).toHaveAttribute('data-step', '1')
+    await page.waitForTimeout(1_800)
+    await page.screenshot({ path: QA + 'scenes-10-pullback.png' })
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('reveal-ui')).toHaveAttribute('data-step', '2')
+    await expect(page.getByTestId('reveal-end-controls')).toBeVisible()
+    await expect(page.getByText(/About the group/i)).toHaveCount(0)
+    await page.waitForTimeout(3_000)
+    await page.screenshot({ path: QA + 'scenes-10-whole.png' })
+    await page.getByTestId('back-to-graph').click()
+    await expect(page.getByTestId('graph-ui')).toBeVisible()
+    expect(errors, errors.join('\n')).toEqual([])
+  })
+
+  test('10 Reveal: auto-plays close -> pullback -> whole graph and Again restarts the journey', async ({ page }) => {
+    const errors = watchErrors(page)
+    await gotoScene(page, 9, 'Look back along the path.')
+    await page.keyboard.press('n')
+    await expect(page.getByTestId('reveal-ui')).toBeVisible({ timeout: 10_000 })
+    await page.getByTestId('reveal-skip').click()
+    await expect(page.getByTestId('reveal-ui')).not.toHaveAttribute('data-step', '0')
+    await expect(page.getByTestId('reveal-end-controls')).toBeVisible({ timeout: 30_000 })
+    await page.getByTestId('again').click()
+    await expect(page.getByTestId('graph-ui')).toBeVisible()
+    expect((await dbg(page)).completed).toEqual([])
+    expect(errors, errors.join('\n')).toEqual([])
+  })
+})
