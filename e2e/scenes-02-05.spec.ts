@@ -19,7 +19,9 @@ async function enter(page: Page, id: number, errors: string[]) {
   await expect(page.getByTestId('graph-ui')).toBeVisible()
   await page.getByTestId(`node-${id}`).evaluate((e) => (e as HTMLElement).click())
   await expect(page.getByTestId('scene-ui')).toHaveAttribute('data-scene', String(id))
-  // the sprites rasterise lazily in software GL; give the scene a moment before input
+  // the dissolve must be over (a slow machine remounts the scene behind the veil), then the sprites rasterise lazily in
+  // software GL; give the scene a moment before input
+  await expect(page.getByTestId('curtain')).not.toHaveClass(/curtain--on/, { timeout: 30_000 })
   await page.waitForTimeout(2500)
   // record every narrative line (some steps last barely a second; polling the DOM alone would miss them)
   await page.evaluate(() => {

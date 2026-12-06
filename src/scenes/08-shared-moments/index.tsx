@@ -109,6 +109,7 @@ function SharedMoments(_props: SceneProps) {
     t: 0,
     nextCall: CALL_FIRST,
     callAt: -10,
+    lag: 0, // recent frame time: a sluggish device must not turn a timely answer into a miss
     callWall: -1e9, // performance.now() of the last call: in-time is judged on when the player acted
     count: 0, // beads set
     want: [false, false, false, false],
@@ -211,7 +212,7 @@ function SharedMoments(_props: SceneProps) {
     petHandle.current?.impulse(0.9)
     // judged on the input event's own timestamp: a frame that runs late (slow GPU) must not turn a timely answer into a miss
     const since = at != null && st.callAt >= 0 ? (at - st.callWall) / 1000 : st.t - st.callAt
-    const slack = Math.min(0.6, 0.3 * st.misses) // forgiving: the window opens a little after each miss
+    const slack = Math.min(0.6, 0.3 * st.misses) + Math.min(1.5, st.lag * 2) // forgiving: the window opens a little after each miss, and by the device's own lag
     const inTime = since >= WINDOW[0] - slack && since <= WINDOW[1] + slack
     st.echoAt = st.t + 0.28
     if (inTime && st.want.some((w) => !w)) {
@@ -317,6 +318,7 @@ function SharedMoments(_props: SceneProps) {
     const reduced = a.reducedMotion
     st.t += dt
     st.phaseT += dt
+    st.lag = Math.max(dt, st.lag - dt * 0.25)
     const p = phaseRef.current
 
     if (!draw && !st.done) {
