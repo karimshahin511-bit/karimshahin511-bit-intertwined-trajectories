@@ -44,15 +44,23 @@ function useHotkeys() {
 }
 
 function Header({ graph }: { graph?: boolean }) {
-  const begin = useJourney((s) => s.begin)
   const exit = useJourney((s) => s.exitToLanding)
   const enterGraph = useJourney((s) => s.enterGraph)
   return (
     <header className="header">
       <p className="brand">Intertwined Trajectories</p>
       <nav className="nav" aria-label="Primary">
-        <button type="button" onClick={graph ? exit : begin} data-testid="nav-experience">Experience</button>
-        <button type="button" onClick={graph ? undefined : enterGraph} aria-current={graph ? 'page' : undefined} data-testid="nav-graph">Graph</button>
+        {graph ? (
+          <>
+            <button type="button" onClick={exit} data-testid="nav-experience">Experience</button>
+            <span className="nav-here" aria-current="page" data-testid="nav-graph">Graph</span>
+          </>
+        ) : (
+          <>
+            <span className="nav-here" aria-current="page" data-testid="nav-experience">Experience</span>
+            <button type="button" onClick={enterGraph} data-testid="nav-graph">Graph</button>
+          </>
+        )}
       </nav>
     </header>
   )

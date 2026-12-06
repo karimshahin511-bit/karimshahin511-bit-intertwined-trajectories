@@ -139,7 +139,14 @@ export function GraphScreen() {
       const cx = 720
       if (e.key === '+' || e.key === '=') zoomAbout(graphNav, 1.18, cx, HEAD_SCREEN_Y, FRAME_SCALE, FRAME_ORIGIN.x, HEAD_SCREEN_Y)
       else if (e.key === '-' || e.key === '_') zoomAbout(graphNav, 1 / 1.18, cx, HEAD_SCREEN_Y, FRAME_SCALE, FRAME_ORIGIN.x, HEAD_SCREEN_Y)
-      else if (e.key === '0') {
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        // keyboard twin of dragging the graph: a small fling that travels with inertia
+        const kick = 420
+        if (e.key === 'ArrowLeft') graphNav.vsx += kick
+        else if (e.key === 'ArrowRight') graphNav.vsx -= kick
+        else if (e.key === 'ArrowUp') graphNav.vpy -= kick / (FRAME_SCALE * graphNav.zoom)
+        else graphNav.vpy += kick / (FRAME_SCALE * graphNav.zoom)
+      } else if (e.key === '0') {
         graphNav.sx = 0
         graphNav.py = 0
         graphNav.zoom = 1

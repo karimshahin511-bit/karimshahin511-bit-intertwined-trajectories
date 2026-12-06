@@ -51,12 +51,14 @@ export function PauseOverlay({ closing }: { closing?: boolean }) {
     <Dialog label="Paused" testId="pause-overlay" closing={closing}>
       <h2>Paused</h2>
       <div className="stack">
-        <Button onClick={() => setPaused(false)} data-testid="resume">Resume</Button>
-        {inScene && <Button onClick={() => { s().againScene() }} data-testid="pause-again">Again</Button>}
-        {inScene && <Button onClick={() => s().nextScene()} data-testid="skip-scene">Skip scene</Button>}
-        {phase !== 'graph' && <Button onClick={() => s().backToGraph()} data-testid="pause-graph">Back to graph</Button>}
+        <Button kind="primary" onClick={() => setPaused(false)} data-testid="resume">Resume</Button>
         <Button onClick={() => s().setSettingsOpen(true)} data-testid="open-settings">Settings</Button>
-        <Button onClick={() => s().exitToLanding()} data-testid="exit">Exit</Button>
+      </div>
+      <div className="stack stack--leave" role="group" aria-label="Leave this moment">
+        {inScene && <Button kind="ghost" onClick={() => { s().againScene() }} data-testid="pause-again">Again</Button>}
+        {inScene && <Button kind="ghost" onClick={() => s().nextScene()} data-testid="skip-scene">Skip scene</Button>}
+        {phase !== 'graph' && <Button kind="ghost" onClick={() => s().backToGraph()} data-testid="pause-graph">Back to graph</Button>}
+        <Button kind="ghost" onClick={() => s().exitToLanding()} data-testid="exit">Exit</Button>
       </div>
     </Dialog>
   )
@@ -92,7 +94,7 @@ export function SettingsOverlay({ closing }: { closing?: boolean }) {
         {row('sound', 'Sound', '')}
         {row('idleAdvance', 'Idle advance', settings.idleAdvance ? '. Continues on its own when you pause.' : '. Continue appears when you pause.')}
         {row('graphLabels', 'Graph labels', '')}
-        <p className="keys">Keys — N continue · R again · G graph · Esc pause</p>
+        <p className="keys">Keys — N continue · R again · G graph · Z hold to rewind · Esc pause</p>
       </div>
     </Dialog>
   )

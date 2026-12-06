@@ -168,7 +168,7 @@ export function loadImageTexture(url: string): Promise<THREE.Texture> {
         t.colorSpace = THREE.NoColorSpace
         t.minFilter = THREE.LinearMipmapLinearFilter
         t.generateMipmaps = true
-        t.anisotropy = 4
+        t.anisotropy = 1 // a full-screen blurred poster gains nothing from it; anisotropic sampling produced NaN (black) blocks on software GL
         resolve(t)
       },
       undefined,
