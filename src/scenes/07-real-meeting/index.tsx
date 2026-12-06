@@ -9,6 +9,7 @@ import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
 import { GlowDot, clamp01, damp, smooth, useBody, useField, useStageClock, type QuadState } from '../kit'
+import { GlowLayer, dbgB } from '../00-genesis/fx'
 
 const meta = SCENE_META[6]
 
@@ -34,6 +35,10 @@ const projectU = (x: number) => clamp01((x - PET0.x) / (PET1.x - PET0.x))
  * Scene 7 · Real meeting. Drag the Pet (or press Right / Enter) toward the amber Partner: they move too.
  * They meet halfway; then press and hold the Pet (pointer or Space) for 2 s and their light answers.
  * Hesitating for 6 s makes the Partner wait nearby, and after 7 s more they meet anyway.
+ *
+ * Interaction layer: mutual magnetism. The Partner also follows the Pet's height, a visible field between the two
+ * densifies and pulses toward each other with nearness, a release past the middle is drawn the rest of the way,
+ * and sustained proximity (not only the 2 s hold) slowly grows the warm light, which fades again if you drift apart.
  */
 function RealMeeting(_props: SceneProps) {
   const api = useScene(7)
@@ -61,7 +66,7 @@ function RealMeeting(_props: SceneProps) {
   const pull = useField(world, { a: pet, b: partner, strength: 0, softening: 80, maxForce: 500 })
 
   const light = useRef<QuadState>({ x: 720, y: 377, w: 60, h: 60, opacity: 0 })
-  const s = useRef({ goal: 0, holding: false, hold: 0, idle: 0, level: 0, grabbed: false })
+  const s = useRef({ goal: 0, holding: false, hold: 0, idle: 0, level: 0, grabbed: false, prox: 0, near: 0, t: 0 })
 
   const meetReady = () => s.current.goal >= 1 && Math.hypot(pet.pos.x - PET1.x, pet.pos.y - PET1.y) < 28
 
@@ -76,7 +81,7 @@ function RealMeeting(_props: SceneProps) {
       const st = s.current
       st.grabbed = false
       const u = projectU(pet.pos.x)
-      st.goal = u > 0.78 ? 1 : u < 0.12 ? 0 : u
+      st.goal = u > 0.62 ? 1 : u < 0.12 ? 0 : u // past the middle the other light draws you the rest of the way
     },
   })
 
@@ -179,26 +184,55 @@ function RealMeeting(_props: SceneProps) {
       pet.target = t
     }
     const pp = p === 'alt' ? PA_WAIT : partnerPath(p === 'meet' || p === 'hold' || p === 'consequence' ? 1 : uLive)
-    partner.target = pp
+    // mutual magnetism: the Partner also meets the Pet's height, not only its progress
+    const lift = (pet.pos.y - pp.y) * 0.4 * smooth(uLive) * (p === 'alt' ? 0 : 1)
+    partner.target = { x: pp.x, y: pp.y + Math.max(-70, Math.min(70, lift)) }
     pull.strength = 2.4e6 * smooth(hp) * (p === 'consequence' ? 1.2 : 1)
     pet.stiffness = reduced ? 30 : 9
     partner.stiffness = reduced ? 30 : 5
 
     // the warm light between them (#fff2d6, 60x60 blurred, 0.5)
+    const dist = Math.hypot(pet.pos.x - partner.pos.x, pet.pos.y - partner.pos.y)
+    st.t += dt
+    st.near = damp(st.near, smooth((580 - dist) / 360), 5, dt)
+    st.prox = clamp01(st.prox + (st.near > 0.35 ? (dt * st.near) / 6 : -dt * 0.22))
     const L = light.current
     L.x = (pet.pos.x + partner.pos.x) / 2
     L.y = (pet.pos.y + partner.pos.y) / 2
-    const lv = p === 'consequence' ? 1 : smooth(hp)
+    const lv = p === 'consequence' ? 1 : Math.max(smooth(hp), 0.62 * smooth(st.prox))
     L.w = L.h = 60 + 150 * lv
     L.opacity = damp(L.opacity, lv * 0.9, 4, dt)
-    fieldState.energy = damp(fieldState.energy, 0.25 + 0.4 * closeness + 0.3 * hp, 2, dt)
+    fieldState.energy = damp(fieldState.energy, 0.25 + 0.4 * closeness + 0.3 * hp + 0.2 * st.prox, 2, dt)
+    dbgB('meeting', { near: st.near, prox: st.prox, dist, light: L.opacity, partnerY: partner.pos.y, petY: pet.pos.y })
   })
+
+  const fillField = (put: (x: number, y: number, size: number, alpha: number, color?: string) => void) => {
+    // field lines between the two bodies: dense and pulsing toward each other as they near
+    const st = s.current
+    const n = Math.min(20, Math.round(4 + 16 * st.near))
+    const ax = pet.pos.x
+    const ay = pet.pos.y
+    const bx = partner.pos.x
+    const by = partner.pos.y
+    const nx = -(by - ay)
+    const ny = bx - ax
+    const nl = Math.hypot(nx, ny) || 1
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n
+      const bow = Math.sin(Math.PI * u) * 34 * (1 - 0.6 * st.near)
+      const wave = Math.sin(u * 7 - st.t * 3.2) * 0.5 + 0.5
+      const x = ax + (bx - ax) * u + (nx / nl) * bow
+      const y = ay + (by - ay) * u + (ny / nl) * bow
+      put(x, y, 7 + 9 * wave * st.near, (0.04 + 0.4 * st.near) * (0.35 + 0.65 * wave) * Math.sin(Math.PI * u), i % 2 ? '#fff2d6' : '#cfe3ff')
+    }
+  }
 
   const ringAt = phase === 'meet' || phase === 'hold' ? PET1 : PET0
   const ringShown = phase === 'start' || phase === 'alt' || phase === 'meet' || phase === 'hold'
   return (
     <>
       <GlowDot state={light} renderOrder={8} />
+      <GlowLayer count={20} fill={fillField} renderOrder={6} />
       <TouchRing x={ringAt.x} y={ringAt.y} size={246} opacity={ringShown ? (phase === 'hold' ? 0.8 : 0.55) : 0} pulse={phase !== 'hold'} faded={phase === 'start'} />
       <Partner body={partner} size={192} state={PARTNER_OF[phase]} />
       <Pet body={pet} size={192} state={PET_OF[phase]} />

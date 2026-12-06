@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Partner, Pet, TouchRing, type CharacterHandle, type PartnerState, type PetState } from '../../characters'
 import { SCENE_META } from '../../data/journey'
@@ -9,6 +9,7 @@ import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
 import { GlowDot, clamp01, damp, smooth, useBody, type QuadState } from '../kit'
+import { GlowLayer, Ripples, dbgB } from '../00-genesis/fx'
 
 const meta = SCENE_META[7]
 
@@ -55,6 +56,11 @@ const HIT = 120
  * Enter or Space) in time with it and they echo. Each in-time answer sets one bead; four beads, then
  * "Moments, adding up." Dragging or pressing Right switches to the draw variant: the pair climbs a
  * rising path, setting a bead per step (also advances on its own every 4 s).
+ *
+ * Interaction layer: the beads are physical. They collide, a lit neighbour pair is tied by a springy chain of
+ * light, an answer sends a shock through them, and you can grab a lit bead and fling it (the chain follows).
+ * Mistakes are forgiving and reversible: a miss never costs a bead, the Partner calls again sooner and the timing
+ * window widens after misses; Left / Backspace (or a tap on the last bead) takes the last bead back.
  */
 function SharedMoments(_props: SceneProps) {
   const api = useScene(8)
@@ -96,6 +102,8 @@ function SharedMoments(_props: SceneProps) {
   const beadDots = useRef<QuadState[]>(BEADS_RHYTHM.map((b) => ({ x: b.x, y: b.y, w: 20, h: 20, opacity: 0 }))).current
   const lightDot = useRef<QuadState>({ x: 691, y: 380, w: 120, h: 120, opacity: 0 })
   const petHandle = useRef<CharacterHandle>(null)
+  const ripples = useMemo(() => new Ripples(), [])
+  const chainDots = useRef<Array<{ x: number; y: number; s: number; a: number }>>(Array.from({ length: 24 }, () => ({ x: 0, y: 0, s: 8, a: 0 })))
   const partnerHandle = useRef<CharacterHandle>(null)
 
   const s = useRef({
@@ -113,6 +121,12 @@ function SharedMoments(_props: SceneProps) {
     phaseT: 0,
     drawK: 0,
     drawIdle: 0,
+    misses: 0,
+    undos: 0,
+    grab: null as null | { i: number; moved: boolean },
+    flings: 0,
+    bumps: 0,
+    links: 0,
     overlapAt: -1,
     cueOn: false,
     dragFrom: 0,
@@ -125,6 +139,42 @@ function SharedMoments(_props: SceneProps) {
     st.want[i] = true
     beads[i].vel.y -= 260
     st.count = st.want.filter(Boolean).length
+    // the shock of an answer runs through all the beads, softer the farther they are
+    beads.forEach((b, k) => {
+      if (k === i) return
+      const dx = b.pos.x - beads[i].pos.x
+      const dy = b.pos.y - beads[i].pos.y
+      const d = Math.hypot(dx, dy) || 1
+      b.vel.x += (dx / d) * 120 / (1 + d / 160)
+      b.vel.y += (dy / d) * 120 / (1 + d / 160) - 40
+    })
+    ripples.spawn(beads[i].pos.x, beads[i].pos.y, 0.5, '#fff2d6', 110, 1.3)
+  }
+
+  const unsetBead = (i: number) => {
+    const st = s.current
+    if (i < 0 || i > 3 || !st.want[i] || st.done) return
+    st.want[i] = false
+    st.count = st.want.filter(Boolean).length
+    st.undos++
+    beads[i].vel.y += 180
+    ripples.spawn(beads[i].pos.x, beads[i].pos.y, 0.3, '#a9c7e8', 90, 1.1)
+  }
+  const undo = () => {
+    const st = s.current
+    if (st.done || apiRef.current.paused) return
+    if (draw) {
+      if (st.drawK <= 0) return
+      st.drawK--
+      for (let i = st.drawK; i < 4; i++) unsetBead(i)
+      st.drawIdle = 0
+      setPhase((['draw-start', 'acting-1', 'acting-2', 'acting-3'] as const)[st.drawK])
+    } else {
+      const last = st.want.lastIndexOf(true)
+      if (last < 0) return
+      unsetBead(last)
+      if (phaseRef.current === 'overlap' || phaseRef.current === 'echo') setPhase('start')
+    }
   }
 
   const answer = (at?: number) => {
@@ -139,12 +189,20 @@ function SharedMoments(_props: SceneProps) {
     petHandle.current?.impulse(0.9)
     // judged on the input event's own timestamp: a frame that runs late (slow GPU) must not turn a timely answer into a miss
     const since = at != null && st.callAt >= 0 ? (at - st.callWall) / 1000 : st.t - st.callAt
-    const inTime = since >= WINDOW[0] && since <= WINDOW[1]
+    const slack = Math.min(0.6, 0.3 * st.misses) // forgiving: the window opens a little after each miss
+    const inTime = since >= WINDOW[0] - slack && since <= WINDOW[1] + slack
     st.echoAt = st.t + 0.28
     if (inTime && st.want.some((w) => !w)) {
       st.callAt = -10 // the call is answered once
       setBead(st.want.findIndex((w) => !w))
       st.nextCall = st.t + CALL_EVERY
+      st.misses = 0
+    } else if (!inTime) {
+      // a miss costs nothing: a soft cool ring, and the Partner calls again sooner
+      st.misses++
+      st.nextCall = Math.min(st.nextCall, st.t + 1.1)
+      st.partnerFlash = Math.max(st.partnerFlash, 0.5)
+      ripples.spawn(pet.pos.x, pet.pos.y, 0.3, '#a9c7e8', 100, 1.1)
     }
   }
 
@@ -169,9 +227,33 @@ function SharedMoments(_props: SceneProps) {
 
   useEffect(() => {
     const offG = subscribeGesture((e) => {
+      const sc = s.current
       if (e.type === 'down') {
-        s.current.dragFrom = e.x
+        sc.dragFrom = e.x
+        // a lit bead can be grabbed and flung
+        if (!draw && !sc.done) {
+          let bi = -1
+          let bd = 52
+          beads.forEach((b, i) => {
+            const d = Math.hypot(e.x - b.pos.x, e.y - b.pos.y)
+            if (sc.want[i] && d < bd) { bd = d; bi = i }
+          })
+          if (bi >= 0) {
+            world.grab(beads[bi], e.x, e.y, performance.now() / 1000)
+            sc.grab = { i: bi, moved: false }
+            return
+          }
+        }
         if (!draw && Math.hypot(e.x - pet.pos.x, e.y - pet.pos.y) <= HIT) answer(e.t)
+      } else if (sc.grab && e.type === 'move') {
+        world.dragTo(e.x, e.y, performance.now() / 1000)
+        if (e.moved) sc.grab.moved = true
+      } else if (sc.grab && e.type === 'up') {
+        world.release(performance.now() / 1000)
+        const g = sc.grab
+        sc.grab = null
+        if (!g.moved && g.i === sc.want.lastIndexOf(true)) unsetBead(g.i)
+        else if (g.moved) sc.flings++
       } else if (e.type === 'move' && input.down) {
         const dx = e.x - s.current.dragFrom
         if (!draw && dx > 70 && s.current.count === 0 && e.moved) startDraw()
@@ -186,7 +268,7 @@ function SharedMoments(_props: SceneProps) {
       } else if (e.key === 'ArrowRight') {
         if (!draw) startDraw()
         else stepDraw(s.current.drawK + 1)
-      }
+      } else if (e.key === 'ArrowLeft' || e.key === 'Backspace') undo()
     })
     return () => {
       offG()
@@ -286,6 +368,67 @@ function SharedMoments(_props: SceneProps) {
       d.opacity = damp(d.opacity, 0.22 + 0.78 * l, 8, dt)
     })
 
+    // ---- bead physics: collisions and the chain (velocity-level, after the fixed-step world) ----------------------
+    for (let i = 0; i < 4; i++) {
+      for (let j = i + 1; j < 4; j++) {
+        const A = beads[i]
+        const B = beads[j]
+        const dx = B.pos.x - A.pos.x
+        const dy = B.pos.y - A.pos.y
+        const d = Math.hypot(dx, dy) || 0.001
+        const min = 40
+        if (d < min) {
+          const nx = dx / d
+          const ny = dy / d
+          const push = (min - d) / 2
+          A.pos.x -= nx * push
+          A.pos.y -= ny * push
+          B.pos.x += nx * push
+          B.pos.y += ny * push
+          const rv = (B.vel.x - A.vel.x) * nx + (B.vel.y - A.vel.y) * ny
+          if (rv < 0) {
+            A.vel.x += nx * rv * 0.8
+            A.vel.y += ny * rv * 0.8
+            B.vel.x -= nx * rv * 0.8
+            B.vel.y -= ny * rv * 0.8
+            if (-rv > 40) st.bumps++
+          }
+        }
+      }
+    }
+    // lit neighbours are tied by a springy chain: pull one and the next follows
+    let links = 0
+    for (let i = 0; i < 3; i++) {
+      if (!(st.want[i] && st.want[i + 1])) continue
+      links++
+      const A = beads[i]
+      const B = beads[i + 1]
+      const dx = B.pos.x - A.pos.x
+      const dy = B.pos.y - A.pos.y
+      const d = Math.hypot(dx, dy) || 0.001
+      const rest = Math.hypot(homes[i + 1].x - homes[i].x, homes[i + 1].y - homes[i].y)
+      const f = (d - rest) * 26 * dt
+      A.vel.x += (dx / d) * f
+      A.vel.y += (dy / d) * f
+      B.vel.x -= (dx / d) * f
+      B.vel.y -= (dy / d) * f
+      // dots of the chain, sagging with the speed of its ends
+      const sp = Math.hypot(A.vel.x - B.vel.x, A.vel.y - B.vel.y)
+      const per = 8
+      for (let k = 0; k < per; k++) {
+        const u = (k + 0.5) / per
+        const dd = chainDots.current[i * per + k]
+        dd.x = A.pos.x + dx * u
+        dd.y = A.pos.y + dy * u + Math.sin(Math.PI * u) * Math.min(24, 4 + sp * 0.04)
+        dd.s = 6 + 5 * Math.sin(Math.PI * u)
+        dd.a = 0.5 * Math.min(smooth(st.lv[i]), smooth(st.lv[i + 1]))
+      }
+    }
+    for (let i = 0; i < 24; i++) if (Math.floor(i / 8) >= 3 || !(st.want[Math.floor(i / 8)] && st.want[Math.floor(i / 8) + 1])) chainDots.current[i].a = 0
+    st.links = links
+    ripples.update(reduced ? dt * 2 : dt)
+    dbgB('shared', { beads: beads.map((b) => [b.pos.x, b.pos.y]), count: st.count, links, bumps: st.bumps, flings: st.flings, undos: st.undos, misses: st.misses, ripples: ripples.total })
+
     const lv = clamp01(st.lv.reduce((acc, l) => acc + smooth(l), 0) / 4)
     st.level = damp(st.level, done ? 1 : lv, 3, dt)
     const ld = lightDot.current
@@ -299,6 +442,7 @@ function SharedMoments(_props: SceneProps) {
   return (
     <>
       <GlowDot state={lightDot} renderOrder={6} />
+      <GlowLayer count={Ripples.CAPACITY + 24} fill={(put) => { ripples.draw(put); for (const d of chainDots.current) put(d.x, d.y, d.s, d.a, '#fff2d6') }} renderOrder={6} />
       {beadDots.map((d, i) => (
         <GlowDot key={i} state={{ current: d }} renderOrder={7} />
       ))}
