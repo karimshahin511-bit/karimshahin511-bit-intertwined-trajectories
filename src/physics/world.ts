@@ -28,6 +28,10 @@ export interface Body {
   pinned: boolean
   /** Hard cap on speed (px/s). */
   maxSpeed: number
+  /** Multiplier of the pointer Proximity pull (default 1, 0 = ignores the pointer). */
+  magnet?: number
+  /** Takes part in soft collisions (default true). */
+  collide?: boolean
 }
 
 export interface BodyInit {
@@ -41,6 +45,8 @@ export interface BodyInit {
   damping?: number
   pinned?: boolean
   maxSpeed?: number
+  magnet?: number
+  collide?: boolean
 }
 
 export function createBody(init: BodyInit): Body {
@@ -57,6 +63,8 @@ export function createBody(init: BodyInit): Body {
     damping: init.damping ?? 9,
     pinned: init.pinned ?? false,
     maxSpeed: init.maxSpeed ?? 2400,
+    magnet: init.magnet ?? 1,
+    collide: init.collide ?? true,
   }
 }
 
@@ -187,6 +195,57 @@ interface Sample {
   y: number
 }
 
+export interface ProximityField {
+  enabled: boolean
+  pos: Vec2
+  strength: number
+  range: number
+}
+
+export interface SoftCollisions {
+  enabled: boolean
+  /** Fraction of the summed radii that counts as contact (the characters are mostly halo). */
+  scale: number
+  /** Acceleration per px of overlap (1/s^2). */
+  stiffness: number
+  /** Normal relative-velocity damping (1/s). */
+  damping: number
+}
+
+/** Smooth 0..1 pull profile of the Proximity field: 0 at `range`, ~1 around a third of the range, soft near 0. */
+export function proximityFalloff(d: number, range: number): number {
+  if (d >= range) return 0
+  const t = 1 - d / range
+  const edge = Math.min(1, d / 48)
+  return t * t * edge * edge * (3 - 2 * edge)
+}
+
+/** Accumulate the soft collision force between two bodies into their `force` (mass-weighted). Returns overlap px (0 when apart). */
+export function softCollide(a: Body, b: Body, c: SoftCollisions, grabbedA = false, grabbedB = false): number {
+  const dx = b.pos.x - a.pos.x
+  const dy = b.pos.y - a.pos.y
+  const min = (a.radius + b.radius) * c.scale
+  const d2 = dx * dx + dy * dy
+  if (d2 >= min * min) return 0
+  const d = Math.sqrt(d2) || 1e-3
+  const nx = dx / d
+  const ny = dy / d
+  const overlap = min - d
+  const rv = (b.vel.x - a.vel.x) * nx + (b.vel.y - a.vel.y) * ny
+  // a damped contact spring along the normal (never attractive): bodies are eased apart and settle at the rim
+  const mag = Math.max(0, overlap * c.stiffness - rv * c.damping)
+  const m = Math.min(a.mass, b.mass)
+  if (!grabbedA && !a.pinned) {
+    a.force.x -= nx * mag * m
+    a.force.y -= ny * mag * m
+  }
+  if (!grabbedB && !b.pinned) {
+    b.force.x += nx * mag * m
+    b.force.y += ny * mag * m
+  }
+  return overlap
+}
+
 export interface PhysicsOptions {
   /** Fixed step in seconds. */
   fixedDt?: number
@@ -208,6 +267,21 @@ export class PhysicsWorld {
   /** Pointer attractor/repeller (acts on all non-grabbed bodies if strength != 0). */
   pointer: { pos: Vec2; active: boolean } & FieldOptions = { pos: { x: 0, y: 0 }, active: false, strength: 0, softening: 60, maxForce: 2500, range: 420 }
   bounds: { minX: number; minY: number; maxX: number; maxY: number } | null = null
+  /**
+   * Proximity: a gentle magnetic field around the pointer. Bodies within `range` px are drawn toward it
+   * (strength > 0) or away from it (< 0); the pull fades smoothly to zero at the range and near the pointer itself.
+   * `strength` is the peak acceleration (px/s^2). Fed by PhysicsProvider from the live pointer.
+   */
+  proximity: ProximityField = { enabled: false, pos: { x: 0, y: 0 }, strength: 260, range: 200 }
+  /**
+   * Soft collisions: bodies closer than `scale * (ra + rb)` are pushed apart by a spring, never a hard stop,
+   * with damping along the contact normal. A grabbed body pushes others but is never pushed itself.
+   */
+  collisions: SoftCollisions = { enabled: false, scale: 0.5, stiffness: 60, damping: 11 }
+  /** True while a rewind is replaying history: the world (and step machines) must not advance. */
+  rewinding = false
+  /** Bodies a hook registered as draggable (cursor / hover feedback). */
+  draggables = new Set<Body>()
   private tmp: Vec2 = { x: 0, y: 0 }
 
   constructor(opts: PhysicsOptions = {}) {
@@ -335,6 +409,29 @@ export class PhysicsWorld {
         b.force.y += this.tmp.y
       }
     }
+    const px = this.proximity
+    if (px.enabled && px.strength !== 0) {
+      for (const b of this.bodies) {
+        if (b === this.grabbed || b.pinned || !b.magnet) continue
+        const dx = px.pos.x - b.pos.x
+        const dy = px.pos.y - b.pos.y
+        const d = Math.hypot(dx, dy)
+        const f = proximityFalloff(d, px.range) * px.strength * b.magnet
+        if (f === 0) continue
+        b.force.x += (dx / d) * f * b.mass
+        b.force.y += (dy / d) * f * b.mass
+      }
+    }
+    if (this.collisions.enabled) {
+      const bs = this.bodies
+      for (let i = 0; i < bs.length; i++) {
+        if (bs[i].collide === false) continue
+        for (let j = i + 1; j < bs.length; j++) {
+          if (bs[j].collide === false) continue
+          softCollide(bs[i], bs[j], this.collisions, bs[i] === this.grabbed, bs[j] === this.grabbed)
+        }
+      }
+    }
     for (const b of this.bodies) {
       if (b === this.grabbed || b.pinned) continue
       // semi-implicit Euler: v first, then x with the new v
@@ -366,5 +463,11 @@ export class PhysicsWorld {
     this.ropes = []
     this.grabbed = null
     this.samples = []
+    this.draggables.clear()
+  }
+
+  /** The body currently held by the pointer, if any. */
+  get held(): Body | null {
+    return this.grabbed
   }
 }

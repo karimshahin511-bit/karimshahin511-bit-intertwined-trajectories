@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { HintChevron, OtherFigure, Pet, TouchRing, useDraggableBody, type OtherState, type PetState } from '../../characters'
+import { HintChevron, OtherFigure, Pet, TouchRing, type OtherState, type PetState } from '../../characters'
 import { SCENE_META } from '../../data/journey'
 import { fieldState } from '../../engine/field'
-import { createBody, usePhysics } from '../../physics'
+import { input } from '../../engine/input'
+import { useBody, useField, usePhysics } from '../../physics'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
-import { LiveAura, useHintDelay, useIntents, useStageSync, useStepMachine, type Intent, type Timer } from '../kit'
+import { GrabHalo, LiveAura, clamp01, useGrab, useHintDelay, useIntents, useRewindState, useStageSync, useStepMachine, type Intent, type Timer } from '../kit'
 
 const meta = SCENE_META[1]
 
@@ -52,16 +53,24 @@ function Curiosity(_props: SceneProps) {
   const api = useScene(2)
   const world = usePhysics()
   const { reducedMotion, paused, complete } = api
-  const pet = useMemo(() => world.add(createBody({ id: 'pet', x: 440, y: 418, radius: 120, stiffness: 14, damping: 7 })), [world])
-  const other = useMemo(() => world.add(createBody({ id: 'other', x: 1100, y: 195, radius: 90, stiffness: 5, damping: 4.4, drag: 1.4 })), [world])
+  const pet = useBody(world, { id: 'pet', x: 440, y: 418, radius: 120, stiffness: 14, damping: 7 })
+  const other = useBody(world, { id: 'other', x: 1100, y: 195, radius: 90, stiffness: 5, damping: 4.4, drag: 1.4 })
 
   const rush = useRef({ t: 0 }).current
-  const m = useStepMachine<Step>({ initial: 'rest', timers: TIMERS, onDone: complete, paused })
+  /** Live wariness 0..1: how fast the Pet is closing on them, read and shaped by the player. `hold` = keyboard creep time. */
+  const wary = useRef({ w: 0, hold: 0, px: Number.NaN, py: 0, cl: 0, sustain: 0 })
+  useRewindState(
+    'wary',
+    () => ({ ...wary.current }),
+    (v) => Object.assign(wary.current, v),
+  )
+  // a slow approach lets them settle; while they are still wary the touch waits
+  const m = useStepMachine<Step>({ initial: 'rest', timers: TIMERS, onDone: complete, paused, gate: (st) => st !== 'near' || wary.current.w < 0.5 })
   const { step, stepRef, go, touch, done } = m
   useStageSync(api, step, (s) => STAGE[s], meta.narrative)
 
   // light attraction / repulsion between the two lights (soft; the spring leash does most of the work)
-  const field = useMemo(() => world.addField({ a: pet, b: other, strength: 0, softening: 90, maxForce: 500 }), [world, pet, other])
+  const field = useField(world, { a: pet, b: other, strength: 0, softening: 90, maxForce: 500 })
 
   useEffect(() => {
     const h = HOME[step]
@@ -77,8 +86,15 @@ function Curiosity(_props: SceneProps) {
     field.strength = step === 'near' || step === 'met' ? 1.2e6 : retreating ? -4e6 : 0
     fieldState.energy = step === 'rest' ? 0.2 : step === 'met' ? 0.85 : retreating ? 0.35 : 0.55
     fieldState.dim = step === 'back' || retreating ? 0.18 : 0
+    fieldState.mood = retreating ? 'wary' : step === 'met' ? 'connected' : step === 'rest' ? 'neutral' : 'curious'
   }, [step, pet, other, field, reducedMotion])
-  useEffect(() => () => void (fieldState.dim = 0), [])
+  useEffect(
+    () => () => {
+      fieldState.dim = 0
+      fieldState.tension = 0
+    },
+    [],
+  )
 
   // approach / retreat intents (pointer + keyboard)
   const act = (i: Intent) => {
@@ -119,14 +135,46 @@ function Curiosity(_props: SceneProps) {
   useIntents(act)
 
   // the Pet follows the pointer while grabbed; rushing it at the Other is felt physically
-  useDraggableBody(world, pet, { radius: 140, onGrab: touch })
+  const grab = useGrab(world, pet, { radius: 140, onGrab: touch })
   useFrame((_, dt) => {
-    if (paused || done.current) return
+    const wy = wary.current
+    if (paused || done.current || world.rewinding) {
+      wy.px = Number.NaN // the next measured speed must not include a teleport
+      return
+    }
     const dx = other.pos.x - pet.pos.x
     const dy = other.pos.y - pet.pos.y
     const d = Math.hypot(dx, dy) || 1
     const closing = (pet.vel.x * dx + pet.vel.y * dy) / d
     const s = stepRef.current
+    // keyboard: hold Right past a beat to keep approaching; the longer it is held, the faster you close in
+    const creeping = input.keys.has('ArrowRight') && (s === 'near' || s === 'noticed' || s === 'stay' || s === 'rest')
+    wy.hold = creeping ? wy.hold + dt : 0
+    if (wy.hold > 0.35 && pet.target) pet.target = { x: Math.min(other.pos.x - 240, pet.target.x + (70 + 420 * clamp01((wy.hold - 0.35) / 1.6)) * dt), y: pet.target.y }
+    // wariness: continuous in approach speed (rises quickly, settles slowly), felt by the Other as a push away
+    // measured closing speed of the Pet (a held body has no velocity of its own, so read its actual travel)
+    if (!Number.isNaN(wy.px) && dt > 0) {
+      const mc = ((pet.pos.x - wy.px) * dx + (pet.pos.y - wy.py) * dy) / d / dt
+      wy.cl += (mc - wy.cl) * (1 - Math.exp(-12 * dt))
+    }
+    wy.px = pet.pos.x
+    wy.py = pet.pos.y
+    const approaching = (world.isDragging || wy.hold > 0.35) && d < 780
+    const wt = approaching ? clamp01((Math.max(closing, wy.cl) - 90) / 460) : 0
+    wy.w += (wt - wy.w) * (1 - Math.exp(-(wt > wy.w ? 6 : 0.9) * dt))
+    if (wy.w > 0.02 && s !== 'rushed' && s !== 'wary') {
+      other.vel.x -= (dx / d) * wy.w * 190 * dt
+      other.vel.y -= (dy / d) * wy.w * 190 * dt
+    }
+    // sustained rushing (not a single quick move) is too fast
+    wy.sustain = wy.w > 0.85 ? wy.sustain + dt : Math.max(0, wy.sustain - dt)
+    if (wy.sustain > 0.5 && (s === 'near' || s === 'noticed' || s === 'stay' || s === 'rest')) {
+      wy.sustain = 0
+      go('rushed')
+    }
+    fieldState.tension = wy.w * 0.9
+    if (wy.w > 0.3 && s !== 'rushed' && s !== 'wary') fieldState.mood = 'wary'
+    else if (fieldState.mood === 'wary' && s !== 'rushed' && s !== 'wary') fieldState.mood = s === 'met' ? 'connected' : s === 'rest' ? 'neutral' : 'curious'
     if (world.isDragging && closing > 380 && d < 560 && (s === 'near' || s === 'noticed' || s === 'stay' || s === 'rest')) {
       // flinch: nudge the Other away in proportion to how fast it is approached
       other.vel.x -= (dx / d) * (closing - 380) * 2.2 * dt
@@ -148,9 +196,20 @@ function Curiosity(_props: SceneProps) {
     return { x, y, size: 520, opacity: 0.1 + near * 0.55, radius: 0.3, fill: 0.5, ring: 0 }
   }
 
+  // their personal space, readable: it widens and brightens as they grow wary, and glows softly when you are welcome
+  const comfort = () => {
+    const w = wary.current.w
+    const d = Math.hypot(other.pos.x - pet.pos.x, other.pos.y - pet.pos.y)
+    const r = 250 + 260 * w
+    const welcome = stepRef.current === 'met' ? 0.35 : d < r && w < 0.2 ? 0.16 : 0
+    return { x: other.pos.x, y: other.pos.y, size: r * 2, opacity: 0.1 + w * 0.5 + welcome, radius: 0.46, fill: 0.04 + w * 0.1, ring: 0.45 + w * 0.4 }
+  }
+
   return (
     <>
       <LiveAura get={glow} color="#a9c7e8" renderOrder={4} />
+      <LiveAura get={comfort} color="#b9a7ff" renderOrder={3} />
+      <GrabHalo body={pet} grab={grab} size={360} />
       <Pet body={pet} size={270} state={PET[step]} />
       <OtherFigure body={other} size={240} variant="other-rejects-pet" state={OTHER[step]} opacity={step === 'wary' ? 0.8 : 1} ease={5} />
       {showHint && <HintChevron x={pet.pos.x + 190} y={pet.pos.y} size={44} />}

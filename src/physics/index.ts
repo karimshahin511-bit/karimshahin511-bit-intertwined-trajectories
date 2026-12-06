@@ -1,3 +1,5 @@
 export * from './world'
-export { usePhysics, PhysicsProvider } from './react'
+export { usePhysics, useRewinder, PhysicsProvider, grabRadius } from './react'
 export { useBody, useField } from './hooks'
+export { HistoryBuffer, type Frame } from './history'
+export { Rewinder, rewindInput, useRewind, captureBody, restoreBody, REWIND_MIN_DEPTH, type RewindParticipant, type BodyState } from './rewind'

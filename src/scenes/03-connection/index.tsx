@@ -1,13 +1,18 @@
 import { useEffect, useMemo, useRef } from 'react'
+import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
-import { HintChevron, OtherFigure, Pet, SvgSprite, TouchRing, useDraggableBody, type OtherState, type PetState } from '../../characters'
+import { HintChevron, OtherFigure, Pet, SvgSprite, TouchRing, type OtherState, type PetState } from '../../characters'
 import { SCENE_META } from '../../data/journey'
-import { fieldState } from '../../engine/field'
-import { createBody, usePhysics } from '../../physics'
+import { fieldRipple, fieldState } from '../../engine/field'
+import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
+import { getStage } from '../../engine/metrics'
+import { figmaToWorld } from '../../engine/stage'
+import { createTrajectoryLineMaterial, RibbonGeometry } from '../../shaders'
+import { useBody, useField, usePhysics } from '../../physics'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
-import { LiveAura, useHintDelay, useIntents, useStageSync, useStepMachine, type Intent, type Timer } from '../kit'
+import { GrabHalo, LiveAura, clamp01, useGrab, useHintDelay, useIntents, useRewindState, useStageSync, useStepMachine, type Intent, type Timer } from '../kit'
 
 const meta = SCENE_META[2]
 
@@ -52,16 +57,26 @@ function Connection(_props: SceneProps) {
   const api = useScene(3)
   const world = usePhysics()
   const { reducedMotion, paused, complete } = api
-  const pet = useMemo(() => world.add(createBody({ id: 'pet', x: 457, y: 488, radius: 120, stiffness: 10, damping: 6 })), [world])
-  const other = useMemo(() => world.add(createBody({ id: 'other', x: 1020, y: 481, radius: 100, stiffness: 7, damping: 5.2 })), [world])
+  const pet = useBody(world, { id: 'pet', x: 457, y: 488, radius: 120, stiffness: 10, damping: 6 })
+  const other = useBody(world, { id: 'other', x: 1020, y: 481, radius: 100, stiffness: 7, damping: 5.2 })
   const holding = useRef(false)
+  /** Weave: `braid` counts half-twists of the two threads, `phase` swings with the hand, `tension` is how hard they are pulled. */
+  const weave = useRef({ braid: 0, phase: 0, turns: 0.75, tension: 0, over: 0, lastY: 0 })
+  useRewindState(
+    'weave',
+    () => ({ ...weave.current, holding: holding.current }),
+    (v) => {
+      Object.assign(weave.current, v)
+      holding.current = v.holding
+    },
+  )
 
   const m = useStepMachine<Step>({ initial: 'apart', timers: TIMERS, onDone: complete, paused, gate: (s) => (s === 'held-1' || s === 'held-2' ? holding.current : true) })
   const { step, stepRef, go, touch, done } = m
   useStageSync(api, step, (s) => STAGE[s], meta.narrative)
 
   // the two lights lean toward each other once touching (soft magnetic field)
-  const field = useMemo(() => world.addField({ a: pet, b: other, strength: 0, softening: 120, maxForce: 300 }), [world, pet, other])
+  const field = useField(world, { a: pet, b: other, strength: 0, softening: 120, maxForce: 300 })
   useEffect(() => {
     const h = HOME[step]
     pet.target = { x: h.pet[0], y: h.pet[1] }
@@ -74,6 +89,7 @@ function Connection(_props: SceneProps) {
     field.strength = step.startsWith('held') || step === 'woven' ? 6e5 : 0
     fieldState.energy = 0.25 + GLOW[step] * 0.6
     fieldState.dim = 0
+    fieldState.mood = step === 'loose' ? 'withdrawn' : step === 'held-3' || step === 'woven' || step === 'answered' ? 'warm' : step === 'apart' ? 'curious' : 'connected'
     if (step === 'woven' || step === 'pulse' || step === 'answered') complete()
   }, [step, pet, other, field, reducedMotion, complete])
 
@@ -109,12 +125,70 @@ function Connection(_props: SceneProps) {
         break
     }
   }
-  useIntents(act, !done.current)
+  // a held press may drag: that is the weave
+  useIntents(act, !done.current, { holdDragPx: Number.POSITIVE_INFINITY })
 
-  useDraggableBody(world, pet, { radius: 140, enabled: step === 'apart' || step === 'touch', onGrab: touch })
-  useFrame(() => {
+  const grab = useGrab(world, pet, { radius: 140, enabled: step === 'apart' || step === 'touch', onGrab: touch })
+
+  // weaving: while holding, strokes up and down braid the two lines; hands that pull hard strain them
+  useEffect(() => {
+    const isHeld = () => holding.current && stepRef.current.startsWith('held')
+    const off = subscribeGesture((e) => {
+      const w = weave.current
+      if (e.type === 'down') w.lastY = e.y
+      else if (e.type === 'move') {
+        const dy = e.y - w.lastY
+        w.lastY = e.y
+        if (!isHeld() || api.paused) return
+        w.braid += Math.abs(dy) / 190
+        w.phase += dy / 120
+        touch()
+      }
+    })
+    const offK = subscribeKeys((e) => {
+      if (e.type !== 'down' || e.repeat || !isHeld() || api.paused) return
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        const w = weave.current
+        w.braid += 0.7
+        w.phase += e.key === 'ArrowUp' ? -1.1 : 1.1
+        w.tension = Math.min(1, w.tension + 0.12)
+        touch()
+      }
+    })
+    return () => {
+      off()
+      offK()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api.paused])
+  useFrame((_, dt) => {
     // a stray release (e.g. window blur) must not leave the hold stuck
     if (holding.current && !(step.startsWith('held'))) holding.current = step === 'touch' ? holding.current : false
+    if (paused || world.rewinding) return
+    const w = weave.current
+    const s = stepRef.current
+    const weaving = holding.current && s.startsWith('held')
+    const gap = Math.hypot(other.pos.x - pet.pos.x, other.pos.y - pet.pos.y)
+    const sp = input.down ? Math.min(1, input.speed / 1700) : 0
+    const target = weaving ? clamp01(0.1 + sp * 0.85 + Math.max(0, gap - 330) / 420) : s === 'woven' || s === 'pulse' ? 0.08 : 0.03
+    w.tension += (target - w.tension) * (1 - Math.exp(-(target > w.tension ? 5 : 1.3) * dt))
+    // threads settle back toward a relaxed braid when left alone
+    if (!weaving) w.braid = Math.max(0, w.braid - 0.08 * dt)
+    // a braided hold passes the time a little faster
+    if (weaving && w.braid > 2.5 && !done.current && m.time.current >= 0) m.time.current += dt * 0.5
+    // pulled too hard: the threads slip, the braid loosens, the Partner drifts a little away
+    w.over = w.tension > 0.9 ? w.over + dt : Math.max(0, w.over - dt)
+    if (w.over > 0.5) {
+      w.over = 0
+      w.braid *= 0.4
+      w.tension = 0.45
+      other.vel.x += 240
+      fieldRipple((pet.pos.x + other.pos.x) / 2, (pet.pos.y + other.pos.y) / 2, 0.9)
+    }
+    if (other.target && s.startsWith('held')) other.target = { x: HOME[s].other[0] + w.tension * 34, y: other.target.y }
+    fieldState.tension = w.tension * 0.85
+    if (weaving && w.tension > 0.62) fieldState.mood = 'tense'
+    else if (fieldState.mood === 'tense') fieldState.mood = s === 'held-3' || s === 'woven' ? 'warm' : 'connected'
   })
 
   const idleHint = useHintDelay(m.idle, 9)
@@ -126,12 +200,92 @@ function Connection(_props: SceneProps) {
   return (
     <>
       <LiveAura get={glow} color="#bfe6e0" renderOrder={3} />
+      <Threads pet={pet} other={other} weave={weave} visible={() => GLOW[stepRef.current]} />
+      <GrabHalo body={pet} grab={grab} size={380} />
       <SvgSprite url={ringUrl} x={760} y={410} w={ringW} h={204} opacity={0.25 + GLOW[step] * 0.45} renderOrder={6} ease={4} />
       <Pet body={pet} size={260} state={PET[step]} />
       <OtherFigure body={other} size={240} variant="other-rejects-pet" state={OTHER[step]} ease={5} />
       {step === 'apart' && idleHint && <HintChevron x={pet.pos.x + 190} y={pet.pos.y} size={44} />}
       {(step === 'touch' || step === 'apart') && idleHint && <TouchRing x={pet.pos.x} y={pet.pos.y} size={210} />}
       {step === 'pulse' && <TouchRing x={other.pos.x} y={other.pos.y} size={260} opacity={0.8} />}
+    </>
+  )
+}
+
+const THREAD_POINTS = 44
+
+/** The two lines between the lights: they braid as the player weaves and shiver as the tension rises. */
+function Threads({ pet, other, weave, visible }: { pet: { pos: { x: number; y: number } }; other: { pos: { x: number; y: number } }; weave: React.MutableRefObject<{ braid: number; phase: number; turns: number; tension: number }>; visible: () => number }) {
+  const geoA = useMemo(() => new RibbonGeometry(THREAD_POINTS), [])
+  const geoB = useMemo(() => new RibbonGeometry(THREAD_POINTS), [])
+  const matA = useMemo(() => createTrajectoryLineMaterial({ color: '#cfe0ff', glow: '#8fb4ff' }), [])
+  const matB = useMemo(() => createTrajectoryLineMaterial({ color: '#e1d4ff', glow: '#a98cff' }), [])
+  useEffect(
+    () => () => {
+      geoA.dispose()
+      geoB.dispose()
+      matA.dispose()
+      matB.dispose()
+    },
+    [geoA, geoB, matA, matB],
+  )
+  const buf = useMemo(() => [Array.from({ length: THREAD_POINTS }, () => new THREE.Vector2()), Array.from({ length: THREAD_POINTS }, () => new THREE.Vector2())], [])
+  const t = useRef(0)
+  const lvl = useRef(0)
+  useFrame((_, dt) => {
+    const w = weave.current
+    t.current += dt
+    const ax = pet.pos.x
+    const ay = pet.pos.y
+    const bx = other.pos.x
+    const by = other.pos.y
+    const dx = bx - ax
+    const dy = by - ay
+    const d = Math.hypot(dx, dy) || 1
+    const ux = dx / d
+    const uy = dy / d
+    // the braid runs through both lights (behind them) and out past each side
+    const sx = ax - ux * 190
+    const sy = ay - uy * 190
+    const L = d + 380
+    w.turns += (0.75 + Math.min(w.braid, 8) * 0.32 - w.turns) * (1 - Math.exp(-3.2 * dt))
+    const amp = 34 + 40 * (1 - w.tension) + Math.min(24, w.braid * 3)
+    const st = getStage()
+    for (let i = 0; i < THREAD_POINTS; i++) {
+      const u = i / (THREAD_POINTS - 1)
+      const env = Math.pow(Math.sin(Math.PI * u), 0.75)
+      const jit = 1 + w.tension * 0.35 * Math.sin(t.current * 23 + u * 31)
+      const off = amp * env * jit * Math.sin(w.phase + w.turns * Math.PI * 2 * u)
+      for (let j = 0; j < 2; j++) {
+        const sgn = j === 0 ? 1 : -1
+        const px = sx + ux * L * u - uy * off * sgn
+        const py = sy + uy * L * u + ux * off * sgn
+        const wp = figmaToWorld(px, py, st)
+        buf[j][i].set(wp.x, wp.y)
+      }
+    }
+    geoA.setPoints(buf[0])
+    geoB.setPoints(buf[1])
+    const want = Math.max(0, visible() - 0.35) * 1.1
+    lvl.current += (want - lvl.current) * (1 - Math.exp(-4 * dt))
+    for (const m of [matA, matB]) {
+      m.uniforms.uHalfWidth.value = 7 + w.tension * 3
+      m.uniforms.uCoreFrac.value = 0.3
+      m.uniforms.uHaloAmount.value = 0.3 + w.tension * 0.4
+      m.uniforms.uTaper.value = 0
+      m.uniforms.uStart.value = 0
+      m.uniforms.uProgress.value = 1
+      m.uniforms.uOpacity.value = Math.min(0.9, lvl.current)
+    }
+  })
+  return (
+    <>
+      <mesh geometry={geoA} renderOrder={8} frustumCulled={false}>
+        <primitive object={matA} attach="material" />
+      </mesh>
+      <mesh geometry={geoB} renderOrder={8} frustumCulled={false}>
+        <primitive object={matB} attach="material" />
+      </mesh>
     </>
   )
 }

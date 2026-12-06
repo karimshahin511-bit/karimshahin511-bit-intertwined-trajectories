@@ -1,13 +1,37 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { createOpticalFieldMaterial, FIELD_MODE, MAX_FIELD_CHARS, type FieldMode } from '../shaders'
+import { createOpticalFieldMaterial, FIELD_MODE, MAX_FIELD_CHARS, MAX_FIELD_DENTS, MAX_FIELD_RIPPLES, type FieldMode } from '../shaders'
 import { loadImageTexture } from './textures'
-import { fieldLights, fieldState } from './field'
-import { input } from './input'
+import { dents, pointerSnap, fieldLights, fieldPush, fieldRipple, fieldState, ripples, RIPPLE_LIFE, type FieldMood } from './field'
+import { input, subscribeGesture } from './input'
+import { useRewind } from '../physics/rewind'
 import { getStage } from './metrics'
 import { screenToFigma, figmaToWorld } from './stage'
 import { useJourney } from '../state/store'
+
+interface MoodOptics {
+  tint: [number, number, number]
+  /** Lens: + bends the light toward characters, - away. */
+  bend: number
+  swirl: number
+  /** Extra chromatic split. */
+  ca: number
+  /** Character glow gain. */
+  glow: number
+}
+
+/** Optics per emotional state: how the field bends, tints and splits light. */
+export const MOODS: Record<FieldMood, MoodOptics> = {
+  neutral: { tint: [0, 0, 0], bend: 1, swirl: 0, ca: 0, glow: 1 },
+  curious: { tint: [0.0, 0.02, 0.05], bend: 1.5, swirl: 0.3, ca: 0.0004, glow: 1.1 },
+  connected: { tint: [0.05, 0.03, 0.0], bend: 2.2, swirl: 0, ca: 0.0002, glow: 1.5 },
+  wary: { tint: [0.03, 0.0, 0.04], bend: -1.4, swirl: 0.6, ca: 0.0012, glow: 0.7 },
+  tense: { tint: [0.05, 0.0, 0.02], bend: -0.4, swirl: 1.4, ca: 0.002, glow: 0.9 },
+  calm: { tint: [0.02, 0.03, 0.05], bend: 1.2, swirl: 0.15, ca: 0, glow: 1.25 },
+  withdrawn: { tint: [0.0, 0.0, 0.02], bend: -0.6, swirl: 0, ca: 0.0006, glow: 0.55 },
+  warm: { tint: [0.06, 0.04, 0.0], bend: 1.8, swirl: 0, ca: 0.0003, glow: 1.4 },
+}
 
 export interface GenesisFieldParams {
   /** Light centre in Figma px. */
@@ -36,7 +60,7 @@ export function LightField({ mode, poster = null, genesis, opacity = 1 }: LightF
   const mat = useMemo(() => createOpticalFieldMaterial(), [])
   const mesh = useRef<THREE.Mesh>(null)
   const size = useThree((s) => s.size)
-  const smooth = useRef({ energy: 0, emotion: 0.4, dim: 0, pointer: new THREE.Vector2(), pStrength: 0, chars: Array.from({ length: MAX_FIELD_CHARS }, () => 0), t: 0 })
+  const smooth = useRef({ energy: 0, emotion: 0.4, dim: 0, pointer: new THREE.Vector2(), pStrength: 0, chars: Array.from({ length: MAX_FIELD_CHARS }, () => 0), t: 0, vel: Array.from({ length: MAX_FIELD_CHARS }, () => ({ x: 0, y: 0 })), prev: new Map<symbol, { x: number; y: number }>(), optics: { tint: [0, 0, 0], bend: 1, swirl: 0, ca: 0, glow: 1 } as MoodOptics, tension: 0, rewind: 0, pvel: 0 })
   const propsRef = useRef({ mode, genesis, opacity })
   propsRef.current = { mode, genesis, opacity }
 
@@ -62,6 +86,32 @@ export function LightField({ mode, poster = null, genesis, opacity = 1 }: LightF
   }, [mode, poster, mat])
   useEffect(() => () => mat.dispose(), [mat])
 
+  // Doherty: every touch/drag answers in the very next frame (ripple on press, a soft push of the light while dragging)
+  useEffect(() => {
+    if (mode !== 'poster' && mode !== 'prismatic') return
+    let lx = 0
+    let ly = 0
+    let lt = 0
+    return subscribeGesture((e) => {
+      if (useJourney.getState().paused) return
+      if (e.type === 'down') {
+        fieldRipple(e.x, e.y, 0.55)
+        lx = e.x
+        ly = e.y
+        lt = performance.now()
+      } else if (e.type === 'move') {
+        const now = performance.now()
+        const dts = Math.max(0.008, (now - lt) / 1000)
+        const vx = (e.x - lx) / dts
+        const vy = (e.y - ly) / dts
+        lx = e.x
+        ly = e.y
+        lt = now
+        if (fieldState.sculpt > 0) fieldPush(e.x, e.y, vx, vy, fieldState.sculpt)
+      } else if (e.type === 'up' && e.moved) fieldRipple(e.x, e.y, 0.3)
+    })
+  }, [mode])
+
   useFrame((_, dt) => {
     const m = mesh.current
     if (!m) return
@@ -86,7 +136,7 @@ export function LightField({ mode, poster = null, genesis, opacity = 1 }: LightF
     u.uEmotion.value = sm.emotion
     u.uDim.value = sm.dim
     // pointer in world units
-    const pw = figmaToWorld(input.x, input.y, st)
+    const pw = figmaToWorld(input.x + (pointerSnap.x - input.x) * pointerSnap.k, input.y + (pointerSnap.y - input.y) * pointerSnap.k, st)
     sm.pointer.lerp(new THREE.Vector2(pw.x, pw.y), 1 - Math.exp(-10 * dt))
     u.uPointer.value.copy(sm.pointer)
     const target = input.seen ? Math.min(1, 0.35 + input.speed / 1500 + (input.down ? 0.4 : 0)) : 0
@@ -96,16 +146,67 @@ export function LightField({ mode, poster = null, genesis, opacity = 1 }: LightF
     let i = 0
     const chars = u.uChars.value as THREE.Vector3[]
     const cols = u.uCharCol.value as THREE.Color[]
-    for (const l of fieldLights.values()) {
+    const vels = u.uCharVel.value as THREE.Vector2[]
+    const kv = 1 - Math.exp(-9 * dt)
+    for (const [id, l] of fieldLights) {
       if (i >= MAX_FIELD_CHARS) break
       sm.chars[i] += (l.s - sm.chars[i]) * k
       chars[i].set(l.x, l.y, sm.chars[i])
       cols[i].set(l.color)
+      // velocity (world units/s) -> a normalised shear for the lens
+      const pv = sm.prev.get(id)
+      if (pv && dt > 0) {
+        sm.vel[i].x += ((l.x - pv.x) / dt - sm.vel[i].x) * kv
+        sm.vel[i].y += ((l.y - pv.y) / dt - sm.vel[i].y) * kv
+      }
+      sm.prev.set(id, { x: l.x, y: l.y })
+      const sp = Math.hypot(sm.vel[i].x, sm.vel[i].y)
+      const nrm = Math.min(1, sp / 900) / (sp || 1)
+      vels[i].set(reduced ? 0 : sm.vel[i].x * nrm, reduced ? 0 : sm.vel[i].y * nrm)
       i++
     }
     for (; i < MAX_FIELD_CHARS; i++) {
       sm.chars[i] += (0 - sm.chars[i]) * k
       chars[i].z = sm.chars[i]
+      vels[i].set(0, 0)
+    }
+    // mood optics (eased) + tension + rewind
+    const mo = MOODS[fieldState.mood] ?? MOODS.neutral
+    const km = 1 - Math.exp(-2.4 * dt)
+    const so = sm.optics
+    for (let c = 0; c < 3; c++) so.tint[c] += (mo.tint[c] - so.tint[c]) * km
+    so.bend += (mo.bend - so.bend) * km
+    so.swirl += (mo.swirl - so.swirl) * km
+    so.ca += (mo.ca - so.ca) * km
+    so.glow += (mo.glow - so.glow) * km
+    ;(u.uMoodTint.value as THREE.Color).setRGB(so.tint[0], so.tint[1], so.tint[2])
+    ;(u.uMoodOpt.value as THREE.Vector4).set(so.bend, so.swirl, so.ca, so.glow)
+    sm.tension += (fieldState.tension - sm.tension) * (1 - Math.exp(-4 * dt))
+    u.uTension.value = sm.tension
+    const rw = useRewind.getState().active ? 1 : 0
+    sm.rewind += (rw - sm.rewind) * (1 - Math.exp(-(rw ? 14 : 6) * dt))
+    u.uRewind.value = sm.rewind
+    sm.pvel += (Math.min(1, input.speed / 1800) - sm.pvel) * k
+    u.uPointerVel.value = reduced ? 0 : sm.pvel
+    // ripples age; dents decay (both skip while paused)
+    const ru = u.uRipples.value as THREE.Vector4[]
+    if (!paused) for (const r of ripples) r.age += dt
+    for (let r = ripples.length - 1; r >= 0; r--) if (ripples[r].age >= RIPPLE_LIFE) ripples.splice(r, 1)
+    for (let r = 0; r < MAX_FIELD_RIPPLES; r++) {
+      const rp = ripples[r]
+      if (rp && !reduced) ru[r].set(rp.x, rp.y, rp.age / RIPPLE_LIFE, rp.strength)
+      else ru[r].set(0, 0, 0, 0)
+    }
+    const du = u.uDents.value as THREE.Vector4[]
+    if (!paused) for (const d of dents) d.amp *= Math.exp(-(input.down ? 0.5 : 1.1) * dt)
+    for (let r = dents.length - 1; r >= 0; r--) if (dents[r].amp < 0.02) dents.splice(r, 1)
+    for (let r = 0; r < MAX_FIELD_DENTS; r++) {
+      const d = dents[r]
+      if (d && !reduced) {
+        const sp = Math.hypot(d.vx, d.vy) || 1
+        const n = (Math.min(1, sp / 1400) * d.amp) / sp
+        du[r].set(d.x, d.y, d.vx * n, d.vy * n)
+      } else du[r].set(0, 0, 0, 0)
     }
     const g = propsRef.current.genesis?.current
     if (g) {

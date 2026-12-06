@@ -2,12 +2,14 @@ import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useJourney } from '../state/store'
 import { LightField } from '../engine/LightField'
-import { GRAPH_NODES, FRAME_ORIGIN, FRAME_SCALE, regionsAfter } from './data'
-import { graphUi } from './GraphWorld'
+import { GRAPH_NODES, FRAME_ORIGIN, FRAME_SCALE, SYMBOL, regionsAfter } from './data'
+import { graphUi, hotNode } from './GraphWorld'
 import { GraphWorld, defaultGraphParams, type GraphParams } from './GraphWorld'
-import { graphView } from './view'
-import { fieldState } from '../engine/field'
+import { GRAPH_ZOOM_MAX, GRAPH_ZOOM_MIN, graphNav, graphView, resetGraphNav, zoomAbout } from './view'
+import { fieldState, fieldRipple } from '../engine/field'
+import { subscribeGesture, subscribePinch, subscribeWheel } from '../engine/input'
 import { SCENE_COUNT } from '../data/journey'
+import { loadSceneLight } from './sceneLight'
 
 /** First scene id (1..9) not yet completed, or null when the journey is complete. */
 export function nextSceneId(completed: number[]): number | null {
@@ -18,12 +20,28 @@ export function nextSceneId(completed: number[]): number | null {
 /** Screen row (Figma px) where the head rests, per the Figma graph frames. */
 export const HEAD_SCREEN_Y = 519
 
-/** Graph World screen: camera glides so the Pet head (next node) rests at y=519, regions follow progress. */
+const now = () => performance.now() / 1000
+/** Soft limits of the pan: the graph may leave the frame a little, never be lost. */
+const limits = (s: number, headFy: number) => ({
+  sxMax: 230 + 225 * s,
+  pyMin: -headFy - 140 / s,
+  pyMax: SYMBOL.h - headFy + 140 / s,
+})
+
+/** A magnetic click: the nearest node within reach of a tap on empty space is chosen (Fitts: a bigger target). */
+export const NODE_REACH = 64
+
+/**
+ * Graph World screen: the camera rests so the Pet head (next node) sits at y=519 and regions follow progress, and the
+ * player can take it over: drag to pan with inertia, wheel / pinch to zoom (limits), nodes pull toward the pointer.
+ * It drifts back to the resting camera after a while without input.
+ */
 export function GraphScreen() {
   const completed = useJourney((s) => s.completed)
   const params = useRef<GraphParams>(defaultGraphParams())
   const target = useRef({ fx: 262, fy: 330, s: 1.5 })
   const headIdx = useRef(0)
+  const sxView = useRef(0)
 
   useEffect(() => {
     const next = nextSceneId(completed)
@@ -43,18 +61,155 @@ export function GraphScreen() {
     headIdx.current = idx
     target.current = { fx: head.x, fy: head.y, s: FRAME_SCALE }
     fieldState.energy = 0
+    // visited scenes glow in their own light
+    for (const sc of completed) void loadSceneLight(sc).then((c) => (graphUi.light[sc - 1] = c))
   }, [completed])
 
+  // direct manipulation: drag (pan + inertia), wheel and pinch (zoom), tap near a node
+  useEffect(() => {
+    resetGraphNav()
+    let last = { x: 0, y: 0, t: 0 }
+    let pinching = false
+    let travelled = 0
+    let tapNode = -1
+    const touch = () => (graphNav.last = now())
+    const offG = subscribeGesture((e) => {
+      if (useJourney.getState().paused || pinching) return
+      const s = FRAME_SCALE * graphNav.zoom
+      if (e.type === 'down') {
+        graphNav.dragging = true
+        graphNav.vsx = 0
+        graphNav.vpy = 0
+        last = { x: e.x, y: e.y, t: now() }
+        travelled = 0
+        tapNode = hotNode() // the node the pointer was drawn to when it went down
+        touch()
+        fieldRipple(e.x, e.y, 0.4)
+      } else if (e.type === 'move' && graphNav.dragging) {
+        const t = now()
+        const dts = Math.max(0.008, t - last.t)
+        const ddx = e.x - last.x
+        const ddy = e.y - last.y
+        travelled += Math.hypot(ddx, ddy)
+        if (travelled > 6) {
+          graphNav.sx += ddx
+          graphNav.py -= ddy / s
+          const k = Math.min(1, dts / 0.06)
+          graphNav.vsx += (ddx / dts - graphNav.vsx) * k
+          graphNav.vpy += (-ddy / s / dts - graphNav.vpy) * k
+          touch()
+        }
+        last = { x: e.x, y: e.y, t }
+      } else if (e.type === 'up' && graphNav.dragging) {
+        graphNav.dragging = false
+        if (now() - last.t > 0.09) {
+          graphNav.vsx = 0
+          graphNav.vpy = 0
+        }
+        if (travelled <= 10) {
+          // a tap that missed every button: the nearest node in reach is chosen
+          graphNav.vsx = 0
+          graphNav.vpy = 0
+          if (tapNode >= 0) useJourney.getState().enterScene(GRAPH_NODES[tapNode].scene)
+        }
+        touch()
+      }
+    })
+    const offW = subscribeWheel((e) => {
+      if (useJourney.getState().paused) return
+      const f = Math.exp(-e.dy * (e.pinch ? 0.01 : 0.0016))
+      zoomAbout(graphNav, f, e.x, e.y, FRAME_SCALE, FRAME_ORIGIN.x, HEAD_SCREEN_Y)
+      if (!e.pinch && Math.abs(e.dx) > Math.abs(e.dy)) graphNav.sx -= e.dx
+      touch()
+    })
+    const offP = subscribePinch((e) => {
+      if (e.type === 'start') {
+        pinching = true
+        graphNav.dragging = false
+      } else if (e.type === 'end') pinching = false
+      else {
+        zoomAbout(graphNav, e.scale, e.x, e.y, FRAME_SCALE, FRAME_ORIGIN.x, HEAD_SCREEN_Y)
+        graphNav.sx += e.dx
+        graphNav.py -= e.dy / (FRAME_SCALE * graphNav.zoom)
+      }
+      touch()
+    })
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || useJourney.getState().paused) return
+      const cx = 720
+      if (e.key === '+' || e.key === '=') zoomAbout(graphNav, 1.18, cx, HEAD_SCREEN_Y, FRAME_SCALE, FRAME_ORIGIN.x, HEAD_SCREEN_Y)
+      else if (e.key === '-' || e.key === '_') zoomAbout(graphNav, 1 / 1.18, cx, HEAD_SCREEN_Y, FRAME_SCALE, FRAME_ORIGIN.x, HEAD_SCREEN_Y)
+      else if (e.key === '0') {
+        graphNav.sx = 0
+        graphNav.py = 0
+        graphNav.zoom = 1
+      } else return
+      touch()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      offG()
+      offW()
+      offP()
+      window.removeEventListener('keydown', onKey)
+      graphNav.dragging = false
+    }
+  }, [])
+
   useFrame((_, dt) => {
-    // keyboard/hover focus pans the camera to that node; otherwise rest on the head
-    const fi = graphUi.focus >= 0 ? graphUi.focus : headIdx.current
-    const t = graphUi.focus >= 0 ? { fx: GRAPH_NODES[fi].x, fy: GRAPH_NODES[fi].y, s: FRAME_SCALE } : target.current
     const reduced = useJourney.getState().settings.reducedMotion
-    const k = reduced ? 1 : 1 - Math.exp(-2.6 * dt)
-    graphView.fx += (t.fx - graphView.fx) * k
-    graphView.fy += (t.fy - graphView.fy) * k
-    graphView.s += (t.s - graphView.s) * k
-    graphView.ax = FRAME_ORIGIN.x + graphView.fx * graphView.s
+    const focus = graphUi.focus
+    const s = FRAME_SCALE * graphNav.zoom
+    const headFy = GRAPH_NODES[headIdx.current].y
+    const lim = limits(s, headFy)
+    const t = now()
+
+    // inertia + soft limits + drift back to the resting camera after a quiet while
+    if (!graphNav.dragging) {
+      graphNav.sx += graphNav.vsx * dt
+      graphNav.py += graphNav.vpy * dt
+      const fr = Math.exp(-(reduced ? 8 : 3.2) * dt)
+      graphNav.vsx *= fr
+      graphNav.vpy *= fr
+      if (Math.abs(graphNav.vsx) + Math.abs(graphNav.vpy) * s > 4) graphNav.last = t
+      const over = (v: number, lo: number, hi: number) => (v < lo ? v - lo : v > hi ? v - hi : 0)
+      const ox = over(graphNav.sx, -lim.sxMax, lim.sxMax)
+      const oy = over(graphNav.py, lim.pyMin, lim.pyMax)
+      if (ox) {
+        graphNav.sx -= ox * (1 - Math.exp(-9 * dt))
+        graphNav.vsx *= 0.8
+      }
+      if (oy) {
+        graphNav.py -= oy * (1 - Math.exp(-9 * dt))
+        graphNav.vpy *= 0.8
+      }
+      if (t - graphNav.last > 9) {
+        const k = 1 - Math.exp(-(reduced ? 6 : 0.9) * dt)
+        graphNav.sx -= graphNav.sx * k
+        graphNav.py -= graphNav.py * k
+        graphNav.zoom += (1 - graphNav.zoom) * k
+      }
+    } else {
+      // resistance past the limits while dragging (rubber band)
+      const clampSoft = (v: number, lo: number, hi: number) => (v < lo ? lo + (v - lo) * 0.45 : v > hi ? hi + (v - hi) * 0.45 : v)
+      graphNav.sx = clampSoft(graphNav.sx, -lim.sxMax, lim.sxMax)
+      graphNav.py = clampSoft(graphNav.py, lim.pyMin, lim.pyMax)
+    }
+    graphNav.zoom = Math.min(GRAPH_ZOOM_MAX, Math.max(GRAPH_ZOOM_MIN, graphNav.zoom))
+
+    // keyboard / hover focus pans the camera to that node; otherwise rest on the head (+ what the player did)
+    const tgt =
+      focus >= 0
+        ? { fy: GRAPH_NODES[focus].y, sx: 0 }
+        : { fy: target.current.fy + graphNav.py, sx: graphNav.sx }
+    const interacting = graphNav.dragging || t - graphNav.last < 0.6
+    const k = reduced ? 1 : 1 - Math.exp(-(interacting && focus < 0 ? 26 : 2.6) * dt)
+    const tfx = focus >= 0 ? GRAPH_NODES[focus].x : target.current.fx
+    graphView.fx += (tfx - graphView.fx) * k
+    graphView.fy += (tgt.fy - graphView.fy) * k
+    graphView.s += (s - graphView.s) * k
+    sxView.current += (tgt.sx - sxView.current) * k
+    graphView.ax = FRAME_ORIGIN.x + graphView.fx * graphView.s + sxView.current
     graphView.ay = HEAD_SCREEN_Y
     graphView.opacity += (1 - graphView.opacity) * (reduced ? 1 : 1 - Math.exp(-6 * dt))
   })

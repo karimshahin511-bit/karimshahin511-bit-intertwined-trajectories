@@ -23,10 +23,12 @@ export interface InputState {
   /** True once any pointer movement has been seen. */
   seen: boolean
   keys: Set<string>
+  /** Pointers currently down on the stage (touch: fingers). */
+  touches: number
 }
 
 export const input: InputState = {
-  x: 720, y: 450, nx: 0, ny: 0, down: false, startX: 0, startY: 0, dx: 0, dy: 0, speed: 0, seen: false, keys: new Set(),
+  x: 720, y: 450, nx: 0, ny: 0, down: false, startX: 0, startY: 0, dx: 0, dy: 0, speed: 0, seen: false, keys: new Set(), touches: 0,
 }
 
 export interface GestureEvent {
@@ -62,6 +64,49 @@ export function subscribeKeys(fn: KeyFn): () => void {
   return () => keySubs.delete(fn)
 }
 
+/** Number of pointers down changed (1 = a drag, 2 = two fingers). */
+type TouchFn = (count: number) => void
+const touchSubs = new Set<TouchFn>()
+export function subscribeTouches(fn: TouchFn): () => void {
+  touchSubs.add(fn)
+  return () => touchSubs.delete(fn)
+}
+
+export interface PinchEvent {
+  type: 'start' | 'move' | 'end'
+  /** Centre between the two pointers, Figma px. */
+  x: number
+  y: number
+  /** Ratio of the finger distance to the previous event (1 = no change). */
+  scale: number
+  /** Centre travel since the previous event, Figma px. */
+  dx: number
+  dy: number
+}
+type PinchFn = (e: PinchEvent) => void
+const pinchSubs = new Set<PinchFn>()
+export function subscribePinch(fn: PinchFn): () => void {
+  pinchSubs.add(fn)
+  return () => pinchSubs.delete(fn)
+}
+
+export interface WheelEvt {
+  /** Pointer, Figma px. */
+  x: number
+  y: number
+  /** Normalised to pixels. */
+  dx: number
+  dy: number
+  /** ctrl/meta held (trackpad pinch arrives as ctrl+wheel). */
+  pinch: boolean
+}
+type WheelFn = (e: WheelEvt) => void
+const wheelSubs = new Set<WheelFn>()
+export function subscribeWheel(fn: WheelFn): () => void {
+  wheelSubs.add(fn)
+  return () => wheelSubs.delete(fn)
+}
+
 let lastT = 0
 let lastX = 0
 let lastY = 0
@@ -91,37 +136,95 @@ function update(e: PointerEvent, el: HTMLElement) {
 
 /** Attach pointer listeners to the canvas container. Returns a detach fn. */
 export function attachPointer(el: HTMLElement): () => void {
+  // every pointer down on the stage (the primary one drives gestures; a second one drives pinch)
+  const pts = new Map<number, { x: number; y: number }>()
+  let pinchDist = 0
+  let pinchC = { x: 0, y: 0 }
+  const figmaOf = (e: PointerEvent) => {
+    const rect = el.getBoundingClientRect()
+    return screenToFigma(e.clientX - rect.left, e.clientY - rect.top, getStage())
+  }
+  const pinchState = (): { d: number; c: { x: number; y: number } } | null => {
+    if (pts.size < 2) return null
+    const [a, b] = [...pts.values()]
+    return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, c: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }
+  }
+  const setTouches = () => {
+    if (input.touches === pts.size) return
+    input.touches = pts.size
+    touchSubs.forEach((f) => f(pts.size))
+  }
   const down = (e: PointerEvent) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return
+    pts.set(e.pointerId, figmaOf(e))
+    try { el.setPointerCapture(e.pointerId) } catch { /* synthetic events */ }
+    if (pts.size >= 2) {
+      const ps = pinchState()!
+      pinchDist = ps.d
+      pinchC = ps.c
+      setTouches()
+      pinchSubs.forEach((f) => f({ type: 'start', x: ps.c.x, y: ps.c.y, scale: 1, dx: 0, dy: 0 }))
+      return
+    }
     update(e, el)
     input.down = true
     input.startX = input.x
     input.startY = input.y
     input.dx = 0
     input.dy = 0
-    try { el.setPointerCapture(e.pointerId) } catch { /* synthetic events */ }
+    setTouches()
     emit({ type: 'down', x: input.x, y: input.y, dx: 0, dy: 0, moved: false, t: e.timeStamp })
   }
   const move = (e: PointerEvent) => {
+    if (pts.has(e.pointerId)) pts.set(e.pointerId, figmaOf(e))
+    if (pts.size >= 2) {
+      const ps = pinchState()!
+      const ev: PinchEvent = { type: 'move', x: ps.c.x, y: ps.c.y, scale: ps.d / pinchDist, dx: ps.c.x - pinchC.x, dy: ps.c.y - pinchC.y }
+      pinchDist = ps.d
+      pinchC = ps.c
+      pinchSubs.forEach((f) => f(ev))
+      update(e, el)
+      return
+    }
     update(e, el)
     if (input.down) emit({ type: 'move', x: input.x, y: input.y, dx: input.dx, dy: input.dy, moved: Math.hypot(input.dx, input.dy) > MOVE_THRESHOLD, t: e.timeStamp })
   }
   const up = (e: PointerEvent) => {
+    const had = pts.delete(e.pointerId)
+    if (had && pts.size === 1) {
+      const p = figmaOf(e)
+      pinchSubs.forEach((f) => f({ type: 'end', x: p.x, y: p.y, scale: 1, dx: 0, dy: 0 }))
+      setTouches()
+      return
+    }
+    setTouches()
     if (!input.down) return
     update(e, el)
     input.down = false
     try { el.releasePointerCapture(e.pointerId) } catch { /* noop */ }
     emit({ type: 'up', x: input.x, y: input.y, dx: input.dx, dy: input.dy, moved: Math.hypot(input.dx, input.dy) > MOVE_THRESHOLD, t: e.timeStamp })
   }
+  const wheel = (e: WheelEvent) => {
+    if (!wheelSubs.size) return
+    const rect = el.getBoundingClientRect()
+    const p = screenToFigma(e.clientX - rect.left, e.clientY - rect.top, getStage())
+    const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1
+    e.preventDefault()
+    wheelSubs.forEach((f) => f({ x: p.x, y: p.y, dx: e.deltaX * k, dy: e.deltaY * k, pinch: e.ctrlKey || e.metaKey }))
+  }
   el.addEventListener('pointerdown', down)
   el.addEventListener('pointermove', move)
   el.addEventListener('pointerup', up)
   el.addEventListener('pointercancel', up)
+  el.addEventListener('wheel', wheel, { passive: false })
   return () => {
     el.removeEventListener('pointerdown', down)
     el.removeEventListener('pointermove', move)
     el.removeEventListener('pointerup', up)
     el.removeEventListener('pointercancel', up)
+    el.removeEventListener('wheel', wheel)
+    pts.clear()
+    input.touches = 0
   }
 }
 

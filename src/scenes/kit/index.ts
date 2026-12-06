@@ -1,4 +1,6 @@
 export * from './machine'
 export * from './intents'
 export * from './visuals'
+export * from './grab'
+export * from './rewind'
 export { useBody, useField } from '../../physics'
