@@ -7,7 +7,7 @@ import { createBody, usePhysics } from '../../physics'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
-import { useHintDelay, useIntents, useStageSync, useStepMachine, type Intent, type Timer } from '../02-curiosity/kit'
+import { useHintDelay, useIntents, useStageSync, useStepMachine, type Intent, type Timer } from '../kit'
 
 const meta = SCENE_META[4]
 

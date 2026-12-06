@@ -1,7 +1,7 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect } from 'react'
 import { OtherFigure, Pet, RopeTrail, useDraggableBody, type PetState } from '../../characters'
 import { SCENE_META } from '../../data/journey'
-import { createBody, usePhysics } from '../../physics'
+import { useBody, useField, usePhysics } from '../../physics'
 import { useScene, usePlaceholderFlow } from '../api'
 import { fieldState } from '../../engine/field'
 import type { SceneModule, SceneProps } from '../types'
@@ -17,12 +17,12 @@ function Encounter(_props: SceneProps) {
   const api = useScene(1)
   const world = usePhysics()
   const { stage, narrate } = api
-  const pet = useMemo(() => world.add(createBody({ id: 'pet', x: 432, y: 359, radius: 96, stiffness: 14, damping: 7 })), [world])
-  const other = useMemo(() => world.add(createBody({ id: 'other', x: 1288, y: 314, radius: 60, stiffness: 10, damping: 6, pinned: false })), [world])
+  const pet = useBody(world, { id: 'pet', x: 432, y: 359, radius: 96, stiffness: 14, damping: 7 })
+  const other = useBody(world, { id: 'other', x: 1288, y: 314, radius: 60, stiffness: 10, damping: 6, pinned: false })
   usePlaceholderFlow(api, { idleToActing: 15, actingToConsequence: 6, consequenceToSettled: 2.5 })
 
   // weak magnetic pull between the two lights (attracts once acting)
-  const field = useMemo(() => world.addField({ a: pet, b: other, strength: 0, softening: 80, maxForce: 600 }), [world, pet, other])
+  const field = useField(world, { a: pet, b: other, strength: 0, softening: 80, maxForce: 600 })
   useEffect(() => {
     field.strength = stage === 'acting' || stage === 'consequence' ? 9e6 : 0
   }, [stage, field])

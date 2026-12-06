@@ -2,7 +2,7 @@
 
 Each scene lives in `src/scenes/<NN-name>/index.tsx` and default-exports a `SceneModule`
 (`types.ts`): `{ id, title, figmaScene, minDwellMs, Component }`. Register it in `index.ts`
-(`SCENES`, `sceneById`).
+(`SCENE_LOADERS`; each scene is a lazy chunk, `minDwellMs` is read from `SCENE_META`).
 
 ## Coordinates
 World units are Figma px (1440x900 frame). Origin is the frame centre, y up. Convert with
@@ -36,3 +36,8 @@ scale by the viewport yourself.
 ## Rules
 Scenes never touch the DOM; chrome is in `src/ui`. Do not add controls beyond the essential set.
 Add `data-testid`s for any new DOM. Dispose textures and geometries you create.
+
+## Shared kit (`src/scenes/kit`)
+Step machine (`useStepMachine`, motion.json timers, wall-clock), `useIntents` (mouse/touch/keyboard),
+`useStageSync`, `useHintDelay`, `useStageClock`, `LiveAura`/`RefAura`, `GlowDot`, `Rect`, math helpers, and
+`useBody`/`useField` (StrictMode-safe physics registration, from `src/physics`).

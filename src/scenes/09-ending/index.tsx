@@ -7,7 +7,7 @@ import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
 import { usePhysics } from '../../physics'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
-import { GlowDot, Rect, clamp01, damp, useBody, type QuadState } from '../06-withdrawal/kit'
+import { GlowDot, Rect, clamp01, damp, useBody, type QuadState } from '../kit'
 
 const meta = SCENE_META[8]
 

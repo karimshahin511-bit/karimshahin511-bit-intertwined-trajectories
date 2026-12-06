@@ -4,6 +4,7 @@ import { create } from 'zustand'
 import { useJourney, type StageVariant } from '../state/store'
 import { subscribeGesture, subscribeKeys, input } from '../engine/input'
 import { fieldState } from '../engine/field'
+import { wallDt } from './kit/machine'
 
 /** Narrative line currently shown in the aria-live region (DOM). */
 export const useNarration = create<{ text: string | null; set(t: string | null): void }>()((set) => ({ text: null, set: (text) => set({ text }) }))
@@ -85,7 +86,7 @@ export function usePlaceholderFlow(api: SceneApi, t: SceneFlowTimers = {}): void
       last.current = a.stage
       clock.current = 0
     }
-    clock.current += dt
+    clock.current += wallDt(dt)
     const c = clock.current
     if (a.stage === 'start' && c > idleToActing && !input.down) a.setStage('acting')
     else if (a.stage === 'acting' && c > actingToConsequence) a.setStage('consequence')

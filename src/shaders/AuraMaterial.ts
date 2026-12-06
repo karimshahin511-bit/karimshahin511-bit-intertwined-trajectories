@@ -16,7 +16,7 @@ void main(){
   float r = length(vUv - 0.5);
   float x = r / uRadius;
   float fill = (1.0 - smoothstep(0.0, 1.0, x)) * uFill;
-  fill *= 1.0 - smoothstep(1.0, 1.0 + uSoft, x);
+  fill *= 1.0 - smoothstep(1.0, 1.0 + max(uSoft, 0.001), x);
   float ring = (1.0 - smoothstep(0.0, uStroke, abs(r - uRadius))) * uRingAlpha;
   float a = clamp(fill + ring, 0.0, 1.0) * uOpacity;
   gl_FragColor = vec4(uColor, a);
@@ -39,7 +39,7 @@ export function createAuraMaterial(color = '#a9c7e8') {
       uRadius: { value: 0.34 },
       uOpacity: { value: 1 },
       uStroke: { value: 0.003 },
-      uSoft: { value: 0.0 },
+      uSoft: { value: 0.3 },
     },
   })
 }

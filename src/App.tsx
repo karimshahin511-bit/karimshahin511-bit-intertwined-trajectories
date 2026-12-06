@@ -1,20 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { RevealWorld } from './scenes/10-reveal'
 import { Host } from './engine/Host'
 import { useJourney } from './state/store'
 import { LandingWorld } from './scenes/00-landing'
 import { GenesisWorld } from './scenes/00-genesis'
 import { GraphScreen } from './graph/GraphScreen'
-import { SceneHost } from './scenes/SceneHost'
-import { RevealWorld } from './scenes/10-reveal'
 import { Ui } from './ui/Ui'
 import { Curtain } from './ui/Curtain'
 
-function World({ worldKey }: { worldKey: string }) {
+const SceneHost = lazy(() => import('./scenes/SceneHost').then((m) => ({ default: m.SceneHost })))
+
+function World({ worldKey, shown }: { worldKey: string; shown: string }) {
   if (worldKey === 'landing') return <LandingWorld />
   if (worldKey === 'genesis') return <GenesisWorld />
   if (worldKey === 'graph') return <GraphScreen />
   if (worldKey === 'reveal') return <RevealWorld />
-  return <SceneHost />
+  const [, id, epoch] = shown.split(':')
+  return <SceneHost id={Number(id)} epoch={Number(epoch)} />
 }
 
 /**
@@ -59,7 +61,9 @@ export default function App() {
   return (
     <>
       <Host>
-        <World key={shown} worldKey={worldKey} />
+        <Suspense fallback={null}>
+          <World key={shown} worldKey={worldKey} shown={shown} />
+        </Suspense>
       </Host>
       <Curtain on={veil} />
       <Ui />

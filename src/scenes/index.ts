@@ -1,15 +1,23 @@
-import type { SceneModule } from './types'
-import s1 from './01-encounter'
-import s2 from './02-curiosity'
-import s3 from './03-connection'
-import s4 from './04-uncertainty'
-import s5 from './05-rejection'
-import s6 from './06-withdrawal'
-import s7 from './07-real-meeting'
-import s8 from './08-shared-moments'
-import s9 from './09-ending'
+import { lazy, type ComponentType } from 'react'
+import type { SceneModule, SceneProps } from './types'
 
-/** Scene registry in prototype order; index = id - 1. Add real mechanics inside each module. */
-export const SCENES: SceneModule[] = [s1, s2, s3, s4, s5, s6, s7, s8, s9]
-export const sceneById = (id: number | null): SceneModule | null => (id == null ? null : (SCENES[id - 1] ?? null))
+/**
+ * Scene loaders in prototype order; index = id - 1. Each scene is its own lazy chunk (code-split);
+ * metadata needed by the DOM UI lives in data/journey.ts (SCENE_META), so nothing here is imported eagerly.
+ */
+export const SCENE_LOADERS: Array<() => Promise<{ default: SceneModule }>> = [
+  () => import('./01-encounter'),
+  () => import('./02-curiosity'),
+  () => import('./03-connection'),
+  () => import('./04-uncertainty'),
+  () => import('./05-rejection'),
+  () => import('./06-withdrawal'),
+  () => import('./07-real-meeting'),
+  () => import('./08-shared-moments'),
+  () => import('./09-ending'),
+]
+
+export const LAZY_SCENES: ComponentType<SceneProps>[] = SCENE_LOADERS.map((load) => lazy(async () => ({ default: (await load()).default.Component })))
+/** Lazy component for a scene id (module-level, stable identity, so remounts do not re-suspend). */
+export const lazyScene = (id: number | null): ComponentType<SceneProps> | null => (id == null ? null : (LAZY_SCENES[id - 1] ?? null))
 export type { SceneModule, SceneProps } from './types'

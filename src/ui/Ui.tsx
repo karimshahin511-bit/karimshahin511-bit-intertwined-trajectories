@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useJourney } from '../state/store'
-import { SCENES } from '../scenes'
-import { GENESIS_COPY, GENESIS_STEPS } from '../data/journey'
+import { GENESIS_COPY, GENESIS_STEPS, SCENE_META } from '../data/journey'
 import { useGenesisHint } from '../scenes/00-genesis'
 import { useReveal } from '../scenes/10-reveal'
 import { nextSceneId } from '../graph/GraphScreen'
@@ -124,19 +123,16 @@ function SceneUi() {
   const paused = useJourney((s) => s.paused)
   const idleAdvance = useJourney((s) => s.settings.idleAdvance)
   const { setPaused, backToGraph, nextScene, againScene } = useJourney.getState()
-  const mod = id ? SCENES[id - 1] : null
-  const [dwell, setDwell] = useState(false)
+  const minDwellMs = id ? SCENE_META[id - 1].minDwellMs : 0
+  const [dwellKey, setDwellKey] = useState('')
+  const key = `${id}:${epoch}`
+  const dwell = minDwellMs <= 0 || dwellKey === key
 
   useEffect(() => {
-    setDwell(false)
-    if (!mod) return
-    if (mod.minDwellMs <= 0) {
-      setDwell(true)
-      return
-    }
-    const t = window.setTimeout(() => setDwell(true), mod.minDwellMs)
+    if (!id || minDwellMs <= 0) return
+    const t = window.setTimeout(() => setDwellKey(key), minDwellMs)
     return () => window.clearTimeout(t)
-  }, [mod, epoch])
+  }, [id, key, minDwellMs])
 
   const ready = settled && dwell
   useEffect(() => {

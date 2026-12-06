@@ -8,6 +8,6 @@ export function installDebug(): void {
   Object.defineProperty(window, '__IT_DEBUG', {
     configurable: true,
     enumerable: false,
-    get: () => ({ ...snapshot(useJourney.getState()), stage: { ...getStage() } }),
+    get: () => ({ ...snapshot(useJourney.getState()), view: { ...getStage() } }),
   })
 }

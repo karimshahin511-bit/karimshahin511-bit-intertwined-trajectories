@@ -1,39 +1,68 @@
+/** Small additive / flat quads and auras driven by refs or getters (no per-frame React renders). */
 import { useEffect, useMemo, useRef, type MutableRefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { createAuraMaterial } from '../../shaders'
 import { getStage } from '../../engine/metrics'
 import { figmaToWorld } from '../../engine/stage'
-import { useJourney } from '../../state/store'
-import { createBody, type Body, type BodyInit, type FieldPair, type PhysicsWorld } from '../../physics'
 
-/**
- * Local helpers for scenes 6-9 (kept inside the scene folders on purpose; suggested for promotion to
- * src/characters or src/engine). All of them are driven by mutable refs so they never re-render per frame.
- */
+const QUAD = new THREE.PlaneGeometry(1, 1)
 
-export const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
-export const smooth = (v: number) => {
-  const x = clamp01(v)
-  return x * x * (3 - 2 * x)
+export interface LiveAuraState {
+  x: number
+  y: number
+  /** Quad size in Figma px. */
+  size: number
+  opacity: number
+  /** Ring radius as a fraction of the quad. */
+  radius?: number
+  fill?: number
+  ring?: number
 }
-/** Frame-rate independent exponential approach. */
-export const damp = (cur: number, target: number, rate: number, dt: number) => cur + (target - cur) * (1 - Math.exp(-rate * dt))
 
-/** Seconds spent in the current stage (resets on change, frozen while paused). */
-export function useStageClock(stage: string): MutableRefObject<number> {
-  const t = useRef(0)
-  const last = useRef<string>(stage)
-  if (last.current !== stage) {
-    last.current = stage
-    t.current = 0
-  }
+/** Aura (radial fill + hairline ring) whose placement is read from `get()` every frame. */
+export function LiveAura({ get, color = '#a9c7e8', renderOrder = 5 }: { get: () => LiveAuraState; color?: string; renderOrder?: number }) {
+  const mat = useMemo(() => createAuraMaterial(color), [color])
+  const geo = useMemo(() => new THREE.PlaneGeometry(1, 1), [])
+  useEffect(
+    () => () => {
+      mat.dispose()
+      geo.dispose()
+    },
+    [mat, geo],
+  )
+  const ref = useRef<THREE.Mesh>(null)
+  const cur = useRef({ x: 0, y: 0, size: 1, o: 0, r: 0.34, f: 0.3, ring: 0.3, init: false })
   useFrame((_, dt) => {
-    if (useJourney.getState().paused) return
-    t.current += dt
+    const m = ref.current
+    if (!m) return
+    const t = get()
+    const c = cur.current
+    const k = c.init ? 1 - Math.exp(-6 * dt) : 1
+    c.init = true
+    c.x += (t.x - c.x) * k
+    c.y += (t.y - c.y) * k
+    c.size += (t.size - c.size) * k
+    c.o += (t.opacity - c.o) * k
+    c.r += ((t.radius ?? 0.34) - c.r) * k
+    c.f += ((t.fill ?? 0.35) - c.f) * k
+    c.ring += ((t.ring ?? 0.4) - c.ring) * k
+    const w = figmaToWorld(c.x, c.y, getStage())
+    m.position.set(w.x, w.y, 0)
+    m.scale.set(c.size, c.size, 1)
+    mat.uniforms.uRadius.value = c.r
+    mat.uniforms.uOpacity.value = c.o
+    mat.uniforms.uFill.value = c.f
+    mat.uniforms.uRingAlpha.value = c.ring
+    m.visible = c.o > 0.003
   })
-  return t
+  return (
+    <mesh ref={ref} geometry={geo} renderOrder={renderOrder} frustumCulled={false}>
+      <primitive object={mat} attach="material" />
+    </mesh>
+  )
 }
+
 
 export interface QuadState {
   x: number
@@ -43,7 +72,6 @@ export interface QuadState {
   opacity: number
 }
 
-const QUAD = new THREE.PlaneGeometry(1, 1)
 
 /** Soft radial light dot (canvas radial gradient), additive. Figma "60x60 #fff2d6 blur14", "18px radial" beads. */
 export function GlowDot({ state, color = '#fff2d6', hard = 0.22, renderOrder = 7 }: { state: MutableRefObject<QuadState>; color?: string; hard?: number; renderOrder?: number }) {
@@ -145,27 +173,3 @@ export function RefAura({ state, color = '#a9c7e8', renderOrder = 5 }: { state: 
   )
 }
 
-/**
- * A physics body that survives React StrictMode's dev-only effect re-run (PhysicsProvider disposes the world on
- * the simulated unmount, which would silently empty `world.bodies`). Re-registers itself on mount.
- */
-export function useBody(world: PhysicsWorld, init: BodyInit): Body {
-  const body = useMemo(() => createBody(init), [world]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!world.bodies.includes(body)) world.add(body)
-    return () => world.remove(body)
-  }, [world, body])
-  return body
-}
-
-/** Same as useBody for a field between two bodies. */
-export function useField(world: PhysicsWorld, pair: FieldPair): FieldPair {
-  const f = useMemo(() => ({ ...pair }), [world]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!world.fields.includes(f)) world.addField(f)
-    return () => {
-      world.fields = world.fields.filter((x) => x !== f)
-    }
-  }, [world, f])
-  return f
-}

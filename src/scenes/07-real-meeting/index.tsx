@@ -8,7 +8,7 @@ import { usePhysics } from '../../physics'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
-import { GlowDot, clamp01, damp, smooth, useBody, useField, useStageClock, type QuadState } from '../06-withdrawal/kit'
+import { GlowDot, clamp01, damp, smooth, useBody, useField, useStageClock, type QuadState } from '../kit'
 
 const meta = SCENE_META[6]
 

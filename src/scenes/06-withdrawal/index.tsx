@@ -7,7 +7,7 @@ import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
 import { usePhysics } from '../../physics'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
-import { RefAura, clamp01, damp, smooth, useBody, useStageClock, type AuraState } from './kit'
+import { RefAura, clamp01, damp, smooth, useBody, useStageClock, type AuraState } from '../kit'
 
 const meta = SCENE_META[5]
 
