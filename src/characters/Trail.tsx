@@ -6,6 +6,7 @@ import { usePhysics } from '../physics'
 import { getStage } from '../engine/metrics'
 import { figmaToWorld } from '../engine/stage'
 import { useJourney } from '../state/store'
+import { Spring, springFromHz } from '../motion'
 
 export interface RopeTrailProps {
   body: Body
@@ -30,6 +31,17 @@ export function RopeTrail({ body, color = '#dbebff', glow = '#cfe3ff', points = 
   const rope = useMemo(() => createRope(points, body.pos, { x: 0, y: -1 }, segment, { damping: 0.97, stiffness: 0.85 }), [points, segment, body])
   const buf = useRef<Array<{ x: number; y: number }>>(Array.from({ length: points }, () => ({ x: 0, y: 0 })))
   const level = useRef(0)
+  // Follow-through: each point trails the physical rope through its own underdamped spring. The head is exact; the
+  // further down the line, the later and the softer (a little overshoot), so the tip lags and eases into place.
+  const tips = useMemo(
+    () =>
+      Array.from({ length: points }, (_, i) => ({
+        x: new Spring(0, springFromHz(Math.max(1.1, 9 - i * 0.16), 0.62 + Math.min(0.3, i * 0.006))),
+        y: new Spring(0, springFromHz(Math.max(1.1, 9 - i * 0.16), 0.62 + Math.min(0.3, i * 0.006))),
+        init: false,
+      })),
+    [points],
+  )
 
   useEffect(() => {
     world.addRope(body, rope)
@@ -49,7 +61,24 @@ export function RopeTrail({ body, color = '#dbebff', glow = '#cfe3ff', points = 
     const st = getStage()
     const reduced = useJourney.getState().settings.reducedMotion
     for (let i = 0; i < rope.points.length; i++) {
-      const w = figmaToWorld(rope.points[i].x, rope.points[i].y, st)
+      const rp = rope.points[i]
+      let px = rp.x
+      let py = rp.y
+      if (!reduced && i > 0) {
+        const tp = tips[i]
+        if (!tp.init) {
+          tp.x.snap(px)
+          tp.y.snap(py)
+          tp.init = true
+        }
+        tp.x.to(px)
+        tp.y.to(py)
+        px = tp.x.step(dt)
+        py = tp.y.step(dt)
+      } else if (tips[i]) {
+        tips[i].init = false
+      }
+      const w = figmaToWorld(px, py, st)
       buf.current[i].x = w.x
       buf.current[i].y = w.y
     }

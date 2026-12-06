@@ -9,6 +9,7 @@ import { useSvgTexture } from './useSvgTexture'
 import { useRef } from 'react'
 import { useJourney } from '../state/store'
 import { createAuraMaterial } from '../shaders'
+import { breathNear, damp } from '../motion'
 import { useEffect } from 'react'
 
 export * from './states'
@@ -19,12 +20,12 @@ type Common = Omit<CharacterSpriteProps, 'look' | 'art'>
 
 /** The Pet. 8 states, cross-faded; physics-driven via `body` or placed with x/y. */
 export function Pet({ state = 'neutral', ...rest }: Common & { state?: PetState }) {
-  return <CharacterSprite look={PET_STATES[state]} fallbackOrb {...rest} />
+  return <CharacterSprite look={PET_STATES[state]} kind="pet" stateKey={state} fallbackOrb {...rest} />
 }
 
 /** The amber Partner blob. 4 states. */
 export function Partner({ state = 'default', ...rest }: Common & { state?: PartnerState }) {
-  return <CharacterSprite look={PARTNER_STATES[state]} {...rest} />
+  return <CharacterSprite look={PARTNER_STATES[state]} kind="partner" stateKey={state} {...rest} />
 }
 
 /** The violet Other figure (Scene 1 / 5). `size` is the Figma frame HEIGHT. */
@@ -35,7 +36,7 @@ export function OtherFigure({
   ...rest
 }: Common & { variant?: OtherVariant; state?: OtherState }) {
   const h = size * OTHER_ART_PER_HEIGHT
-  return <CharacterSprite look={otherLook(variant, state)} size={size} art={[164 * h, 196 * h]} {...rest} />
+  return <CharacterSprite look={otherLook(variant, state)} kind="other" stateKey={state} size={size} art={[164 * h, 196 * h]} {...rest} />
 }
 
 /** Static sprite helper for decorative SVG art (ring, chevron, ...). */
@@ -170,13 +171,20 @@ export function Aura({ x, y, size = 320, radius = 0.34, radiusOut = 0.46, color 
   useEffect(() => () => mat.dispose(), [mat])
   const ref = useRef<THREE.Mesh>(null)
   const t = useRef(0)
+  const owner = useRef(0)
   useFrame((_, dt) => {
     const m = ref.current
     if (!m) return
     const reduced = useJourney.getState().settings.reducedMotion
     t.current = (t.current + dt) % 10
     const a = t.current < 4 ? t.current / 4 : 1 - (t.current - 4) / 6
-    const e = a * a * (3 - 2 * a)
+    let e = a * a * (3 - 2 * a)
+    // breathe with the character this aura belongs to (follows its phase with a soft lag), else the 4s/6s loop
+    const ob = breathNear(x, y, 180)
+    if (ob != null) {
+      owner.current = damp(owner.current, ob, 9, dt)
+      e = owner.current
+    }
     const w = figmaToWorld(x, y, getStage())
     m.position.set(w.x, w.y, 0)
     m.scale.set(size, size, 1)

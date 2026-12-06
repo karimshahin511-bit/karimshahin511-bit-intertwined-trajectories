@@ -30,11 +30,11 @@ function useDialogFocus(ref: React.RefObject<HTMLDivElement | null>) {
   }, [ref])
 }
 
-function Dialog({ label, wide, children, testId }: { label: string; wide?: boolean; children: ReactNode; testId: string }) {
+function Dialog({ label, wide, children, testId, closing }: { label: string; wide?: boolean; children: ReactNode; testId: string; closing?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   useDialogFocus(ref)
   return (
-    <div className="backdrop hit" data-testid={`${testId}-backdrop`}>
+    <div className="backdrop hit" data-testid={`${testId}-backdrop`} data-closing={closing ? true : undefined} inert={closing}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label={label} className={`sheet${wide ? ' sheet--wide' : ''}`} data-testid={testId}>
         {children}
       </div>
@@ -42,13 +42,13 @@ function Dialog({ label, wide, children, testId }: { label: string; wide?: boole
   )
 }
 
-export function PauseOverlay() {
+export function PauseOverlay({ closing }: { closing?: boolean }) {
   const s = useJourney.getState
   const phase = useJourney((x) => x.phase)
   const setPaused = useJourney((x) => x.setPaused)
   const inScene = phase === 'scene'
   return (
-    <Dialog label="Paused" testId="pause-overlay">
+    <Dialog label="Paused" testId="pause-overlay" closing={closing}>
       <h2>Paused</h2>
       <div className="stack">
         <Button onClick={() => setPaused(false)} data-testid="resume">Resume</Button>
@@ -62,7 +62,7 @@ export function PauseOverlay() {
   )
 }
 
-export function SettingsOverlay() {
+export function SettingsOverlay({ closing }: { closing?: boolean }) {
   const settings = useJourney((x) => x.settings)
   const setSetting = useJourney((x) => x.setSetting)
   const close = useJourney((x) => x.setSettingsOpen)
@@ -73,7 +73,7 @@ export function SettingsOverlay() {
     </button>
   )
   return (
-    <Dialog label="Settings" wide testId="settings-overlay">
+    <Dialog label="Settings" wide testId="settings-overlay" closing={closing}>
       <div className="sheet-row">
         <h2>Settings</h2>
         <Button onClick={() => close(false)} data-testid="close-settings">Close</Button>

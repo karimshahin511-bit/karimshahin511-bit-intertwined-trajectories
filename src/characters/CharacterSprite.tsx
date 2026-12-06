@@ -4,7 +4,8 @@ import * as THREE from 'three'
 import { getStage } from '../engine/metrics'
 import { figmaToWorld } from '../engine/stage'
 import type { Body } from '../physics/world'
-import { useBreath, useGaze, useSquash } from '../motion'
+import { CharacterMotion, newOut, registerCharacter, unregisterCharacter, userIdleSeconds, watchUserActivity, type CharacterKind, type MotionFrame } from '../motion'
+import { input } from '../engine/input'
 import { useJourney } from '../state/store'
 import { createGlassOrbMaterial } from '../shaders'
 import { useLayers } from './useLayers'
@@ -13,6 +14,7 @@ import { ART_SCALE } from './states'
 import type { CharacterLook } from './states'
 
 const PLANE = new THREE.PlaneGeometry(1, 1)
+let SEED = 0
 
 export interface CharacterHandle {
   /** Current position in Figma px. */
@@ -52,6 +54,12 @@ export interface CharacterSpriteProps {
   drive?: { current: { x: number; y: number; size: number; opacity: number } }
   /** Show the procedural glass orb while the SVG layers rasterise. */
   fallbackOrb?: boolean
+  /** Who this is (motion personality); set by Pet / Partner / OtherFigure. */
+  kind?: CharacterKind
+  /** Emotional state key (selects the motion signature); set by Pet / Partner / OtherFigure. */
+  stateKey?: string
+  /** Idle wander / notice / approach-retreat. Default on; always off for director-driven (`drive`) sprites. */
+  autonomy?: boolean
 }
 
 interface Slot {
@@ -81,14 +89,28 @@ export function CharacterSprite(props: CharacterSpriteProps) {
   const p = useRef(props)
   p.current = props
   const pos = useRef({ x: props.body?.pos.x ?? props.x ?? 720, y: props.body?.pos.y ?? props.y ?? 450, init: false })
-  const vel = useRef({ x: 0, y: 0 })
   const eased = useRef({ size: props.size, opacity: props.opacity ?? 1 })
-  const blinkT = useRef({ next: 1.5 + Math.random() * 3, phase: -1 })
   const forcedGaze = useRef<{ x: number; y: number } | null>(null)
+  const sqA = useRef<THREE.Group>(null)
+  const sqB = useRef<THREE.Group>(null)
+  const seed = useMemo(() => ++SEED * 7919 + 13, [])
+  const motion = useMemo(() => new CharacterMotion(props.kind ?? 'pet', seed, props.stateKey ?? ''), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const frame = useRef<MotionFrame>({
+    dt: 0, x: 0, y: 0, vx: 0, vy: 0, size: props.size, presence: 1, reduced: false, paused: false,
+    pointer: { x: 720, y: 450, seen: false, down: false }, idle: 0, forcedGaze: null, stateKey: props.stateKey ?? '',
+    flags: { breath: true, gaze: true, blink: true, squash: true, autonomy: true },
+  })
+  const motionOut = useRef(newOut())
 
-  const breath = useBreath({ offset: Math.random() * 3 })
-  const gaze = useGaze(() => pos.current, { target: () => forcedGaze.current })
-  const squash = useSquash(() => vel.current)
+  useEffect(() => {
+    watchUserActivity()
+    const e = registerCharacter(props.kind ?? 'pet')
+    motion.self = e
+    return () => {
+      unregisterCharacter(e)
+      motion.self = null
+    }
+  }, [motion, props.kind])
 
   useImperativeHandle(
     props.handleRef,
@@ -96,10 +118,8 @@ export function CharacterSprite(props: CharacterSpriteProps) {
       get pos() {
         return pos.current
       },
-      impulse: (s: number) => squash.current.impulse(s),
-      blink: () => {
-        blinkT.current.phase = 0
-      },
+      impulse: (s: number) => motion.impulse(s),
+      blink: () => motion.blink(),
       lookAt: (t) => {
         forcedGaze.current = t
       },
@@ -107,7 +127,7 @@ export function CharacterSprite(props: CharacterSpriteProps) {
         return group.current
       },
     }),
-    [squash],
+    [motion],
   )
 
   // swap in newly loaded layers, cross-fading from the previous ones
@@ -166,19 +186,47 @@ export function CharacterSprite(props: CharacterSpriteProps) {
       eased.current.size += ((dr ? dr.size : cp.size) - eased.current.size) * k2
       eased.current.opacity += ((dr ? dr.opacity : (cp.opacity ?? 1)) - eased.current.opacity) * k2
     }
-    vel.current.x = dt > 0 ? (ps.x - ox) / dt : 0
-    vel.current.y = dt > 0 ? (ps.y - oy) / dt : 0
+    const fr = frame.current
+    fr.dt = dt
+    fr.x = ps.x
+    fr.y = ps.y
+    fr.vx = dt > 0 ? (ps.x - ox) / dt : 0
+    fr.vy = dt > 0 ? (ps.y - oy) / dt : 0
+    fr.size = cp.size
+    fr.presence = eased.current.opacity * cp.look.opacity
+    fr.reduced = reduced
+    fr.paused = useJourney.getState().paused
+    fr.pointer.x = input.x
+    fr.pointer.y = input.y
+    fr.pointer.seen = input.seen
+    fr.pointer.down = input.down
+    fr.idle = userIdleSeconds()
+    fr.forcedGaze = forcedGaze.current
+    fr.stateKey = cp.stateKey ?? ''
+    fr.flags.breath = cp.breath !== false
+    fr.flags.gaze = cp.gaze !== false
+    fr.flags.blink = cp.blink !== false
+    fr.flags.squash = cp.squash !== false
+    fr.flags.autonomy = cp.autonomy !== false && !dr
+    motion.blinkInterval = cp.look.blink
+    const mo = motion.update(fr)
+    motionOut.current = mo
     const w = figmaToWorld(ps.x, ps.y, m)
-    g.position.set(w.x, w.y, 0)
+    g.position.set(w.x + mo.ox, w.y - mo.oy, 0)
     fieldLights.set(lightId, { x: w.x, y: w.y, s: cp.look.energy * (cp.opacity ?? 1) * cp.look.opacity, color: cp.look.glow })
-    const br = cp.breath === false ? 1 : 1 + (breath.current.scale - 1) * cp.look.breath
-    const sq = cp.squash === false ? null : squash.current
-    const sc = (cp.scale ?? 1) * br
-    g.scale.set(sc * (sq?.sx ?? 1), sc * (sq?.sy ?? 1), 1)
-    g.rotation.z = (cp.rotation ?? 0) + cp.look.tilt
+    const sc = (cp.scale ?? 1) * mo.uni
+    g.scale.set(sc * mo.vsx, sc * mo.vsy, 1)
+    g.rotation.z = (cp.rotation ?? 0) + cp.look.tilt + mo.rot
+    // oriented stretch: R(a) S(along, perp) R(-a) so stretch follows the velocity direction (volume preserving)
+    const a = mo.angle - g.rotation.z
+    if (sqA.current && sqB.current) {
+      sqA.current.rotation.z = a
+      sqA.current.scale.set(mo.along, mo.perp, 1)
+      sqB.current.rotation.z = -a
+    }
     const st = state.current
     st.fade = Math.min(1, st.fade + dt / 0.35)
-    const base = eased.current.opacity * cp.look.opacity * (cp.breath === false ? 1 : breath.current.glow)
+    const base = eased.current.opacity * cp.look.opacity * (cp.breath === false ? 1 : mo.glow)
     const cur = slots[st.cur]
     const prev = slots[1 - st.cur]
     const ready = st.hasCur
@@ -194,25 +242,10 @@ export function CharacterSprite(props: CharacterSpriteProps) {
       orbMat.uniforms.uOpacity.value = base
       orbMat.uniforms.uMotion.value = reduced ? 0 : 1
     }
-    // eyes: look + blink
-    const useGazeFx = cp.gaze !== false && !reduced
-    const gx = useGazeFx ? gaze.current.x * cp.look.gaze : 0
-    const gy = useGazeFx ? gaze.current.y * cp.look.gaze * 0.6 : 0
-    let blinkY = 1
-    const bt = blinkT.current
-    if (cp.blink !== false && !reduced) {
-      bt.next -= dt
-      if (bt.next <= 0 && bt.phase < 0) bt.phase = 0
-    }
-    if (bt.phase >= 0) {
-      bt.phase += dt / 0.16
-      blinkY = 1 - Math.sin(Math.min(1, bt.phase) * Math.PI) * 0.9
-      if (bt.phase >= 1) {
-        bt.phase = -1
-        const [a, b] = cp.look.blink
-        bt.next = a + Math.random() * (b - a)
-      }
-    }
+    // eyes: look + blink (motion layer owns saccades, pursuit and natural blink timing)
+    const gx = mo.gx * cp.look.gaze
+    const gy = mo.gy * cp.look.gaze * 0.6
+    const blinkY = 1 - mo.lid * 0.92
     const f = eased.current.size / cp.size
     const aw = (cp.art ? cp.art[0] : cp.size * ART_SCALE) * f
     const ah = (cp.art ? cp.art[1] : cp.size * ART_SCALE) * f
@@ -228,6 +261,8 @@ export function CharacterSprite(props: CharacterSpriteProps) {
 
   return (
     <group ref={group} renderOrder={renderOrder}>
+      <group ref={sqA}>
+      <group ref={sqB}>
       <mesh ref={orbRef} geometry={PLANE} renderOrder={renderOrder} visible={false}>
         <primitive object={orbMat} attach="material" />
       </mesh>
@@ -253,6 +288,8 @@ export function CharacterSprite(props: CharacterSpriteProps) {
           </mesh>
         </group>
       ))}
+      </group>
+      </group>
     </group>
   )
 }

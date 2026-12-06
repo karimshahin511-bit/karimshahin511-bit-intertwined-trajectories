@@ -5,8 +5,30 @@ import * as THREE from 'three'
 import { createAuraMaterial } from '../../shaders'
 import { getStage } from '../../engine/metrics'
 import { figmaToWorld } from '../../engine/stage'
+import { breathNear, damp } from '../../motion'
+import { useJourney } from '../../state/store'
 
 const QUAD = new THREE.PlaneGeometry(1, 1)
+
+/**
+ * Breathing multipliers for an aura at (x, y): follows the breath of the nearby character with a soft lag, so the
+ * halo swells and settles with its owner. Radius +-2.5 % (scale only when motion is allowed), opacity +-5 % (the reduced-motion carrier).
+ * Returns 1 / 1 when no character is near.
+ */
+const PULSE = { r: 1, o: 1 }
+function ownerPulse(st: { b: number }, x: number, y: number, dt: number) {
+  const ob = breathNear(x, y, 180)
+  if (ob == null) {
+    PULSE.r = 1
+    PULSE.o = 1
+    return PULSE
+  }
+  st.b = damp(st.b, ob, 9, dt)
+  const reduced = useJourney.getState().settings.reducedMotion
+  PULSE.r = reduced ? 1 : 1 + 0.05 * (st.b - 0.5)
+  PULSE.o = 0.95 + 0.1 * st.b
+  return PULSE
+}
 
 export interface LiveAuraState {
   x: number
@@ -33,6 +55,7 @@ export function LiveAura({ get, color = '#a9c7e8', renderOrder = 5 }: { get: () 
   )
   const ref = useRef<THREE.Mesh>(null)
   const cur = useRef({ x: 0, y: 0, size: 1, o: 0, r: 0.34, f: 0.3, ring: 0.3, init: false })
+  const own = useRef({ b: 0.5 })
   useFrame((_, dt) => {
     const m = ref.current
     if (!m) return
@@ -50,8 +73,9 @@ export function LiveAura({ get, color = '#a9c7e8', renderOrder = 5 }: { get: () 
     const w = figmaToWorld(c.x, c.y, getStage())
     m.position.set(w.x, w.y, 0)
     m.scale.set(c.size, c.size, 1)
-    mat.uniforms.uRadius.value = c.r
-    mat.uniforms.uOpacity.value = c.o
+    const pulse = ownerPulse(own.current, c.x, c.y, dt)
+    mat.uniforms.uRadius.value = c.r * pulse.r
+    mat.uniforms.uOpacity.value = c.o * pulse.o
     mat.uniforms.uFill.value = c.f
     mat.uniforms.uRingAlpha.value = c.ring
     m.visible = c.o > 0.003
@@ -153,15 +177,17 @@ export function RefAura({ state, color = '#a9c7e8', renderOrder = 5 }: { state: 
   const mat = useMemo(() => createAuraMaterial(color), [color])
   useEffect(() => () => mat.dispose(), [mat])
   const ref = useRef<THREE.Mesh>(null)
-  useFrame(() => {
+  const own = useRef({ b: 0.5 })
+  useFrame((_, dt) => {
     const m = ref.current
     if (!m) return
     const s = state.current
     const w = figmaToWorld(s.x, s.y, getStage())
     m.position.set(w.x, w.y, 0)
     m.scale.set(s.size, s.size, 1)
-    mat.uniforms.uRadius.value = s.radius
-    mat.uniforms.uOpacity.value = s.opacity
+    const pulse = ownerPulse(own.current, s.x, s.y, dt)
+    mat.uniforms.uRadius.value = s.radius * pulse.r
+    mat.uniforms.uOpacity.value = s.opacity * pulse.o
     mat.uniforms.uFill.value = s.fill ?? 0.35
     mat.uniforms.uRingAlpha.value = s.ring ?? 0.5
     m.visible = s.opacity > 0.004

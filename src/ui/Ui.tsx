@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useJourney } from '../state/store'
 import { GENESIS_COPY, GENESIS_STEPS, SCENE_META } from '../data/journey'
 import { useGenesisHint } from '../scenes/00-genesis'
@@ -184,6 +184,33 @@ function RevealUi() {
   )
 }
 
+/** Keep an overlay mounted for its short exit (140 ms ease-out, opacity + transform only); instant under reduced motion. */
+function useOverlayPresence(kind: 'settings' | 'pause' | null, reduced: boolean) {
+  const [shown, setShown] = useState<{ kind: 'settings' | 'pause' | null; closing: boolean }>({ kind, closing: false })
+  const last = useRef(kind)
+  useEffect(() => {
+    if (kind) {
+      last.current = kind
+      setShown({ kind, closing: false })
+      return
+    }
+    if (!last.current) return
+    if (reduced) {
+      last.current = null
+      setShown({ kind: null, closing: false })
+      return
+    }
+    setShown({ kind: last.current, closing: true })
+    const id = window.setTimeout(() => {
+      last.current = null
+      setShown({ kind: null, closing: false })
+    }, 150)
+    return () => window.clearTimeout(id)
+  }, [kind, reduced])
+  // while the new kind has not been committed to state yet, render it directly (no one-frame gap)
+  return kind ? { kind, closing: false } : shown
+}
+
 /** DOM overlay: all essential controls. Everything is a real button (44px target, focus ring). */
 export function Ui() {
   const phase = useJourney((s) => s.phase)
@@ -191,6 +218,7 @@ export function Ui() {
   const settingsOpen = useJourney((s) => s.settingsOpen)
   const reduced = useJourney((s) => s.settings.reducedMotion)
   const m = useStageMetrics((s) => s.m)
+  const overlay = useOverlayPresence(settingsOpen ? 'settings' : paused ? 'pause' : null, reduced)
   useHotkeys()
   return (
     <div className="ui" data-testid="ui" data-phase={phase} data-reduced={reduced} style={{ ['--s' as string]: m.scale }}>
@@ -199,7 +227,7 @@ export function Ui() {
       {phase === 'graph' && <GraphUi />}
       {phase === 'scene' && <SceneUi />}
       {phase === 'reveal' && <RevealUi />}
-      {settingsOpen ? <SettingsOverlay /> : paused ? <PauseOverlay /> : null}
+      {overlay.kind === 'settings' ? <SettingsOverlay closing={overlay.closing} /> : overlay.kind === 'pause' ? <PauseOverlay closing={overlay.closing} /> : null}
     </div>
   )
 }

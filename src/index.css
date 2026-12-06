@@ -6,6 +6,15 @@
   --sheet: #141418;
   --sheet-stroke: rgba(255, 255, 255, 0.12);
   --inset: clamp(22px, 4.17vw, 60px);
+  /* motion tokens (Emil standards): strong custom curves, short UI durations, transform + opacity only */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --dur-press: 140ms;
+  --dur-fast: 180ms;
+  --dur-enter: 220ms;
+  --dur-exit: 140ms;
+  --enter-y: 8px;
+  --enter-s: 0.96;
   --font: Inter, 'Inter Display', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color-scheme: dark;
   font-family: var(--font);
@@ -79,19 +88,22 @@ button {
   letter-spacing: 0;
   white-space: nowrap;
   border: 1px solid transparent;
+  /* interruptible transitions (not keyframes); press feedback is fast, colour changes use ease */
   transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    opacity 0.2s ease,
-    transform 0.2s ease;
+    background-color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
 }
 .btn--primary {
   background: var(--white);
   border-color: var(--white);
   color: var(--void);
 }
-.btn--primary:hover {
-  background: #e9eef5;
+@media (hover: hover) and (pointer: fine) {
+  .btn--primary:hover {
+    background: #e9eef5;
+  }
 }
 .btn--secondary {
   background: rgba(255, 255, 255, 0.04);
@@ -99,9 +111,11 @@ button {
   color: var(--white);
   backdrop-filter: blur(6px);
 }
-.btn--secondary:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.65);
+@media (hover: hover) and (pointer: fine) {
+  .btn--secondary:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.65);
+  }
 }
 .btn--ghost {
   background: transparent;
@@ -226,7 +240,14 @@ button {
   color: rgba(255, 255, 255, 0.95);
   pointer-events: none;
   text-wrap: balance;
-  transition: opacity 0.6s ease;
+  transition:
+    opacity 0.6s ease,
+    transform 0.36s var(--ease-out);
+  /* a new line (the node is re-keyed per line) rises in softly: occasional, so standard motion */
+  @starting-style {
+    opacity: 0;
+    transform: translateY(calc(var(--enter-y) * 0.75));
+  }
 }
 .narrative--genesis {
   left: 0;
@@ -313,7 +334,32 @@ button {
   background: rgba(0, 0, 0, 0.6);
   display: grid;
   place-items: center;
-  animation: fade 0.2s ease-out both;
+  opacity: 1;
+  transition: opacity var(--dur-enter) var(--ease-out);
+  @starting-style {
+    opacity: 0;
+  }
+}
+.backdrop[data-closing='true'] {
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: var(--dur-exit);
+}
+.sheet {
+  transform: none;
+  transition:
+    opacity var(--dur-enter) var(--ease-out),
+    transform var(--dur-enter) var(--ease-out);
+  /* modal: from the centre, never from scale(0) */
+  @starting-style {
+    opacity: 0;
+    transform: translateY(var(--enter-y)) scale(var(--enter-s));
+  }
+}
+.backdrop[data-closing='true'] .sheet {
+  opacity: 0;
+  transform: scale(0.98);
+  transition-duration: var(--dur-exit);
 }
 .sheet {
   background: var(--sheet);
@@ -392,12 +438,20 @@ button {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --enter-y: 0px;
+    --enter-s: 1;
+  }
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+[data-reduced='true'] {
+  --enter-y: 0px;
+  --enter-s: 1;
 }
 [data-reduced='true'] *,
 [data-reduced='true'] *::before,
