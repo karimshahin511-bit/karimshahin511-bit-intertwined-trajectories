@@ -16,6 +16,7 @@ Each failure: the scene stays on its opening narration — the input never advan
 - scenes-02-05:164 04 Uncertainty decay — expected "Every guess pulls tighter", stuck on "Silence. What does it mean?"
 - scenes-02-05:195 05 Rejection keyboard+idle — expected "The closer you reach", stuck on "Someone you hoped for."
 - scenes-06-10:123 08 Shared moments rhythm — expected "Moments, adding up.", stuck on "They call, softly."
+Detail: scene 08 narration alternated "In time. Neither leads." / "They call, softly." — step flow cycles instead of advancing.
 First QA action: run these 5 on 3d5f7b3 to confirm regression, then fix.
 
 ## Next (in order)
