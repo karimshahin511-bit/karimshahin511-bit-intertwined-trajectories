@@ -37,6 +37,8 @@ export interface GestureEvent {
   dy: number
   /** Pointer id target element tag, for scenes that want to ignore UI hits. */
   moved: boolean
+  /** Browser timestamp of the originating event (performance.now() clock): when the player acted, not when a busy frame got to it. */
+  t?: number
 }
 type GestureFn = (e: GestureEvent) => void
 const gestureSubs = new Set<GestureFn>()
@@ -50,6 +52,8 @@ export interface KeyEvt {
   type: 'down' | 'up'
   key: string
   repeat: boolean
+  /** Browser timestamp of the originating event (performance.now() clock). */
+  t?: number
 }
 type KeyFn = (e: KeyEvt) => void
 const keySubs = new Set<KeyFn>()
@@ -96,18 +100,18 @@ export function attachPointer(el: HTMLElement): () => void {
     input.dx = 0
     input.dy = 0
     try { el.setPointerCapture(e.pointerId) } catch { /* synthetic events */ }
-    emit({ type: 'down', x: input.x, y: input.y, dx: 0, dy: 0, moved: false })
+    emit({ type: 'down', x: input.x, y: input.y, dx: 0, dy: 0, moved: false, t: e.timeStamp })
   }
   const move = (e: PointerEvent) => {
     update(e, el)
-    if (input.down) emit({ type: 'move', x: input.x, y: input.y, dx: input.dx, dy: input.dy, moved: Math.hypot(input.dx, input.dy) > MOVE_THRESHOLD })
+    if (input.down) emit({ type: 'move', x: input.x, y: input.y, dx: input.dx, dy: input.dy, moved: Math.hypot(input.dx, input.dy) > MOVE_THRESHOLD, t: e.timeStamp })
   }
   const up = (e: PointerEvent) => {
     if (!input.down) return
     update(e, el)
     input.down = false
     try { el.releasePointerCapture(e.pointerId) } catch { /* noop */ }
-    emit({ type: 'up', x: input.x, y: input.y, dx: input.dx, dy: input.dy, moved: Math.hypot(input.dx, input.dy) > MOVE_THRESHOLD })
+    emit({ type: 'up', x: input.x, y: input.y, dx: input.dx, dy: input.dy, moved: Math.hypot(input.dx, input.dy) > MOVE_THRESHOLD, t: e.timeStamp })
   }
   el.addEventListener('pointerdown', down)
   el.addEventListener('pointermove', move)
@@ -130,12 +134,12 @@ export function attachKeys(): () => void {
     if ((e.key === 'Enter' || e.key === ' ') && isInteractiveTarget(e.target)) return
     const k = e.key === ' ' ? 'Space' : e.key
     input.keys.add(k)
-    keySubs.forEach((f) => f({ type: 'down', key: k, repeat: e.repeat }))
+    keySubs.forEach((f) => f({ type: 'down', key: k, repeat: e.repeat, t: e.timeStamp }))
   }
   const upk = (e: KeyboardEvent) => {
     const k = e.key === ' ' ? 'Space' : e.key
     input.keys.delete(k)
-    keySubs.forEach((f) => f({ type: 'up', key: k, repeat: false }))
+    keySubs.forEach((f) => f({ type: 'up', key: k, repeat: false, t: e.timeStamp }))
   }
   const blur = () => input.keys.clear()
   window.addEventListener('keydown', dn)

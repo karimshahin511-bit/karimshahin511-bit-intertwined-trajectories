@@ -128,6 +128,8 @@ test.describe('scenes 6-9 and the final reveal', () => {
       await untilNarrative(page, 'They call, softly.', 30_000)
       if (n % 2) await page.mouse.click(576, 405)
       else await page.keyboard.press('Space')
+      // the call line stays in the DOM until the Partner's echo replaces it; do not mistake it for the next call
+      await expect(narrative(page)).not.toContainText('They call, softly.', { timeout: 10_000 })
       if (n === 2) {
         await waitNarrative(page, /In time|You answer/, 10_000)
         await page.screenshot({ path: QA + 'scenes-08-acting.png' })

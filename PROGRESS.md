@@ -8,16 +8,15 @@ Internal handoff notes for continuing the build. Not part of the app UI.
 3. Faithful scenes 1–9 + Final Reveal (`src/scenes/NN-*`).
 4. Shared fixes: single scene mount, StrictMode-safe `useBody`/`useField`, shared `src/scenes/kit/`, code splitting, `__IT_DEBUG.stage` (stage variant) / `.view` (layout).
 
-## Last e2e result (commit 589a4e7): 16 passed, 5 failed (11.5 min)
-Each failure: the scene stays on its opening narration — the input never advanced the step
-(likely regression from the shared-kit / lazy-scene / wall-clock changes; unverified vs 3d5f7b3).
-- scenes-02-05:66  02 Curiosity keyboard — expected "Closer. Violet light…", stuck on "Something draws the Pet closer."
-- scenes-02-05:115 03 Connection mouse — expected "They touch", stuck on "Two lights on the same loop…"
-- scenes-02-05:164 04 Uncertainty decay — expected "Every guess pulls tighter", stuck on "Silence. What does it mean?"
-- scenes-02-05:195 05 Rejection keyboard+idle — expected "The closer you reach", stuck on "Someone you hoped for."
-- scenes-06-10:123 08 Shared moments rhythm — expected "Moments, adding up.", stuck on "They call, softly."
-Detail: scene 08 narration alternated "In time. Neither leads." / "They call, softly." — step flow cycles instead of advancing.
-First QA action: run these 5 on 3d5f7b3 to confirm regression, then fix.
+## Last e2e result (after the step-regression fix): 21 passed, 0 failed (9.3 min, software GL)
+Root cause (regression from 589a4e7, confirmed: 4 of the 5 passed on 3d5f7b3): scenes became lazy chunks behind
+Suspense, so on a slow machine the scene mounted ~1-4 s after the store switched to it and the first inputs
+(sent 2.5 s after `data-scene`) hit a scene whose `useIntents` was not subscribed yet. Fix: the dissolve now waits
+for the SceneHost + scene chunks (`loadScene`) behind the veil, the chunks are preloaded from the landing screen
+(`preloadScenes`), and loaded components render without `lazy()` (`readyScene`, `readySceneHost`), so no Suspense gap.
+Scene 08 (also failing on 3d5f7b3): in-time answers are judged on the input event timestamp (`t` on gesture/key
+events) instead of the late frame that processed it; the test now waits for the "They call" line to be replaced by
+the echo before answering the next call (it used to click the same call twice).
 
 ## Next (in order)
 5. Motion pass — skills `.claude/skills/emil-*` (animate, choreograph, gestures) + impeccable:

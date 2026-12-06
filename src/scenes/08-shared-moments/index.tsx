@@ -102,6 +102,7 @@ function SharedMoments(_props: SceneProps) {
     t: 0,
     nextCall: CALL_FIRST,
     callAt: -10,
+    callWall: -1e9, // performance.now() of the last call: in-time is judged on when the player acted
     count: 0, // beads set
     want: [false, false, false, false],
     lv: [0, 0, 0, 0],
@@ -126,7 +127,7 @@ function SharedMoments(_props: SceneProps) {
     st.count = st.want.filter(Boolean).length
   }
 
-  const answer = () => {
+  const answer = (at?: number) => {
     const a = apiRef.current
     if (a.paused) return
     const st = s.current
@@ -136,7 +137,8 @@ function SharedMoments(_props: SceneProps) {
     // tap Pet = call back
     st.petFlash = 0.4
     petHandle.current?.impulse(0.9)
-    const since = st.t - st.callAt
+    // judged on the input event's own timestamp: a frame that runs late (slow GPU) must not turn a timely answer into a miss
+    const since = at != null && st.callAt >= 0 ? (at - st.callWall) / 1000 : st.t - st.callAt
     const inTime = since >= WINDOW[0] && since <= WINDOW[1]
     st.echoAt = st.t + 0.28
     if (inTime && st.want.some((w) => !w)) {
@@ -169,7 +171,7 @@ function SharedMoments(_props: SceneProps) {
     const offG = subscribeGesture((e) => {
       if (e.type === 'down') {
         s.current.dragFrom = e.x
-        if (!draw && Math.hypot(e.x - pet.pos.x, e.y - pet.pos.y) <= HIT) answer()
+        if (!draw && Math.hypot(e.x - pet.pos.x, e.y - pet.pos.y) <= HIT) answer(e.t)
       } else if (e.type === 'move' && input.down) {
         const dx = e.x - s.current.dragFrom
         if (!draw && dx > 70 && s.current.count === 0 && e.moved) startDraw()
@@ -180,7 +182,7 @@ function SharedMoments(_props: SceneProps) {
       if (e.type !== 'down' || e.repeat) return
       if (e.key === 'Enter' || e.key === 'Space') {
         if (draw) stepDraw(s.current.drawK + 1)
-        else answer()
+        else answer(e.t)
       } else if (e.key === 'ArrowRight') {
         if (!draw) startDraw()
         else stepDraw(s.current.drawK + 1)
@@ -217,6 +219,7 @@ function SharedMoments(_props: SceneProps) {
       // the Partner calls on a gentle beat
       if (st.t >= st.nextCall) {
         st.callAt = st.t
+        st.callWall = performance.now()
         st.nextCall = st.t + CALL_EVERY
         st.partnerFlash = 0.8
         if (p === 'start' || p === 'echo' || p === 'overlap') setPhase('call')

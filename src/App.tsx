@@ -7,8 +7,15 @@ import { GenesisWorld } from './scenes/00-genesis'
 import { GraphScreen } from './graph/GraphScreen'
 import { Ui } from './ui/Ui'
 import { Curtain } from './ui/Curtain'
+import { loadScene, preloadScenes } from './scenes'
 
-const SceneHost = lazy(() => import('./scenes/SceneHost').then((m) => ({ default: m.SceneHost })))
+let readySceneHost: typeof import('./scenes/SceneHost').SceneHost | undefined
+const loadSceneHost = () =>
+  import('./scenes/SceneHost').then((m) => {
+    readySceneHost = m.SceneHost
+    return { default: m.SceneHost }
+  })
+const LazySceneHost = lazy(loadSceneHost)
 
 function World({ worldKey, shown }: { worldKey: string; shown: string }) {
   if (worldKey === 'landing') return <LandingWorld />
@@ -16,6 +23,7 @@ function World({ worldKey, shown }: { worldKey: string; shown: string }) {
   if (worldKey === 'graph') return <GraphScreen />
   if (worldKey === 'reveal') return <RevealWorld />
   const [, id, epoch] = shown.split(':')
+  const SceneHost = readySceneHost ?? LazySceneHost
   return <SceneHost id={Number(id)} epoch={Number(epoch)} />
 }
 
@@ -46,17 +54,34 @@ function useDissolvedKey(): { shown: string; veil: boolean } {
     }
     setVeil(true)
     const half = reduced ? 100 : 260
+    // A scene's code is awaited behind the veil, so the scene mounts fully ready (no Suspense gap in which the
+    // first input could be lost). Never blocks forever: a failed fetch still lets the dissolve finish.
+    let live = true
+    const loaded = phase === 'scene' ? Promise.all([loadSceneHost(), loadScene(sceneId)]).catch(() => undefined) : Promise.resolve()
     const t1 = window.setTimeout(() => {
-      setShown(key)
-      setVeil(false)
+      void loaded.then(() => {
+        if (!live) return
+        setShown(key)
+        setVeil(false)
+      })
     }, half)
-    return () => window.clearTimeout(t1)
-  }, [key, phase, genesisStep, reduced, shown])
+    return () => {
+      live = false
+      window.clearTimeout(t1)
+    }
+  }, [key, phase, genesisStep, reduced, shown, sceneId])
   return { shown, veil }
 }
 
 export default function App() {
   const { shown, veil } = useDissolvedKey()
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      void loadSceneHost()
+      preloadScenes()
+    }, 300)
+    return () => window.clearTimeout(t)
+  }, [])
   const worldKey = shown.startsWith('scene') ? 'scene' : shown.startsWith('landing') ? 'landing' : shown
   return (
     <>
