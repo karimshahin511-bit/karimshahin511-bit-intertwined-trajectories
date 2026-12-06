@@ -7,7 +7,8 @@ import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
 import { usePhysics } from '../../physics'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
-import { GlowDot, Rect, clamp01, damp, useBody, type QuadState } from '../kit'
+import { GlowDot, Rect, clamp01, damp, smooth, useBody, type QuadState } from '../kit'
+import { GlowLayer, Thread, dbgB, type ThreadState } from '../00-genesis/fx'
 
 const meta = SCENE_META[8]
 
@@ -27,7 +28,16 @@ const PLAYHEAD_X = (t: number) => 144 + 144 * t
  * Scene 9 · Ending. Scrub the path: drag along it (or Right / Left, Home, End) to look back through
  * the trajectory, one line of the closing poem per position. At the end the two lights sit side by
  * side and the title is spoken; Continue then opens the Final Reveal.
+ *
+ * Interaction layer: the path is a timeline of light you can move along both ways. The track keeps a station for
+ * every moment (they light as you pass, in either direction, and can be tapped to jump); the walked part of the
+ * track and both lights' paths glow, the rest waits dim; moving leaves a comet along the trajectory, so a jump
+ * replays the whole history as light. Grab the handle itself to follow the pointer 1:1; holding Left / Right
+ * scrubs continuously.
  */
+const TRACK_Y = 548
+const STATION_X = (i: number) => 144 + 144 * i
+const DOTS_PER_SEG = 12
 function Ending(_props: SceneProps) {
   const api = useScene(9)
   const world = usePhysics()
@@ -43,7 +53,9 @@ function Ending(_props: SceneProps) {
   const partnerDrive = useRef({ x: partnerX(0), y: Y, size: 96, opacity: 0.28 })
   const playhead = useRef<QuadState>({ x: PLAYHEAD_X(0), y: 351, w: 2, h: 394, opacity: 0.18 })
   const handle = useRef<QuadState>({ x: PLAYHEAD_X(0), y: 548, w: 34, h: 34, opacity: 0.55 })
-  const s = useRef({ t: 0, goal: 0, dragging: false, t0: 0, x0: 0, completed: false, idle: 0, grab: 0 })
+  const s = useRef({ t: 0, goal: 0, dragging: false, t0: 0, x0: 0, completed: false, idle: 0, grab: 0, handle: false, hOff: 0, key: 0, keyT: 0, prevT: 0, vel: 0, flash: new Float32Array(9), passes: 0, taps: 0 })
+  const petTrail = useRef<ThreadState>({ pts: Array.from({ length: 14 }, () => ({ x: 0, y: 0 })), opacity: 0, width: 3 })
+  const partnerTrail = useRef<ThreadState>({ pts: Array.from({ length: 14 }, () => ({ x: 0, y: 0 })), opacity: 0, width: 3 })
 
   const goTo = (v: number) => {
     const st = s.current
@@ -61,19 +73,39 @@ function Ending(_props: SceneProps) {
         st.t0 = st.goal
         st.x0 = e.x
         st.idle = 0
+        // the handle itself is grabbed 1:1
+        st.handle = Math.abs(e.y - TRACK_Y) <= 34 && Math.abs(e.x - STATION_X(st.t)) <= 44
+        st.hOff = STATION_X(st.t) - e.x
       } else if (e.type === 'move' && st.dragging) {
-        goTo(st.t0 + (e.x - st.x0) / PX_PER_STEP)
+        if (st.handle) goTo((e.x + st.hOff - STATION_X(0)) / 144)
+        else goTo(st.t0 + (e.x - st.x0) / PX_PER_STEP)
       } else if (e.type === 'up' && st.dragging) {
         st.dragging = false
-        // a tap on the right half steps forward, on the left half steps back
-        if (!e.moved) goTo(Math.round(st.goal) + (e.x > 720 ? 1 : -1))
+        // a tap on a station jumps to it; elsewhere the right half steps forward, the left half back
+        let near = -1
+        for (let i = 0; i <= STEPS; i++) if (Math.hypot(e.x - STATION_X(i), e.y - TRACK_Y) <= 30) near = i
+        if (!e.moved && near >= 0) {
+          st.taps++
+          goTo(near)
+        } else if (!e.moved) goTo(Math.round(st.goal) + (e.x > 720 ? 1 : -1))
         else goTo(Math.round(st.goal))
+        st.handle = false
       }
     })
     const offK = subscribeKeys((e) => {
       const a = apiRef.current
+      if (e.type === 'up' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+        const sc = s.current
+        if (sc.key !== 0 && sc.keyT > 0.35) goTo(Math.round(sc.goal)) // a held scrub comes to rest on a moment
+        sc.key = 0
+      }
       if (e.type !== 'down' || a.paused) return
       const cur = Math.round(s.current.goal)
+      if (e.repeat && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) return // held: continuous scrub in the frame loop
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        s.current.key = e.key === 'ArrowRight' ? 1 : -1
+        s.current.keyT = 0
+      }
       if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'Enter' || e.key === 'Space') goTo(cur + 1)
       else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'Backspace') goTo(cur - 1)
       else if (e.key === 'Home') goTo(0)
@@ -103,6 +135,11 @@ function Ending(_props: SceneProps) {
     const st = s.current
     const reduced = a.reducedMotion
     // t eases toward the goal: 0.6 s [0.37,0,0.2,1] per step, 1.6 s settle on arrival (approximated by damping)
+    // holding Left / Right past a short press scrubs continuously
+    if (st.key !== 0) {
+      st.keyT += dt
+      if (st.keyT > 0.35) goTo(st.goal + st.key * 2.4 * dt)
+    }
     st.t = reduced ? st.goal : damp(st.t, st.goal, st.dragging ? 14 : 4.2, dt)
     if (Math.abs(st.t - st.goal) < 0.002) st.t = st.goal
     const i = Math.round(st.t)
@@ -139,12 +176,69 @@ function Ending(_props: SceneProps) {
     hd.x = ph.x
     hd.opacity = damp(hd.opacity, st.dragging ? 1 : 0.55, 6, dt)
     hd.w = hd.h = 30 + (st.dragging ? 10 : 0)
-    fieldState.energy = damp(fieldState.energy, 0.2 + 0.35 * (st.t / STEPS), 2, dt)
+    // ---- history as light -------------------------------------------------------------------------------
+    const v = dt > 0 ? (st.t - st.prevT) / dt : 0
+    st.vel = damp(st.vel, v, 10, dt)
+    // crossing a station (either direction) lights it
+    const lo = Math.min(st.prevT, st.t)
+    const hi = Math.max(st.prevT, st.t)
+    for (let i = 0; i <= STEPS; i++) if (i >= lo && i <= hi && lo !== hi) { st.flash[i] = 1; st.passes++ }
+    for (let i = 0; i <= STEPS; i++) st.flash[i] = Math.max(0, st.flash[i] - dt * 1.4)
+    st.prevT = st.t
+    let fl = 0
+    for (let i = 0; i <= STEPS; i++) fl = Math.max(fl, st.flash[i])
+    const pt = petTrail.current
+    const qt = partnerTrail.current
+    const px0 = petX(0)
+    const walked = Math.max(0, pet.pos.x - px0)
+    pt.opacity = damp(pt.opacity, walked > 10 ? 0.4 : 0, 6, dt)
+    pt.width = 2.4
+    for (let i = 0; i < pt.pts.length; i++) {
+      const u = i / (pt.pts.length - 1)
+      pt.pts[i].x = px0 + walked * u
+      pt.pts[i].y = Y + 3 * Math.sin(u * 6 + st.t)
+    }
+    const qx0 = partnerX(0)
+    const qwalk = Math.max(0, qx0 - partner.pos.x)
+    qt.opacity = damp(qt.opacity, qwalk > 10 ? 0.3 * Math.min(1, presence * 1.4) : 0, 6, dt)
+    qt.width = 2.4
+    for (let i = 0; i < qt.pts.length; i++) {
+      const u = i / (qt.pts.length - 1)
+      qt.pts[i].x = qx0 - qwalk * u
+      qt.pts[i].y = Y + 3 * Math.sin(u * 6 + st.t + 1.7)
+    }
+    dbgB('ending', { t: st.t, goal: st.goal, passes: st.passes, taps: st.taps, flash: fl, vel: st.vel })
+    fieldState.energy = damp(fieldState.energy, 0.2 + 0.35 * (st.t / STEPS) + 0.25 * fl, 2, dt)
     void input
   })
 
+  const fillTrack = (put: (x: number, y: number, size: number, alpha: number, color?: string) => void) => {
+    const st = s.current
+    const hx = STATION_X(st.t)
+    // the walked part of the track glows, the part ahead waits
+    const total = STEPS * DOTS_PER_SEG
+    for (let k = 0; k < total; k++) {
+      const x = STATION_X(0) + ((STATION_X(STEPS) - STATION_X(0)) * k) / total
+      const lit = smooth((hx - x) / 36 + 0.5)
+      put(x, TRACK_Y, 8 + 4 * lit, 0.05 + 0.24 * lit, '#dbe6ff')
+    }
+    // stations: one per moment; they flash as the playhead crosses them
+    for (let i = 0; i <= STEPS; i++) {
+      const passed = smooth((st.t - i) / 0.5 + 0.5)
+      const cool = i === 4 || i === 5 || i === 3
+      put(STATION_X(i), TRACK_Y, 10 + 8 * passed + 22 * st.flash[i], 0.14 + 0.5 * passed + 0.4 * st.flash[i], cool ? '#a9c7e8' : '#fff2d6')
+    }
+    // a comet behind the playhead while it moves, either way
+    const sp = Math.abs(st.vel)
+    const dir = st.vel >= 0 ? -1 : 1
+    for (let i = 1; i <= 10; i++) put(hx + dir * i * (5 + sp * 9), TRACK_Y, 14 - i, Math.min(0.7, sp * 0.5) * (1 - i / 11), '#ffffff')
+  }
+
   return (
     <>
+      <GlowLayer count={STEPS * DOTS_PER_SEG + 9 + 10} fill={fillTrack} renderOrder={5} />
+      <Thread get={() => petTrail.current} capacity={14} renderOrder={5} />
+      <Thread get={() => partnerTrail.current} capacity={14} color="#ffe2b0" glow="#f2c27a" renderOrder={5} />
       <Rect state={playhead} />
       <GlowDot state={handle} color="#ffffff" hard={0.3} renderOrder={7} />
       {hint && <HintChevron x={petX(0) + 92} y={Y} size={40} />}

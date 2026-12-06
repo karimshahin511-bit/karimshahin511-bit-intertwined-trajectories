@@ -4,10 +4,12 @@ import { HintChevron, OtherFigure, Pet, RopeTrail, TouchRing, useDraggableBody, 
 import { SCENE_META } from '../../data/journey'
 import { fieldState } from '../../engine/field'
 import { createBody, usePhysics } from '../../physics'
+import { subscribeKeys } from '../../engine/input'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
-import { useHintDelay, useIntents, useStageSync, useStepMachine, type Intent, type Timer } from '../kit'
+import { GlowDot, clamp01, damp, smooth, useHintDelay, useIntents, useStageSync, useStepMachine, type Intent, type QuadState, type Timer } from '../kit'
+import { GlowLayer, Ripples, Thread, dbgB, type ThreadState } from '../00-genesis/fx'
 
 const meta = SCENE_META[4]
 
@@ -15,6 +17,11 @@ const meta = SCENE_META[4]
  * Scene 5 · Rejection (Figma "Scene 0"). Drag the Pet toward the violet figure (or Right / Enter): the closer you
  * reach, the further it drifts, then fades; the Pet goes rejected. Idle 8 s: you stop reaching (alt) and it settles
  * the same way. Left while reaching lets go early. Tap the Pet for a small pulse.
+ *
+ * Interaction layer: reaching is a continuous tug. How far you pull (drag distance, or how long Right is held)
+ * is a tension 0..1 that drives the figure's drift speed, the repulsion, the tether between them (it thins and
+ * frays as they part) and a warm light on the Pet. Letting go makes the Pet recoil and a cool ring answers;
+ * the warm light cools as the distance grows. Releasing early (or letting go before the pull) is "you stop reaching".
  */
 type Step = 'start' | 'acting' | 'alt' | 'consequence'
 
@@ -36,8 +43,13 @@ function Rejection(_props: SceneProps) {
   const other = useMemo(() => world.add(createBody({ id: 'other', x: 864, y: 313, radius: 80, stiffness: 6, damping: 4.6, drag: 1.6 })), [world])
   const petRef = useRef<CharacterHandle>(null)
   const pulse = useRef(0)
+  const ripples = useMemo(() => new Ripples(), [])
+  const warm = useRef<QuadState>({ x: 504, y: 359, w: 200, h: 200, opacity: 0 })
+  const cool = useRef<QuadState>({ x: 504, y: 359, w: 200, h: 200, opacity: 0 })
+  const tug = useRef({ tn: 0, keyPull: 0, keyHeld: false, holdT: 0, wasDragging: false, peak: 0, recoils: 0, cool: 0, tetherOp: 0, frayed: 0 })
+  const tether = useRef<ThreadState>({ pts: Array.from({ length: 10 }, () => ({ x: 0, y: 0 })), opacity: 0, width: 3 })
 
-  const m = useStepMachine<Step>({ initial: 'start', timers: TIMERS, onDone: complete, paused, gate: (s) => (s === 'start' ? !world.isDragging : true) })
+  const m = useStepMachine<Step>({ initial: 'start', timers: TIMERS, onDone: complete, paused, gate: (s) => (s === 'start' ? !world.isDragging : s === 'acting' ? !((world.isDragging || tug.current.keyHeld) && tug.current.holdT < 6) : true) })
   const { step, stepRef, go, touch, done, time } = m
   useStageSync(api, step, (s) => STAGE[s], meta.narrative)
 
@@ -54,10 +66,26 @@ function Rejection(_props: SceneProps) {
     other.stiffness = (step === 'acting' ? 9 : step === 'alt' ? 3 : 5) * q
     other.damping = 4.6 * Math.sqrt(q)
     field.strength = step === 'start' || step === 'acting' ? -2.2e7 : 0
-    fieldState.energy = step === 'consequence' ? 0.2 : step === 'acting' ? 0.7 : 0.4
-    fieldState.dim = step === 'consequence' ? 0.25 : step === 'alt' ? 0.1 : 0
   }, [step, pet, other, field, reducedMotion])
-  useEffect(() => () => void (fieldState.dim = 0), [])
+  useEffect(
+    () => () => {
+      fieldState.dim = 0
+      fieldState.energy = 0
+    },
+    [],
+  )
+
+  // Holding Right is the keyboard twin of pulling: the longer, the harder.
+  useEffect(
+    () =>
+      subscribeKeys((e) => {
+        if (e.key !== 'ArrowRight') return
+        const t = tug.current
+        t.keyHeld = e.type === 'down'
+        if (e.type === 'down') t.holdT = 0
+      }),
+    [],
+  )
 
   const reach = () => {
     touch()
@@ -87,15 +115,95 @@ function Rejection(_props: SceneProps) {
   useDraggableBody(world, pet, { radius: 130, onGrab: touch })
   useFrame((_, dt) => {
     if (paused) return
+    const T = tug.current
+    const st = stepRef.current
     pulse.current = Math.max(0, pulse.current - dt / 0.9)
     // dragging the Pet across toward the Other counts as reaching
-    if (world.isDragging && stepRef.current === 'start' && pet.pos.x > 585) reach()
+    if (world.isDragging && st === 'start' && pet.pos.x > 585) reach()
+
+    // ---- tension: drag distance, or how long Right is held ------------------------------------
+    const dragging = world.isDragging && (st === 'start' || st === 'acting')
+    const held = (dragging || T.keyHeld) && st !== 'consequence' && st !== 'alt'
+    T.holdT = held && st === 'acting' ? T.holdT + dt : 0
+    T.keyPull = T.keyHeld ? Math.min(1, T.keyPull + dt / 0.9) : Math.max(0, T.keyPull - dt * 1.6)
+    const reachPx = clamp01((pet.pos.x - 520) / 170)
+    const goal = dragging ? reachPx : T.keyPull
+    const prev = T.tn
+    T.tn = damp(T.tn, st === 'consequence' ? 0 : goal, dragging ? 16 : T.keyHeld ? 8 : 3.2, dt)
+    const pulling = dragging || T.keyHeld
+    if (pulling) T.peak = Math.max(T.peak, T.tn)
+    if (T.wasDragging && !pulling && st !== 'consequence') {
+      // let go: the Pet recoils, a cool ring answers
+      if (T.peak > 0.25) {
+        pet.vel.x -= 460 * T.peak
+        pet.vel.y += 90 * T.peak
+        petRef.current?.impulse(1.1)
+        ripples.spawn(pet.pos.x, pet.pos.y, 0.5 + 0.5 * T.peak, '#a9c7e8', 200, 1.6)
+        T.recoils++
+      }
+      T.peak = 0
+    }
+    if (!pulling && T.tn < 0.02) T.peak = 0
+    T.wasDragging = pulling
+    void prev
+
+    // the harder you pull, the faster it drifts
+    const base = OTHER_AT[st]
+    const k = reducedMotion ? 3 : 1
+    if (st === 'start' || st === 'acting') {
+      other.target = { x: base[0] + 170 * T.tn, y: base[1] - 70 * T.tn }
+      other.stiffness = ((st === 'acting' ? 9 : 5) + 16 * T.tn) * k
+      field.strength = -2.2e7 * (1 + 1.6 * T.tn)
+      if (T.keyHeld && st === 'acting') pet.target = { x: PET_AT.acting[0] + 55 * T.keyPull, y: PET_AT.acting[1] - 14 * T.keyPull }
+      else if (st === 'acting') pet.target = { x: PET_AT.acting[0], y: PET_AT.acting[1] }
+    }
+
+    // ---- light: warm hope on the Pet cools as the distance grows ------------------------------
+    const dist = Math.hypot(other.pos.x - pet.pos.x, other.pos.y - pet.pos.y)
+    const coolGoal = st === 'consequence' ? 1 : smooth((dist - 360) / 360)
+    T.cool = damp(T.cool, coolGoal, 2.4, dt)
+    const w = warm.current
+    w.x = pet.pos.x
+    w.y = pet.pos.y
+    w.w = w.h = 190 + 170 * T.tn
+    w.opacity = damp(w.opacity, (0.1 + 0.55 * T.tn) * (1 - T.cool), 8, dt)
+    const c = cool.current
+    c.x = pet.pos.x
+    c.y = pet.pos.y
+    c.w = c.h = 200 + 60 * T.cool
+    c.opacity = damp(c.opacity, T.cool * (st === 'consequence' ? 0.4 : 0.3), 4, dt)
+    fieldState.energy = damp(fieldState.energy, st === 'consequence' ? 0.2 : 0.3 + 0.5 * T.tn, 3, dt)
+    fieldState.dim = damp(fieldState.dim, st === 'consequence' ? 0.25 : st === 'alt' ? 0.1 : 0.22 * T.cool, 2, dt)
+
+    // ---- the tether: thins, then frays as they part --------------------------------------------
+    T.frayed = clamp01((dist - 380) / 280)
+    const tOp = (st === 'consequence' ? 0 : 0.15 + 0.7 * T.tn) * (1 - T.frayed)
+    T.tetherOp = damp(T.tetherOp, tOp, 10, dt)
+    const th = tether.current
+    th.opacity = T.tetherOp
+    th.width = Math.max(0.8, 3.4 * (1 - 0.7 * T.frayed))
+    const ax = pet.pos.x + 70
+    const ay = pet.pos.y - 8
+    const bx = other.pos.x - 60
+    const by = other.pos.y + 4
+    const sag = 26 * (1 - T.tn)
+    for (let i = 0; i < th.pts.length; i++) {
+      const u = i / (th.pts.length - 1)
+      th.pts[i].x = ax + (bx - ax) * u
+      th.pts[i].y = ay + (by - ay) * u + sag * Math.sin(Math.PI * u) + 3 * Math.sin(u * 9 + pet.pos.x * 0.03) * T.tn
+    }
+    ripples.update(dt)
+    dbgB('rejection', { step: st, drag: world.isDragging, holdT: T.holdT, tension: T.tn, recoils: T.recoils, cool: T.cool, otherX: other.pos.x, ripples: ripples.total })
   })
 
   const hint = useHintDelay(m.idle, 3) && step === 'start'
   return (
     <>
+      <GlowDot state={warm} renderOrder={3} />
+      <GlowDot state={cool} color="#a9c7e8" renderOrder={3} />
+      <GlowLayer count={Ripples.CAPACITY} fill={(put) => ripples.draw(put)} renderOrder={4} />
       <RopeTrail body={pet} />
+      <Thread get={() => tether.current} capacity={10} color="#fff2d6" glow="#ffd9a0" renderOrder={7} />
       <Pet body={pet} size={192} state={PET[step]} handleRef={petRef} />
       <OtherFigure body={other} size={210} variant="other-rejects-pet" state={OTHER[step]} opacity={OTHER_OPACITY[step]} ease={step === 'consequence' ? 2.4 : 5} />
       {hint && <HintChevron x={pet.pos.x + 150} y={pet.pos.y} size={44} />}
