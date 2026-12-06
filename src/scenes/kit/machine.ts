@@ -120,16 +120,28 @@ export function useHintDelay(idle: React.MutableRefObject<number>, delay = 9): b
   return on
 }
 
-/** Seconds spent in the current stage (resets on change, frozen while paused). */
+/** Seconds spent in the current stage (resets on change, frozen while paused or rewinding, part of the rewind history). */
 export function useStageClock(stage: string): MutableRefObject<number> {
   const t = useRef(0)
   const last = useRef<string>(stage)
+  const rw = useRewinder()
   if (last.current !== stage) {
     last.current = stage
     t.current = 0
   }
+  useEffect(() => {
+    if (!rw) return
+    return rw.register('stageclock', {
+      capture: () => ({ t: t.current, stage: last.current }),
+      restore: (v) => {
+        const o = v as { t: number; stage: string }
+        t.current = o.t
+        last.current = o.stage
+      },
+    })
+  }, [rw])
   useFrame((_, dt) => {
-    if (useJourney.getState().paused) return
+    if (useJourney.getState().paused || rw?.active) return
     t.current += wallDt(dt)
   })
   return t

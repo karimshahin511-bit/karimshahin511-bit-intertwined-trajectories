@@ -8,8 +8,7 @@ import { usePhysics } from '../../physics'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
-import { GlowDot, clamp01, damp, smooth, useBody, useField, useStageClock, type QuadState } from '../kit'
-import { GlowLayer, dbgB } from '../00-genesis/fx'
+import { GlowDot, clamp01, damp, smooth, useBody, useField, useRewindRef, useRewindState, useStageClock, GlowLayer, dbgB, type QuadState } from '../kit'
 
 const meta = SCENE_META[6]
 
@@ -61,12 +60,24 @@ function RealMeeting(_props: SceneProps) {
   }
   const clock = useStageClock(phase)
 
-  const pet = useBody(world, { id: 'pet', x: PET0.x, y: PET0.y, radius: 96, stiffness: 9, damping: 6.2, drag: 1.4 })
-  const partner = useBody(world, { id: 'partner', x: PA0.x, y: PA0.y, radius: 96, stiffness: 5, damping: 4.4, drag: 1.4 })
+  const pet = useBody(world, { id: 'pet', x: PET0.x, y: PET0.y, radius: 96, stiffness: 9, damping: 6.2, drag: 1.4, magnet: 0, collide: false })
+  const partner = useBody(world, { id: 'partner', x: PA0.x, y: PA0.y, radius: 96, stiffness: 5, damping: 4.4, drag: 1.4, magnet: 0, collide: false })
   const pull = useField(world, { a: pet, b: partner, strength: 0, softening: 80, maxForce: 500 })
 
   const light = useRef<QuadState>({ x: 720, y: 377, w: 60, h: 60, opacity: 0 })
   const s = useRef({ goal: 0, holding: false, hold: 0, idle: 0, level: 0, grabbed: false, prox: 0, near: 0, t: 0 })
+
+  useRewindRef('s', s, { omit: ['grabbed', 'holding'] })
+  useRewindRef('light', light)
+  useRewindState(
+    'phase',
+    () => phaseRef.current,
+    (p: Phase) => {
+      phaseRef.current = p
+      setPhaseState(p)
+      apiRef.current.narrate(meta.narrative[p] ?? meta.narrative.start)
+    },
+  )
 
   const meetReady = () => s.current.goal >= 1 && Math.hypot(pet.pos.x - PET1.x, pet.pos.y - PET1.y) < 28
 
@@ -143,7 +154,7 @@ function RealMeeting(_props: SceneProps) {
 
   useFrame((_, dt) => {
     const a = apiRef.current
-    if (a.paused) return
+    if (a.paused || world.rewinding) return
     const st = s.current
     const p = phaseRef.current
     const reduced = a.reducedMotion

@@ -7,8 +7,7 @@ import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
 import { usePhysics } from '../../physics'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
-import { GlowDot, RefAura, clamp01, damp, smooth, useBody, useStageClock, type AuraState, type QuadState } from '../kit'
-import { GlowLayer, Ripples, dbgB } from '../00-genesis/fx'
+import { GlowDot, RefAura, clamp01, damp, smooth, useBody, useRewindRef, useStageClock, GlowLayer, Ripples, dbgB, type AuraState, type QuadState } from '../kit'
 
 const meta = SCENE_META[5]
 
@@ -39,7 +38,7 @@ function Withdrawal(_props: SceneProps) {
   const { stage, narrate } = api
   const clock = useStageClock(stage)
 
-  const pet = useBody(world, { id: 'pet', x: HOME.x, y: HOME.y, radius: 80, stiffness: 11, damping: 6.5, drag: 1.2 })
+  const pet = useBody(world, { id: 'pet', x: HOME.x, y: HOME.y, radius: 80, stiffness: 11, damping: 6.5, drag: 1.2, magnet: 0 })
   const drive = useRef({ x: HOME.x, y: HOME.y, size: 102.4, opacity: 1 })
   const aura = useRef<AuraState>({ x: HOME.x, y: HOME.y, size: 260, radius: 0.3, opacity: 0.3, fill: 0.3, ring: 0.45 })
   const petState: PetState = stage === 'consequence' ? 'neutral' : 'withdrawn'
@@ -56,6 +55,12 @@ function Withdrawal(_props: SceneProps) {
     reopen: 0,
     spawned: 0,
     farDown: null as null | { x: number; y: number; t: number }, hold: 0, holding: false, downAt: 0, heldFor: 0, idle: 0, level: 0, breath: 0, tapT: 0, tapKick: 0, done: false, shown: 'start' })
+
+  // pointer state (holding / farDown) stays live; everything the story has built up is part of the history
+  useRewindRef('s', s, { omit: ['holding', 'farDown'] })
+  useRewindRef('drive', drive)
+  useRewindRef('aura', aura)
+  useRewindRef('bloom', bloom)
 
   const tap = () => {
     const a = apiRef.current
@@ -167,7 +172,7 @@ function Withdrawal(_props: SceneProps) {
 
   useFrame((_, dt) => {
     const a = apiRef.current
-    if (a.paused) return
+    if (a.paused || world.rewinding) return
     const st = s.current
     const reduced = a.reducedMotion
     const stg = a.stage

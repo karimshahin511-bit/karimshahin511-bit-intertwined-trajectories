@@ -7,8 +7,7 @@ import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
 import { usePhysics } from '../../physics'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
-import { GlowDot, Rect, clamp01, damp, smooth, useBody, type QuadState } from '../kit'
-import { GlowLayer, Thread, dbgB, type ThreadState } from '../00-genesis/fx'
+import { GlowDot, Rect, clamp01, damp, smooth, useBody, useRewindRef, GlowLayer, Thread, dbgB, type QuadState, type ThreadState } from '../kit'
 
 const meta = SCENE_META[8]
 
@@ -48,14 +47,29 @@ function Ending(_props: SceneProps) {
   const posRef = useRef(0)
   const [hint, setHint] = useState(true)
 
-  const pet = useBody(world, { id: 'pet', x: petX(0), y: Y, radius: 48, stiffness: 7, damping: 5.5, drag: 1 })
-  const partner = useBody(world, { id: 'partner', x: partnerX(0), y: Y, radius: 48, stiffness: 6, damping: 5.2, drag: 1 })
+  const pet = useBody(world, { id: 'pet', x: petX(0), y: Y, radius: 48, stiffness: 7, damping: 5.5, drag: 1, magnet: 0, collide: false })
+  const partner = useBody(world, { id: 'partner', x: partnerX(0), y: Y, radius: 48, stiffness: 6, damping: 5.2, drag: 1, magnet: 0, collide: false })
   const partnerDrive = useRef({ x: partnerX(0), y: Y, size: 96, opacity: 0.28 })
   const playhead = useRef<QuadState>({ x: PLAYHEAD_X(0), y: 351, w: 2, h: 394, opacity: 0.18 })
   const handle = useRef<QuadState>({ x: PLAYHEAD_X(0), y: 548, w: 34, h: 34, opacity: 0.55 })
   const s = useRef({ t: 0, goal: 0, dragging: false, t0: 0, x0: 0, completed: false, idle: 0, grab: 0, handle: false, hOff: 0, key: 0, keyT: 0, prevT: 0, vel: 0, flash: new Float32Array(9), passes: 0, taps: 0 })
   const petTrail = useRef<ThreadState>({ pts: Array.from({ length: 14 }, () => ({ x: 0, y: 0 })), opacity: 0, width: 3 })
   const partnerTrail = useRef<ThreadState>({ pts: Array.from({ length: 14 }, () => ({ x: 0, y: 0 })), opacity: 0, width: 3 })
+
+  // rewind: the playhead and everything it lit; live pointer / key holds are not history
+  useRewindRef('s', s, {
+    omit: ['dragging', 'handle', 'hOff', 'key', 'keyT', 't0', 'x0'],
+    after: (st) => {
+      const i = Math.round(st.t)
+      if (i !== posRef.current) {
+        posRef.current = i
+        setPos(i)
+        apiRef.current.narrate(ENDING_COPY[i] ?? null)
+      }
+    },
+  })
+  useRewindRef('playhead', playhead)
+  useRewindRef('handle', handle)
 
   const goTo = (v: number) => {
     const st = s.current
@@ -131,7 +145,7 @@ function Ending(_props: SceneProps) {
 
   useFrame((_, dt) => {
     const a = apiRef.current
-    if (a.paused) return
+    if (a.paused || world.rewinding) return
     const st = s.current
     const reduced = a.reducedMotion
     // t eases toward the goal: 0.6 s [0.37,0,0.2,1] per step, 1.6 s settle on arrival (approximated by damping)

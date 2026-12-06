@@ -1,4 +1,4 @@
-import { Suspense, useEffect } from 'react'
+import { Suspense, createElement, useEffect } from 'react'
 import { PhysicsProvider } from '../physics'
 import { LightField } from '../engine/LightField'
 import { fieldState, resetFieldState } from '../engine/field'
@@ -23,7 +23,7 @@ export function SceneHost({ id, epoch }: { id: number | null; epoch: number }) {
     <PhysicsProvider key={`${id}-${epoch}`}>
       <LightField mode="poster" poster={meta.poster} />
       <Suspense fallback={null}>
-        <Scene meta={meta} />
+        {createElement(Scene, { meta })}
       </Suspense>
     </PhysicsProvider>
   )

@@ -8,8 +8,7 @@ import { subscribeKeys } from '../../engine/input'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
-import { GlowDot, clamp01, damp, smooth, useHintDelay, useIntents, useStageSync, useStepMachine, type Intent, type QuadState, type Timer } from '../kit'
-import { GlowLayer, Ripples, Thread, dbgB, type ThreadState } from '../00-genesis/fx'
+import { GlowDot, clamp01, damp, smooth, useHintDelay, useIntents, useRewindRef, useRewindState, useStageSync, useStepMachine, GlowLayer, Ripples, Thread, dbgB, type Intent, type QuadState, type Timer, type ThreadState } from '../kit'
 
 const meta = SCENE_META[4]
 
@@ -40,7 +39,7 @@ function Rejection(_props: SceneProps) {
   const world = usePhysics()
   const { reducedMotion, paused, complete } = api
   const pet = useMemo(() => world.add(createBody({ id: 'pet', x: 504, y: 359, radius: 110, stiffness: 14, damping: 7 })), [world])
-  const other = useMemo(() => world.add(createBody({ id: 'other', x: 864, y: 313, radius: 80, stiffness: 6, damping: 4.6, drag: 1.6 })), [world])
+  const other = useMemo(() => world.add(createBody({ id: 'other', x: 864, y: 313, radius: 80, stiffness: 6, damping: 4.6, drag: 1.6, magnet: 0 })), [world])
   const petRef = useRef<CharacterHandle>(null)
   const pulse = useRef(0)
   const ripples = useMemo(() => new Ripples(), [])
@@ -49,6 +48,14 @@ function Rejection(_props: SceneProps) {
   const tug = useRef({ tn: 0, keyPull: 0, keyHeld: false, holdT: 0, wasDragging: false, peak: 0, recoils: 0, cool: 0, tetherOp: 0, frayed: 0 })
   const tether = useRef<ThreadState>({ pts: Array.from({ length: 10 }, () => ({ x: 0, y: 0 })), opacity: 0, width: 3 })
 
+  useRewindRef('tug', tug, { omit: ['keyHeld'] })
+  useRewindRef('warm', warm)
+  useRewindRef('cool', cool)
+  useRewindState(
+    'pulse',
+    () => pulse.current,
+    (v) => (pulse.current = v),
+  )
   const m = useStepMachine<Step>({ initial: 'start', timers: TIMERS, onDone: complete, paused, gate: (s) => (s === 'start' ? !world.isDragging : s === 'acting' ? !((world.isDragging || tug.current.keyHeld) && tug.current.holdT < 6) : true) })
   const { step, stepRef, go, touch, done, time } = m
   useStageSync(api, step, (s) => STAGE[s], meta.narrative)
@@ -114,7 +121,7 @@ function Rejection(_props: SceneProps) {
 
   useDraggableBody(world, pet, { radius: 130, onGrab: touch })
   useFrame((_, dt) => {
-    if (paused) return
+    if (paused || world.rewinding) return
     const T = tug.current
     const st = stepRef.current
     pulse.current = Math.max(0, pulse.current - dt / 0.9)

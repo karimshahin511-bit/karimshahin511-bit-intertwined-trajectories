@@ -13,7 +13,7 @@ import { graphView } from '../../graph/view'
 import { LAST_GENESIS, useJourney } from '../../state/store'
 import { GENESIS_TARGETS, type GenesisTarget } from './steps'
 import { create } from 'zustand'
-import { GlowLayer, Ripples, dbgB, segDist } from './fx'
+import { GlowLayer, Ripples, dbgB, segDist } from '../kit'
 
 const DOTS: Array<[number, number, number]> = [[325, 419, 5], [776, 712, 5.5], [730, 380, 5], [848, 612, 4], [1098, 634, 5], [1430, 691, 5.5], [318, 113, 5]]
 const IDLE_HINT_0A = 5

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useJourney } from '../state/store'
 import { GENESIS_COPY, GENESIS_STEPS, SCENE_META } from '../data/journey'
 import { useGenesisHint } from '../scenes/00-genesis'
@@ -191,29 +191,19 @@ function RevealUi() {
 
 /** Keep an overlay mounted for its short exit (140 ms ease-out, opacity + transform only); instant under reduced motion. */
 function useOverlayPresence(kind: 'settings' | 'pause' | null, reduced: boolean) {
-  const [shown, setShown] = useState<{ kind: 'settings' | 'pause' | null; closing: boolean }>({ kind, closing: false })
-  const last = useRef(kind)
+  // derived during render (no setState in an effect): the last open kind lingers until its exit timer says it is gone
+  const [lastKind, setLastKind] = useState(kind)
+  const [gone, setGone] = useState(true)
+  if (kind && kind !== lastKind) setLastKind(kind)
+  if (kind && gone) setGone(false)
+  const lingering = !kind && !!lastKind && !gone && !reduced
   useEffect(() => {
-    if (kind) {
-      last.current = kind
-      setShown({ kind, closing: false })
-      return
-    }
-    if (!last.current) return
-    if (reduced) {
-      last.current = null
-      setShown({ kind: null, closing: false })
-      return
-    }
-    setShown({ kind: last.current, closing: true })
-    const id = window.setTimeout(() => {
-      last.current = null
-      setShown({ kind: null, closing: false })
-    }, 150)
+    if (!lingering) return
+    const id = window.setTimeout(() => setGone(true), 150)
     return () => window.clearTimeout(id)
-  }, [kind, reduced])
-  // while the new kind has not been committed to state yet, render it directly (no one-frame gap)
-  return kind ? { kind, closing: false } : shown
+  }, [lingering])
+  if (kind) return { kind, closing: false }
+  return lingering ? { kind: lastKind, closing: true } : { kind: null, closing: false }
 }
 
 /** DOM overlay: all essential controls. Everything is a real button (44px target, focus ring). */

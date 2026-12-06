@@ -3,8 +3,8 @@ import { useFrame } from '@react-three/fiber'
 import { create } from 'zustand'
 import { Aura, Partner, Pet } from '../../characters'
 import { LightField } from '../../engine/LightField'
-import { subscribeGesture, subscribeKeys } from '../../engine/input'
-import { GlowLayer, Ripples, dbgB } from '../00-genesis/fx'
+import { subscribeGesture, subscribeKeys, subscribePinch } from '../../engine/input'
+import { GlowLayer, Ripples, dbgB } from '../kit'
 import { GraphWorld, defaultGraphParams, type GraphParams } from '../../graph/GraphWorld'
 import { GRAPH_NODES, REGIONS } from '../../graph/data'
 import { graphView } from '../../graph/view'
@@ -145,9 +145,20 @@ export function RevealWorld() {
       zoom(Math.exp(-ev.deltaY * 0.0014))
     }
     window.addEventListener('wheel', onWheel, { passive: true })
+    // two-finger pinch zooms (and travels with the midpoint) while exploring
+    const offP = subscribePinch((e) => {
+      if (!exploring()) return
+      if (e.type === 'start') E.dragging = false
+      else if (e.type === 'move') {
+        zoom(e.scale)
+        E.fx -= e.dx / Math.max(0.2, live.current.s)
+        E.fy -= e.dy / Math.max(0.2, live.current.s)
+      }
+    })
     return () => {
       offK()
       offG()
+      offP()
       window.removeEventListener('wheel', onWheel)
     }
   }, [])

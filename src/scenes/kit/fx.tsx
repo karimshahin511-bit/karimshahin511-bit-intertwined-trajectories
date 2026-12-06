@@ -1,7 +1,4 @@
-/**
- * Local interaction helpers shared by the scenes owned by interaction agent B (00, 05-10).
- * Candidates to move into src/scenes/kit: GlowLayer, Ripples, segDist, sweepImpulse, dbgB.
- */
+/** Shared light effects for scenes: a glow-dot pool, a live ribbon thread, expanding ripples and a segment distance. */
 import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { GlowPoints } from '../../graph/GlowPoints'
@@ -127,12 +124,4 @@ export function segDist(px: number, py: number, ax: number, ay: number, bx: numb
   const l2 = dx * dx + dy * dy
   const t = l2 < 1e-6 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2))
   return Math.hypot(px - (ax + dx * t), py - (ay + dy * t))
-}
-
-/** Test-only observation point (`?test` builds): scenes publish what they simulate so e2e can assert on it. */
-export function dbgB(key: string, value: unknown): void {
-  if (typeof window === 'undefined') return
-  if (!import.meta.env.DEV && !new URLSearchParams(location.search).has('test')) return
-  const w = window as unknown as { __IT_B?: Record<string, unknown> }
-  ;(w.__IT_B ??= {})[key] = value
 }

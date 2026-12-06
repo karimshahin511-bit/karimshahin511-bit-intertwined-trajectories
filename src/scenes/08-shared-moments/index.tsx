@@ -8,8 +8,7 @@ import { usePhysics } from '../../physics'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
-import { GlowDot, clamp01, damp, smooth, useBody, type QuadState } from '../kit'
-import { GlowLayer, Ripples, dbgB } from '../00-genesis/fx'
+import { GlowDot, clamp01, damp, smooth, useBody, useRewindRef, useRewindState, GlowLayer, Ripples, dbgB, type QuadState } from '../kit'
 
 const meta = SCENE_META[7]
 
@@ -92,12 +91,12 @@ function SharedMoments(_props: SceneProps) {
   const [draw, setDraw] = useState(false)
   const [cue, setCue] = useState(false)
 
-  const pet = useBody(world, { id: 'pet', x: PET_HOME.x, y: PET_HOME.y, radius: 64, stiffness: 14, damping: 7 })
-  const partner = useBody(world, { id: 'partner', x: PARTNER_HOME.x, y: PARTNER_HOME.y, radius: 64, stiffness: 11, damping: 6.5 })
-  const b0 = useBody(world, { id: 'bead0', x: BEADS_RHYTHM[0].x, y: BEADS_RHYTHM[0].y + 30, radius: 9, stiffness: 18, damping: 5, drag: 0.8 })
-  const b1 = useBody(world, { id: 'bead1', x: BEADS_RHYTHM[1].x, y: BEADS_RHYTHM[1].y + 30, radius: 9, stiffness: 18, damping: 5, drag: 0.8 })
-  const b2 = useBody(world, { id: 'bead2', x: BEADS_RHYTHM[2].x, y: BEADS_RHYTHM[2].y + 30, radius: 9, stiffness: 18, damping: 5, drag: 0.8 })
-  const b3 = useBody(world, { id: 'bead3', x: BEADS_RHYTHM[3].x, y: BEADS_RHYTHM[3].y + 30, radius: 9, stiffness: 18, damping: 5, drag: 0.8 })
+  const pet = useBody(world, { id: 'pet', x: PET_HOME.x, y: PET_HOME.y, radius: 64, stiffness: 14, damping: 7, magnet: 0, collide: false })
+  const partner = useBody(world, { id: 'partner', x: PARTNER_HOME.x, y: PARTNER_HOME.y, radius: 64, stiffness: 11, damping: 6.5, magnet: 0, collide: false })
+  const b0 = useBody(world, { id: 'bead0', x: BEADS_RHYTHM[0].x, y: BEADS_RHYTHM[0].y + 30, radius: 9, stiffness: 18, damping: 5, drag: 0.8, magnet: 0, collide: false })
+  const b1 = useBody(world, { id: 'bead1', x: BEADS_RHYTHM[1].x, y: BEADS_RHYTHM[1].y + 30, radius: 9, stiffness: 18, damping: 5, drag: 0.8, magnet: 0, collide: false })
+  const b2 = useBody(world, { id: 'bead2', x: BEADS_RHYTHM[2].x, y: BEADS_RHYTHM[2].y + 30, radius: 9, stiffness: 18, damping: 5, drag: 0.8, magnet: 0, collide: false })
+  const b3 = useBody(world, { id: 'bead3', x: BEADS_RHYTHM[3].x, y: BEADS_RHYTHM[3].y + 30, radius: 9, stiffness: 18, damping: 5, drag: 0.8, magnet: 0, collide: false })
   const beads = [b0, b1, b2, b3]
   const beadDots = useRef<QuadState[]>(BEADS_RHYTHM.map((b) => ({ x: b.x, y: b.y, w: 20, h: 20, opacity: 0 }))).current
   const lightDot = useRef<QuadState>({ x: 691, y: 380, w: 120, h: 120, opacity: 0 })
@@ -132,6 +131,29 @@ function SharedMoments(_props: SceneProps) {
     dragFrom: 0,
     done: false,
   })
+
+  // rewind: the whole rhythm (call clock, beads set, flashes, phase and the looks derived from it)
+  useRewindRef('s', s, { omit: ['grab', 'callWall'] })
+  useRewindRef('beadDots', { current: beadDots })
+  useRewindRef('lightDot', lightDot)
+  useRewindState(
+    'callAgo',
+    () => performance.now() - s.current.callWall,
+    (ago) => (s.current.callWall = performance.now() - ago),
+  )
+  useRewindState(
+    'look',
+    () => ({ phase: phaseRef.current, draw, cue, petLook, partnerLook }),
+    (v) => {
+      phaseRef.current = v.phase
+      setPhaseState(v.phase)
+      setDraw(v.draw)
+      setCue(v.cue)
+      setPetLook(v.petLook)
+      setPartnerLook(v.partnerLook)
+      apiRef.current.narrate(meta.narrative[v.phase] ?? meta.narrative.start)
+    },
+  )
 
   const setBead = (i: number) => {
     const st = s.current
@@ -290,7 +312,7 @@ function SharedMoments(_props: SceneProps) {
 
   useFrame((_, dt) => {
     const a = apiRef.current
-    if (a.paused) return
+    if (a.paused || world.rewinding) return
     const st = s.current
     const reduced = a.reducedMotion
     st.t += dt

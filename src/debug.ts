@@ -11,3 +11,11 @@ export function installDebug(): void {
     get: () => ({ ...snapshot(useJourney.getState()), view: { ...getStage() } }),
   })
 }
+
+/** Test-only observation point (dev or `?test`): scenes publish what they simulate so e2e can assert on it. */
+export function dbgB(key: string, value: unknown): void {
+  if (typeof window === 'undefined') return
+  if (!import.meta.env.DEV && !new URLSearchParams(location.search).has('test')) return
+  const w = window as unknown as { __IT_B?: Record<string, unknown> }
+  ;(w.__IT_B ??= {})[key] = value
+}
