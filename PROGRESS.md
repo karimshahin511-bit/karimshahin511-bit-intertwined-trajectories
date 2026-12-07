@@ -35,12 +35,36 @@ Shared layers only; scenes untouched (they call the same `Pet` / `Partner` / `Ot
   (opacity + transform, `@starting-style`, inert while closing), narrative line rises in; reduced motion drops the translation, keeps opacity.
 - Tests: `src/motion/motion.test.ts` (springs, noise, easing, blink, breath, squash volume, autonomy determinism/yield/bounds).
 
-## Next (in order)
-6. Interaction pass — impeccable + emil-gestures: continuous physics, reactive optical
-   fields, reversible exploration, a distinct activity per scene; Proximity, Similarity,
-   Common Region, Fitts, Hick, Doherty (<400 ms feedback), aesthetic-usability.
-7. QA — rerun `npm run build && npm test && npm run test:e2e` from a clean build
-   (kill stale `vite preview` on :4173 first: Playwright reuses it), fix failures.
+## Interaction pass (done) + final QA (done)
+- Interaction A (Graph World manipulation, rewind, reactive optical field, scenes 1-4) and B (genesis, scenes 5-10) merged and
+  integrated; see `src/scenes/README.md` ("Interaction layer") for the shared APIs.
+- Integration fixes: B's driven bodies opt out of the pointer magnet / soft collisions (`magnet: 0`, `collide: false`);
+  every B scene freezes its frame logic while `world.rewinding` and puts its local state into the rewind history
+  (`useRewindRef` / `useRewindState` in the kit; `useStageClock` is rewind-aware). Genesis and the Reveal run outside a
+  `PhysicsProvider` (no bodies, no rewind), and the Reveal is a separate world from Graph World, so its `graphView` writes
+  never meet Graph World's pan / zoom / drift-back (GraphScreen is unmounted; it resets `graphNav` on mount).
+- Shared light effects (`GlowLayer`, `Thread`, `Ripples`, `segDist`) live in `src/scenes/kit/fx.tsx`; `dbgB` is in `src/debug.ts`
+  (only active with `?test` or in dev, like `__IT_DEBUG`).
+- Scope audit: the visible app is Landing, Genesis, Graph World, the nine scenes, the Reveal and essential controls
+  (Pause, Back to graph, Rewind, Continue / Again, Settings, Skip intro, Experience / Graph switch). No About / Process /
+  team / research / docs / debug UI or links.
+- UX audit: pause overlay is one primary (Resume) + one secondary (Settings) with the leave actions grouped as quiet ghost
+  buttons; the current page in the header is a label, not a dead button; Graph World pans with the arrow keys; Reveal
+  accepts pinch; every target >= 44 px at 1440x900 and 390x844 (checked in the sweep).
+
+## QA results (final)
+- `npm run build` ok, `npm run lint` 0 warnings, `npm test` 83 passed (6 files).
+- e2e: final full run NOT confirmed — the QA agent stopped (usage limit) before reporting it. Rerun `npm run test:e2e` first.
+- Console sweep (Landing -> genesis -> graph -> scenes 1-9 -> reveal -> pause, 1440x900 and 390x844): 0 errors, 0 page errors.
+  Only warnings: `THREE.Clock` deprecation (three / r3f internals) and SwiftShader "GPU stall due to ReadPixels".
+- Flakes fixed: scene 8 in-time window now widens by the device's own frame lag; scenes 2-5 e2e waits for the dissolve to end
+  before its first input (the scene is remounted behind the veil on a slow machine).
+
+## Known issues
+- Scene 8 poster shows small pure-black blocks in the top corners under SwiftShader (software GL) only; present since the
+  motion pass (d17d364), not caused by anisotropy, mipmaps, Bloom or Vignette. Not investigated further; real GPUs untested.
+- Pause / Back to graph pills: the in-scene "Back to graph" is a quiet ghost button (secondary actions are ghost, the Rewind
+  pill is outlined).
 
 ## Rules
 - Only immersive experience + Graph World + essential controls. No team/process/research/docs/debug UI.
@@ -48,5 +72,9 @@ Shared layers only; scenes untouched (they call the same `Pet` / `Partner` / `Ot
 - `ibel/motion-design` unreachable → Emil Kowalski skills used instead.
 
 ## Run
-npm install · npm run dev · npm run build · npm test · npm run test:e2e
+npm install · npm run dev · npm run build · npm run lint · npm test · npm run test:e2e
+e2e: kill any stale `vite preview` on :4173 first (Playwright reuses it); the suite builds and serves dist itself, takes ~27 min under
+software GL, so run it in the background to a log (`nohup npm run test:e2e > e2e.log &`). Debug hooks (`__IT_DEBUG`, `__IT_B`) exist
+only with `?test` in the URL or in dev. Console sweep helper: any Playwright script that visits `/?test`, presses Esc (skip intro),
+then `n` repeatedly walks scenes 1-9 and the reveal.
 Preview (private): https://claude.ai/artifact/LVNMBUDrDYbdSrPcQBTwbf
