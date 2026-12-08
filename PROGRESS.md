@@ -131,5 +131,21 @@ Preview (private): https://claude.ai/artifact/LVNMBUDrDYbdSrPcQBTwbf
   public/assets/backgrounds (6.6 MB total), listed in VIDEOS_PRESENT, mapping in docs/scene-asset-manifest.md section 2.
   SceneHost now renders BackgroundLayer (poster until first frame, video after; poster only with reduced motion).
   Verified in Chromium (software GL): scenes 2-9 request their mp4 (206) and play (readyState 4, currentTime advancing).
-- Next: finish the e2e run and fix the failures in e2e/glowlab.spec.ts (genesis / shape / double press), then UX QA,
-  storyboard comparison, docs/QA-report.md, build check under a sub-path.
+- Owner review pass (2026-12-08), all on main:
+  - Pet: the original Figma form per emotional state (shape changes, not only colour); updated agitated art from Figma;
+    export-only black body stroke removed from every character SVG.
+  - Personalisation: name + light colour in the shape step (store petName / petColor); colour tints the own aura and the
+    graph head; the name rides under the head on the graph and closes the peaceful ending.
+  - Holds: HoldProgress ring (Darkness, Withdrawal, Connection along the shared orbit).
+  - Connection: the two lights share one elliptical orbit, never closer than 290 px; threads only between them.
+  - Black hole: shadow, Einstein-ring lensing, Doppler photon ring, light dragged in and swallowed; the Pet stands aside.
+  - Uncertainty shorter (3 acts / 6 s, or 20 s by itself).
+  - Lines: hard accent rings, aura ring line, loop outline and touch rings removed.
+  - Gesture signifiers: GestureCue (tap / hold / drag acted out by a fingertip of light) + one-word caption, shown from
+    the start of each interaction until the first input and again when idle.
+  - Flow: after EVERY scene the story returns to Graph World and the Pet's line grows to the new node (Figma
+    "Graph — After …" frames); lived stretches move with their emotion after Roberti, Turati & Actis-Grosso 2024
+    (src/graph/affectLine.ts: joy = travelling wave, fear = parabolic jump, shake, return; neutral still).
+  - Figma pages added: About the group, Process (header nav: Experience · Graph · About the group · Process).
+- Next: the full e2e run on this code (many specs still expect scene-to-scene chaining: update them to the graph
+  hand-over, never by weakening assertions), then UX QA, storyboard comparison, docs/QA-report.md, sub-path build check.
