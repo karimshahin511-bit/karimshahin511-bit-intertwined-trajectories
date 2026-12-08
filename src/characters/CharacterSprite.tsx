@@ -371,7 +371,10 @@ export function CharacterSprite(props: CharacterSpriteProps) {
     if (orbRef.current) orbRef.current.scale.set(aw, ah, 1)
 
     // ---- Pet with a chosen outline: the glass contour mesh replaces the SVG body + eyes (the motion above is shared)
-    const shape = cp.contour ?? ownContour
+    // The outline the player shaped is the neutral Pet's own (prologue, crowd, graph, peaceful ending). In every emotional
+    // state the Pet takes its original Figma form instead (shy, happy cloud, spiky, sad triangle, hexagon): the story is
+    // told by the change of shape, not only of colour.
+    const shape = cp.contour ?? (!cp.stateKey || cp.stateKey === 'neutral' ? ownContour : null)
     if (shape) {
       for (const sl of slots) {
         sl.body.opacity = 0
