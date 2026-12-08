@@ -1,7 +1,6 @@
 /**
- * Arc-length sampling of an authored polyline (stand-in for the motion engineer's AffectMover path sampling).
- * INTEGRATE(motion): replace `makeSampler` + `followLag` with AffectMover / the path sampler from src/motion/affect when it
- * lands; callers only use `at(u)` (u = arc-length fraction 0..1) and `lag(t)`.
+ * Helpers to turn an authored polyline (the Figma graph lines) into a frame-space path for the AffectMover
+ * (src/motion/affect): slice by arc length, fit to a rectangle. `makeSampler` is a light arc-length sampler for the Graph World.
  */
 export interface Pt {
   x: number
@@ -70,22 +69,4 @@ export function fitToRect(pts: Pt[], r: { x: number; y: number; w: number; h: nu
   const sx = x1 - x0 > 1e-6 ? r.w / (x1 - x0) : 0
   const sy = y1 - y0 > 1e-6 ? r.h / (y1 - y0) : 0
   return pts.map((p) => ({ x: r.x + (sx ? (p.x - x0) * sx : r.w / 2), y: r.y + (sy ? (p.y - y0) * sy : r.h / 2) }))
-}
-
-/**
- * Irregular progress of the leader along its path: a base pace with bounded, deterministic surges and hesitations.
- * Returns u in 0..1 for time t (s) over `duration` seconds; monotonic.
- */
-export function leaderProgress(t: number, duration: number): number {
-  const x = Math.min(1, Math.max(0, t / duration))
-  // monotonic wobble: x + a*sin(2*pi*k*x)/(2*pi*k) keeps the derivative >= 1 - a > 0
-  const a = 0.55
-  return Math.min(1, x + (a * Math.sin(2 * Math.PI * 2.5 * x)) / (2 * Math.PI * 2.5) + (0.35 * Math.sin(2 * Math.PI * 4.5 * x + 1)) / (2 * Math.PI * 4.5) * 0.5)
-}
-
-/** How far behind the leader (arc-length fraction) the follower is at time t: starts apart, closes to 0 at `catchAt` s. */
-export function followLag(t: number, catchAt: number, start = 0.3): number {
-  const x = Math.min(1, Math.max(0, t / catchAt))
-  const e = 1 - (1 - x) * (1 - x) * (1 - x) // ease-out: closes fast then settles gently
-  return start * (1 - e)
 }

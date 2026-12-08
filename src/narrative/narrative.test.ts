@@ -5,7 +5,7 @@ import { endState, startState } from './relationalBeats'
 import { emitNarrative, narrativeLog, onNarrative, resetNarrativeLog } from './events'
 import { petStateOf } from './compose'
 import { petUrl } from './assetsFallback'
-import { fitToRect, followLag, leaderProgress, makeSampler } from './trajectory'
+import { fitToRect, makeSampler } from './trajectory'
 
 describe('storyboard', () => {
   it('has the 15 beats of the brief, in order, with unique ids', () => {
@@ -110,17 +110,5 @@ describe('trajectory sampling', () => {
     const p = fitToRect([{ x: 5, y: 5 }, { x: 9, y: 7 }], { x: 100, y: 200, w: 400, h: 100 })
     expect(p[0]).toEqual({ x: 100, y: 200 })
     expect(p[1]).toEqual({ x: 500, y: 300 })
-  })
-  it('the leader is monotonic; the follower catches up exactly at the catch-up time', () => {
-    let prev = -1
-    for (let t = 0; t <= 6; t += 0.05) {
-      const u = leaderProgress(t, 6)
-      expect(u).toBeGreaterThanOrEqual(prev)
-      prev = u
-    }
-    expect(leaderProgress(6, 6)).toBeCloseTo(1, 1)
-    expect(followLag(0, 5.5)).toBeCloseTo(0.3)
-    expect(followLag(5.5, 5.5)).toBe(0)
-    expect(followLag(2, 5.5)).toBeLessThan(followLag(1, 5.5))
   })
 })
