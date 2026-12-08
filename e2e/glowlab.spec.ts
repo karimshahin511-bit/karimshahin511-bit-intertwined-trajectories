@@ -16,11 +16,16 @@ async function toFlight(page: Page) {
   await step(page).toBe('0d') // Begin opens directly on the cinematic flight
 }
 
+/** Flight time (s): the flight clock advances by the frame time, clamped, so on a slow machine it runs behind the wall clock. */
+const flightAt = (page: Page, t: number) => until(page, 'flight', (f) => f.t >= t, 60_000)
+const FLIGHT_MOON = 11.5
+
 async function flightToShape(page: Page) {
   await toFlight(page)
-  await page.waitForTimeout(2900)
+  await flightAt(page, 2.6) // a press jumps to the moon only once the flight is under way (>= 2.5 s)
   await page.keyboard.press('Enter') // jump to the moon
-  await page.waitForTimeout(1500)
+  await flightAt(page, FLIGHT_MOON + 1.25) // the moon must have been seen (>= 1.2 s) before a press hands over
+  await page.waitForTimeout(750) // and two presses are never closer than 0.7 s
   await page.keyboard.press('Enter') // hand over
   await step(page).toBe('shape')
   await page.waitForTimeout(900)
@@ -95,7 +100,8 @@ test('a fast double press never skips the flight or the shape step', async ({ pa
   })
   await page.waitForTimeout(600)
   expect((await dbg(page)).genesisStep).toBe('0d')
-  await page.waitForTimeout(2300)
+  await flightAt(page, 2.6)
+  await page.waitForTimeout(750)
   await page.evaluate(() => {
     // one press jumps to the moon; the second, in the same instant, must not hand over
     for (let i = 0; i < 2; i++) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }))

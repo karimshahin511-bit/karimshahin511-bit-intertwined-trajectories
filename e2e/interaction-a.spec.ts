@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { unlockTo } from './roadmap'
 import fs from 'node:fs'
 
 /**
@@ -42,6 +43,7 @@ async function toGraph(page: Page, errors: string[]) {
 
 async function enter(page: Page, id: number, errors: string[]) {
   await toGraph(page, errors)
+  await unlockTo(page, id)
   await page.getByTestId(`node-${id}`).evaluate((e) => (e as HTMLElement).click())
   await expect(page.getByTestId('scene-ui')).toHaveAttribute('data-scene', String(id))
   await page.waitForTimeout(2500)

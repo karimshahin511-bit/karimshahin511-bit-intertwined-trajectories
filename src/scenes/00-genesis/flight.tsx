@@ -9,6 +9,7 @@ import { subscribeGesture, subscribeKeys } from '../../engine/input'
 import { fieldState } from '../../engine/field'
 import { RibbonGeometry, createTrajectoryLineMaterial, createFlareMaterial, createRampOrbMaterial, rampTexture, PLANET_RAMP, MOON_RAMP } from '../../shaders'
 import { useJourney } from '../../state/store'
+import { dbgB } from '../kit'
 import { BASE, BEND_END, FLIGHT_H, FLIGHT_K, FLIGHT_W, T0, ZOOM_TARGET, buildFlight, flightToFigma, flightView, ioCub, oBack, oElastic, oExpo, pointAt, seg, iCub, type FlightView } from '../../motion/path'
 
 /** What the flight asks of the shared genesis field (void ink, wake light colour / size), read by the director. */
@@ -137,6 +138,8 @@ export function FlightLayer({ phase }: { phase: 'flight' | 'birth' }) {
         j.advanceGenesis()
       }
     }
+    // test hook (?test only): the flight's own clock, so tests wait on flight time instead of wall time
+    if (phase === 'flight') dbgB('flight', { t: c.t, done: c.done })
 
     const view = flightView(flight, t, reduced)
     const sc = view.zoom * FLIGHT_K

@@ -166,6 +166,8 @@ test('Rejection then Darkness: the other withdraws, the accent fades, a hold on 
 
 test('Withdrawal: holding restores the Pet’s own light progressively, then the story reflects on the graph', async ({ page }) => {
   await enter(page, 6)
+  // entered from the graph, the Pet's light first eases down to the withdrawal level (the beat's target is 0.05)
+  await expect.poll(async () => (await dbg(page)).relational.individual, { timeout: 60_000 }).toBeLessThan(0.3)
   const l0 = (await dbg(page)).relational.individual
   await page.keyboard.down('Space')
   await expect.poll(async () => (await dbg(page)).relational.individual, { timeout: 60_000 }).toBeGreaterThan(Math.max(0.3, l0 + 0.2))

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { unlockTo } from './roadmap'
 
 /** Scenes 2-5: each mechanic is driven with keyboard and with the mouse; every run must reach consequence + Continue. */
 const QA = process.env.QA_DIR // optional: save start / consequence screenshots here
@@ -17,6 +18,7 @@ async function enter(page: Page, id: number, errors: string[]) {
   await page.getByTestId('begin').click()
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('graph-ui')).toBeVisible()
+  await unlockTo(page, id)
   await page.getByTestId(`node-${id}`).evaluate((e) => (e as HTMLElement).click())
   await expect(page.getByTestId('scene-ui')).toHaveAttribute('data-scene', String(id))
   // the dissolve must be over (a slow machine remounts the scene behind the veil), then the sprites rasterise lazily in

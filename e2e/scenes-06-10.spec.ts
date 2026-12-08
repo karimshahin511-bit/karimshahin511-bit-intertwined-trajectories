@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { enterUnlocked } from './roadmap'
 
 const QA = '/tmp/claude-0/s/189494965801/scratchpad/qa/'
 type Dbg = { phase: string; sceneId: number | null; settled: boolean; completed: number[] }
@@ -30,12 +31,7 @@ async function gotoScene(page: Page, id: number, firstLine: string) {
   await page.getByTestId('begin').click()
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('graph-ui')).toBeVisible()
-  await page.keyboard.press('n')
-  for (let i = 1; i < id; i++) {
-    await expect.poll(async () => (await dbg(page)).sceneId, { timeout: 15_000 }).toBe(i)
-    await page.waitForTimeout(700)
-    await page.keyboard.press('n')
-  }
+  await enterUnlocked(page, id)
   await expect.poll(async () => (await dbg(page)).sceneId, { timeout: 15_000 }).toBe(id)
   await waitNarrative(page, firstLine, 25_000)
   await page.waitForTimeout(400)
