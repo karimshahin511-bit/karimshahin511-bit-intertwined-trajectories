@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { unlockTo } from './roadmap'
+import { beatEntered, unlockTo } from './roadmap'
 import fs from 'node:fs'
 
 /**
@@ -132,7 +132,8 @@ test.describe('Graph World: direct manipulation', () => {
     expect(gMin).toBeLessThan(g0)
     expect(gMin).toBeGreaterThan(g0 * 0.25)
 
-    // keyboard still works: Home focus + arrows, zoom keys
+    // keyboard still works: Home focus + arrows, zoom keys (Graph World is a roadmap: open node 2 first)
+    await unlockTo(page, 2)
     await page.keyboard.press('0')
     await page.getByTestId('node-1').focus()
     await page.keyboard.press('ArrowDown')
@@ -151,8 +152,9 @@ test.describe('Graph World: direct manipulation', () => {
     await page.waitForTimeout(250)
     await page.mouse.down()
     await page.mouse.up()
-    await expect(page.getByTestId('scene-ui')).toBeVisible()
-    expect((await debug(page)).sceneId).toBe(1)
+    // node 1 is the Encounter: choosing it replays the crowd beat of the prologue
+    await expect.poll(async () => (await debug(page)).phase, { timeout: 30_000 }).toBe('genesis')
+    expect((await debug(page)).genesisStep).toBe('crowd')
     expect(errors, errors.join('\n')).toEqual([])
   })
 })
@@ -166,7 +168,7 @@ test.describe('Rewind', () => {
     await expect(page.getByTestId('rewind')).toHaveCount(0)
     await page.keyboard.press('ArrowRight')
     await said(page, /Closer\. Violet light/)
-    await expect(page.getByTestId('rewind')).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByTestId('rewind')).toBeVisible({ timeout: 30_000 }) // needs >= 1.2 s of recorded (frame) time
     await shot(page, 'rewind-control')
     // hold Z: the world replays backwards
     await page.keyboard.down('z')
@@ -180,39 +182,42 @@ test.describe('Rewind', () => {
     expect(await nowSaying(page)).toMatch(/Something draws the Pet closer/)
     await page.keyboard.press('ArrowLeft')
     await said(page, /You step away/)
-    await expectContinue(page, 2)
+    // Curiosity no longer ends on Continue: every route goes on to Following
+    await expect.poll(() => beatEntered(page, 'following'), { timeout: 60_000 }).toBe(true)
     expect(errors, errors.join('\n')).toEqual([])
   })
 
   test('the on-screen Rewind pill: tap jumps back, press and hold scrubs', async ({ page }) => {
     const errors: string[] = []
-    await enter(page, 4, errors)
-    await said(page, /Silence\. What does it mean/)
-    await page.mouse.click(720, 437)
-    await said(page, /Every guess pulls tighter/)
+    // scene 2 (scene 4's old ring is gone with the rebuild): act, then rewind to the opening line
+    await enter(page, 2, errors)
+    await said(page, /Something draws the Pet closer/)
+    await page.keyboard.press('ArrowRight')
+    await said(page, /Closer\. Violet light/)
     const pill = page.getByTestId('rewind')
-    await expect(pill).toBeVisible({ timeout: 10_000 })
+    await expect(pill).toBeVisible({ timeout: 30_000 })
     const box = (await pill.boundingBox())!
     expect(box.height).toBeGreaterThanOrEqual(44)
     // press and hold on the pill
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await page.mouse.down()
     await expect(page.getByTestId('ui')).toHaveAttribute('data-rewinding', 'true')
-    await expect.poll(() => nowSaying(page), { timeout: 12_000 }).toMatch(/Silence\. What does it mean/)
+    await expect.poll(() => nowSaying(page), { timeout: 12_000 }).toMatch(/Something draws the Pet closer/)
     await page.mouse.up()
     await expect(page.getByTestId('ui')).toHaveAttribute('data-rewinding', 'false')
     // keyboard activation of the same control jumps back a few seconds
-    await page.mouse.click(720, 437)
-    await said(page, /Every guess pulls tighter/)
-    await page.waitForTimeout(500)
+    await page.keyboard.press('ArrowRight')
+    await said(page, /Closer\. Violet light/)
+    await expect(pill).toBeVisible({ timeout: 30_000 })
     await pill.focus()
     await page.keyboard.press('Enter')
-    await expect.poll(() => nowSaying(page), { timeout: 12_000 }).toMatch(/Silence\. What does it mean/)
+    await expect.poll(() => nowSaying(page), { timeout: 12_000 }).toMatch(/Something draws the Pet closer/)
     expect(errors, errors.join('\n')).toEqual([])
   })
 })
 
-test.describe('01 Encounter: sculpt the light', () => {
+// Retired with the narrative rebuild: Encounter is no longer a scene: it is the crowd beat of the prologue (hold to slow time, find and tap the distinct light). Covered by e2e/narrative.spec.ts and e2e/glowlab.spec.ts.
+test.describe.skip('01 Encounter: sculpt the light (pre-rebuild mechanics)', () => {
   test('pointer: strokes through the light bend it and the Other responds, then they notice each other', async ({ page }) => {
     const errors: string[] = []
     await enter(page, 1, errors)
@@ -260,7 +265,8 @@ test.describe('01 Encounter: sculpt the light', () => {
   })
 })
 
-test.describe('02 Curiosity: a live wariness field', () => {
+// Retired with the narrative rebuild: Curiosity no longer settles on Continue; every route hands over to Following. Covered by e2e/narrative.spec.ts.
+test.describe.skip('02 Curiosity: a live wariness field (pre-rebuild mechanics)', () => {
   test('pointer: a slow approach is met', async ({ page }) => {
     const errors: string[] = []
     await enter(page, 2, errors)
@@ -316,7 +322,9 @@ test.describe('03 Connection: weave', () => {
     expect(errors, errors.join('\n')).toEqual([])
   })
 
-  test('keyboard: hold Space and press Up / Down to weave', async ({ page }) => {
+  // Retired with the narrative rebuild: its opening keyboard touch line ("They touch") is no longer played on this route;
+  // the keyboard route through Connection is covered by scenes-02-05 (03 Connection, keyboard).
+  test.skip('keyboard: hold Space and press Up / Down to weave', async ({ page }) => {
     const errors: string[] = []
     await enter(page, 3, errors)
     await page.keyboard.press('ArrowRight')
@@ -337,7 +345,8 @@ test.describe('03 Connection: weave', () => {
   })
 })
 
-test.describe('04 Uncertainty: untangle the loops', () => {
+// Retired with the narrative rebuild: scene 4 is now Overthinking. Covered by e2e/narrative.spec.ts.
+test.describe.skip('04 Uncertainty: untangle the loops (pre-rebuild mechanics)', () => {
   test('pointer: a gentle stroke around the ring unwinds it and the ring breathes', async ({ page }) => {
     const errors: string[] = []
     await enter(page, 4, errors)

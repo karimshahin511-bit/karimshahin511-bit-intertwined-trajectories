@@ -62,7 +62,9 @@ export function ShapeLayer() {
     const toUnit = (x: number, y: number): [number, number] => [(x - drive.current.x) / R(), -(y - drive.current.y) / R()]
     const confirm = (at?: number) => {
       const c = s.current
-      if (c.confirmed || sane(at) - c.born < 700) return // the Enter that ended the flight must not confirm the shape
+      // the Enter that ended the flight must not confirm the shape: wait 0.7 s on the wall clock AND 0.7 s of the step's own
+      // (frame) time, so a slow device that is still playing the Pet's birth does not let an early press skip the step
+      if (c.confirmed || sane(at) - c.born < 700 || c.t < 0.7) return
       c.confirmed = true
       contour.release()
       contour.recenter()

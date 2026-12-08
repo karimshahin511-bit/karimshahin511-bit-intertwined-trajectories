@@ -180,7 +180,7 @@ test('Withdrawal: holding restores the Pet’s own light progressively, then the
   await hasEvent(page, (e) => e.type === 'hold-complete' && e.target === 'withdrawal-pet', 120_000)
   await page.keyboard.up('Space')
   await expect.poll(async () => (await dbg(page)).phase, { timeout: 60_000 }).toBe('graph')
-  await expect(page.getByTestId('reflection')).toBeVisible()
+  await expect(page.getByTestId('reflection')).toBeVisible({ timeout: 30_000 }) // the graph screen shows once the curtain lifts
   expect((await dbg(page)).relational.accent).toBeLessThan(0.1)
 })
 
@@ -217,9 +217,14 @@ test('Reflection: Yes opens the partner trajectory and Real Meeting, Shared Mome
   await page.keyboard.press('ArrowLeft')
   await expect(yes).toBeFocused()
   await page.keyboard.press('Enter')
+  // Real Meeting opens on its own 1.8 s (wall clock) after Yes: read both nodes in the same instant, in the page, as soon
+  // as node 7 opens (a slow machine's round trips would otherwise outlast the graph screen)
+  const states = await page.waitForFunction(() => {
+    const st = (id: number) => document.querySelector(`[data-testid=node-${id}]`)?.getAttribute('data-state')
+    return st(7) === 'available' ? { n7: st(7), n8: st(8) } : null
+  }, null, { polling: 'raf', timeout: 10_000 })
+  expect(await states.jsonValue()).toEqual({ n7: 'available', n8: 'locked' })
   expect((await dbg(page)).choice).toBe('yes')
-  await expect(page.getByTestId('node-7')).toHaveAttribute('data-state', 'available')
-  await expect(page.getByTestId('node-8')).toHaveAttribute('data-state', 'locked')
   await sceneIs(page, 7, 40_000)
   expect((await events(page)).some((e) => e.type === 'choice' && e.value === 'yes')).toBe(true)
   await page.keyboard.press('n')

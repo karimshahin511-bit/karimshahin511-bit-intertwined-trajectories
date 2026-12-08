@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { unlockTo } from './roadmap'
 
 type Dbg = { phase: string; genesisStep: string; sceneId: number | null; completed: number[]; paused: boolean }
 const dbg = (page: import('@playwright/test').Page) => page.evaluate(() => (window as unknown as { __IT_DEBUG: Dbg }).__IT_DEBUG)
 
-test('landing -> genesis -> skip intro -> graph -> scene 1 -> back to graph', async ({ page }) => {
+test('landing -> genesis -> skip intro -> graph -> scene 2 -> back to graph', async ({ page }) => {
   const errors: string[] = []
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text())
@@ -28,16 +29,19 @@ test('landing -> genesis -> skip intro -> graph -> scene 1 -> back to graph', as
   await expect(page.getByTestId('graph-ui')).toBeVisible()
   expect((await dbg(page)).phase).toBe('graph')
 
-  const node = page.getByTestId('node-1')
+  // Graph World is a roadmap: node 1 replays the prologue's crowd, so the first scene of its own is node 2 (opened here)
+  await unlockTo(page, 2)
+  const node = page.getByTestId('node-2')
   await expect(node).toBeVisible()
+  await expect(node).toHaveAttribute('data-state', 'available')
   const box = await node.boundingBox()
   expect(box!.width).toBeGreaterThanOrEqual(44)
   expect(box!.height).toBeGreaterThanOrEqual(44)
   await node.click()
 
   await expect(page.getByTestId('scene-ui')).toBeVisible()
-  await expect(page.getByTestId('narrative')).toContainText('A light at the edge of the night.')
-  expect(await dbg(page)).toMatchObject({ phase: 'scene', sceneId: 1 })
+  await expect(page.getByTestId('narrative')).toContainText('Something draws the Pet closer.', { timeout: 30_000 })
+  expect(await dbg(page)).toMatchObject({ phase: 'scene', sceneId: 2 })
 
   // pause overlay: Esc opens, Esc... Resume closes
   await page.keyboard.press('Escape')
@@ -85,6 +89,7 @@ test('keyboard: graph arrow navigation, N continues, G returns, reduce motion se
   await page.getByTestId('begin').click()
   await page.keyboard.press('Escape') // skip intro
   await expect(page.getByTestId('graph-ui')).toBeVisible()
+  await unlockTo(page, 2)
   await page.getByTestId('node-1').focus()
   await page.keyboard.press('ArrowDown')
   await expect(page.getByTestId('node-2')).toBeFocused()

@@ -27,8 +27,13 @@ const meta = SCENE_META[1]
  * catch up and the story moves on to Connection. Every route through Curiosity ends in `follow`.
  */
 type Step = 'rest' | 'noticed' | 'stay' | 'near' | 'met' | 'rushed' | 'wary' | 'back' | 'followed' | 'follow'
-/** Fallback end of the follow step if the catch-up never fires (never expected). */
+/**
+ * Fallback end of the follow step if the catch-up never fires (never expected), in the follow's own frame time: the same
+ * clock as the motion it backs up, so a slow device plays the whole follow instead of cutting it before the catch-up.
+ */
 const FOLLOW_S = 11
+/** Wall-clock backstop (the step machine runs on wall time): only so the story can never be trapped if frames stall. */
+const FOLLOW_WALL_S = 45
 
 const STAGE: Record<Step, StageVariant> = { rest: 'start', noticed: 'start', stay: 'consequence', near: 'acting', met: 'consequence', rushed: 'acting', wary: 'consequence', back: 'alt', followed: 'consequence', follow: 'acting' }
 
@@ -42,7 +47,7 @@ const TIMERS: Partial<Record<Step, Timer<Step>>> = {
   wary: [3, 'follow'],
   back: [1.5, 'followed'],
   followed: [3, 'follow'],
-  follow: [FOLLOW_S, 'done'],
+  follow: [FOLLOW_WALL_S, 'done'],
 }
 
 /** Figma-px centres per step. */
@@ -255,6 +260,7 @@ function Curiosity(_props: SceneProps) {
         F.caught += dt
         if (F.caught > 0.9) finish()
       }
+      if (F.t > FOLLOW_S) finish()
     } else {
       const lf = F.leader.frame
       other.target = { x: lf.x, y: lf.y }

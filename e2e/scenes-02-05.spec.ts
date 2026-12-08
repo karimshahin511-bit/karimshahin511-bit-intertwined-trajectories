@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { unlockTo } from './roadmap'
+import { beatEntered, unlockTo } from './roadmap'
 
 /** Scenes 2-5: each mechanic is driven with keyboard and with the mouse; every run must reach consequence + Continue. */
 const QA = process.env.QA_DIR // optional: save start / consequence screenshots here
@@ -50,7 +50,9 @@ async function expectContinue(page: Page, id: number) {
   expect(d.completed).toContain(id)
 }
 
-test.describe('02 Curiosity', () => {
+// Retired with the narrative rebuild (wip/narrative): Curiosity no longer ends on Continue and its old copy lines are not
+// played; every route now hands over to Following and Connection. Covered by e2e/narrative.spec.ts ("Curiosity then Following").
+test.describe.skip('02 Curiosity (pre-rebuild mechanics)', () => {
   test('mouse drag approaches, their lights meet, Continue appears', async ({ page }) => {
     const errors: string[] = []
     await enter(page, 2, errors)
@@ -116,7 +118,7 @@ test.describe('03 Connection', () => {
     expect(errors, errors.join('\n')).toEqual([])
   })
 
-  test('mouse: click touches, press-and-hold holds, click the Partner answers; early release loosens', async ({ page }) => {
+  test('mouse: an early release loosens the hold, and the black hole follows', async ({ page }) => {
     const errors: string[] = []
     await enter(page, 3, errors)
     await page.mouse.click(700, 450)
@@ -127,9 +129,14 @@ test.describe('03 Connection', () => {
     await said(page, /Closer\. Their light leans/)
     await page.mouse.up() // let go at held-2
     await said(page, /You loosen your hold/)
-    await expectContinue(page, 3)
-    await page.getByTestId('again').click()
-    await page.waitForTimeout(2500)
+    // every route through Connection ends in the black hole (storyboard p1)
+    await expect.poll(() => beatEntered(page, 'blackhole'), { timeout: 60_000 }).toBe(true)
+    expect(errors, errors.join('\n')).toEqual([])
+  })
+
+  test('mouse: click touches, press-and-hold holds, click the Partner answers', async ({ page }) => {
+    const errors: string[] = []
+    await enter(page, 3, errors)
     await page.mouse.click(700, 450)
     await page.mouse.move(760, 450)
     await page.mouse.down()
@@ -143,7 +150,9 @@ test.describe('03 Connection', () => {
   })
 })
 
-test.describe('04 Uncertainty', () => {
+// Retired with the narrative rebuild: scene 4 is now Overthinking (disturbances to tap / drag, control never gained),
+// the "untangle the ring" mechanic and its copy are gone. Covered by e2e/narrative.spec.ts ("Overthinking").
+test.describe.skip('04 Uncertainty (pre-rebuild mechanics)', () => {
   test('taps tangle the ring, holding still loosens it, a reply arrives', async ({ page }) => {
     const errors: string[] = []
     await enter(page, 4, errors)
@@ -191,23 +200,28 @@ test.describe('05 Rejection', () => {
     await said(page, /The closer you reach, the further they drift/, 8_000)
     await page.mouse.up()
     await said(page, /It wasn't about what you did/)
-    await expectContinue(page, 5)
     await shot(page, 'scenes-05-rejection-consequence')
+    // no Continue: rejection hands over to Darkness (storyboard p2)
+    await expect.poll(() => beatEntered(page, 'darkness'), { timeout: 60_000 }).toBe(true)
     expect(errors, errors.join('\n')).toEqual([])
   })
 
-  test('keyboard ArrowRight reaches; idle for 8 s stops reaching (alt) and settles the same way', async ({ page }) => {
+  test('keyboard ArrowRight reaches, then Darkness', async ({ page }) => {
     const errors: string[] = []
     await enter(page, 5, errors)
     await page.keyboard.press('ArrowRight')
     await said(page, /The closer you reach/)
     await said(page, /It wasn't about what you did/)
-    await expectContinue(page, 5)
-    await page.getByTestId('again').click()
-    await page.waitForTimeout(1500)
-    await said(page, /You stop reaching\. The space settles/, 14_000)
+    await expect.poll(() => beatEntered(page, 'darkness'), { timeout: 60_000 }).toBe(true)
+    expect(errors, errors.join('\n')).toEqual([])
+  })
+
+  test('idle for 8 s stops reaching (alt) and settles the same way, then Darkness', async ({ page }) => {
+    const errors: string[] = []
+    await enter(page, 5, errors)
+    await said(page, /You stop reaching\. The space settles/, 40_000)
     await said(page, /It wasn't about what you did/)
-    await expectContinue(page, 5)
+    await expect.poll(() => beatEntered(page, 'darkness'), { timeout: 60_000 }).toBe(true)
     expect(errors, errors.join('\n')).toEqual([])
   })
 })

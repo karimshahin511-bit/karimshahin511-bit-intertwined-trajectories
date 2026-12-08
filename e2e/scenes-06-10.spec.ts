@@ -169,16 +169,15 @@ test.describe('scenes 6-9 and the final reveal', () => {
     await page.screenshot({ path: QA + 'scenes-09-mid.png' })
     await page.mouse.up()
     // step the scrub back with the key until the first line shows (a slow frame may have carried it further than one step)
-    await expect
-      .poll(async () => {
-        // read first: a press made after the first line is already showing would step back past it, to the intro
-        const now = (await narrative(page).textContent()) ?? ''
-        if (now.includes('A first light at the edge of the night,')) return now
-        await page.keyboard.press('ArrowLeft')
-        await page.waitForTimeout(600)
-        return (await narrative(page).textContent()) ?? ''
-      }, { timeout: 30_000 })
-      .toContain('A first light at the edge of the night,')
+    // one press per moment, waiting for the moment to show: each press moves the target, and on a slow frame the
+    // playhead lags behind it, so pressing on a timer would step past the first line to the intro
+    for (let i = 0; i < 9; i++) {
+      const now = (await narrative(page).textContent()) ?? ''
+      if (now.includes('A first light at the edge of the night,')) break
+      await page.keyboard.press('ArrowLeft')
+      await page.waitForFunction((t) => (document.querySelector('[data-testid=narrative]')?.textContent ?? '') !== t, now, { polling: 50, timeout: 20_000 })
+    }
+    await waitNarrative(page, 'A first light at the edge of the night,', 1_000)
     await page.keyboard.press('End')
     await waitNarrative(page, 'Intertwined Trajectories', 15_000)
     await expect.poll(async () => (await dbg(page)).settled, { timeout: 5_000 }).toBe(true)
