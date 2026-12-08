@@ -51,7 +51,7 @@ void main(){
       float w = (1.2 + min(r * 1.6, 17.0 * s) * pow(1.0 - tt, 2.3)) * 0.5;
       float yy = y - sw;
       float ea = 1.0 - smoothstep(w - 0.9, w + 0.9, abs(yy));
-      float g = tt < 0.45 ? mix(0.95, 0.5, tt / 0.45) : mix(0.5, 0.0, (tt - 0.45) / 0.55);
+      float g = tt < 0.45 ? mix(0.8, 0.45, tt / 0.45) : mix(0.5, 0.0, (tt - 0.45) / 0.55);
       float glow = exp(-pow(yy / (w * 3.2 + 3.0), 2.0)) * 0.18 * (1.0 - tt);
       float ta2 = (ea * g + glow) * ta;
       vec3 tc = mix(uBright, uTailCol, smoothstep(0.0, 0.7, tt));
@@ -94,6 +94,8 @@ export function createCrowdMaterial() {
     vertexShader: vert,
     fragmentShader: frag,
     transparent: true,
+    // the flow / perpendicular basis is mirrored (det -1): the quads face away from the camera without this
+    side: THREE.DoubleSide,
     depthWrite: false,
     depthTest: false,
     toneMapped: false,

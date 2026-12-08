@@ -1,5 +1,6 @@
 import { snapshot, useJourney } from './state/store'
 import { getStage } from './engine/metrics'
+import { GENESIS_STEPS, type GenesisStepId } from './data/journey'
 
 /** Read-only state snapshot for automated tests. Only in dev builds or when the URL has `?test`. */
 export function installDebug(): void {
@@ -9,6 +10,21 @@ export function installDebug(): void {
     configurable: true,
     enumerable: false,
     get: () => ({ ...snapshot(useJourney.getState()), view: { ...getStage() } }),
+  })
+  // test-only navigation: jump into a genesis step / the reveal / a scene without playing the steps before it
+  Object.defineProperty(window, '__IT_GO', {
+    configurable: true,
+    enumerable: false,
+    value: {
+      genesis: (id: GenesisStepId) => {
+        const s = useJourney.getState()
+        if (s.phase !== 'genesis') s.begin()
+        useJourney.getState().setGenesisStep(GENESIS_STEPS.indexOf(id))
+      },
+      reveal: () => useJourney.getState().enterReveal(),
+      scene: (id: number) => useJourney.getState().enterScene(id),
+      store: useJourney,
+    },
   })
 }
 
