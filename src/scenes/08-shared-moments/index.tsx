@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSceneBeats } from '../../narrative/useBeat'
 import { useFrame } from '@react-three/fiber'
 import { Partner, Pet, TouchRing, type CharacterHandle, type PartnerState, type PetState } from '../../characters'
 import { SCENE_META } from '../../data/journey'
@@ -63,6 +64,7 @@ const HIT = 120
  */
 function SharedMoments(_props: SceneProps) {
   const api = useScene(8)
+  useSceneBeats(8, 'partner-moments')
   const world = usePhysics()
   const apiRef = useRef(api)
   apiRef.current = api

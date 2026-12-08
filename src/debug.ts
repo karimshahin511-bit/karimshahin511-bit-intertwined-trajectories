@@ -2,6 +2,7 @@ import { snapshot, useJourney } from './state/store'
 import { getStage } from './engine/metrics'
 import { GENESIS_STEPS, type GenesisStepId } from './data/journey'
 import { narrativeLog } from './narrative/events'
+import { relational } from './engine/relational'
 
 /** Read-only state snapshot for automated tests. Only in dev builds or when the URL has `?test`. */
 export function installDebug(): void {
@@ -10,7 +11,7 @@ export function installDebug(): void {
   Object.defineProperty(window, '__IT_DEBUG', {
     configurable: true,
     enumerable: false,
-    get: () => ({ ...snapshot(useJourney.getState()), view: { ...getStage() } }),
+    get: () => ({ ...snapshot(useJourney.getState()), view: { ...getStage() }, relational: { ...relational } }),
   })
   Object.defineProperty(window, '__IT_EVENTS', { configurable: true, enumerable: false, get: () => narrativeLog.map((e) => ({ ...e })) })
   // test-only navigation: jump into a genesis step / the reveal / a scene without playing the steps before it
