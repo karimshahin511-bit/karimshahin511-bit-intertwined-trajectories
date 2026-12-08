@@ -73,6 +73,30 @@ Shared layers only; scenes untouched (they call the same `Pet` / `Partner` / `Ot
 - e2e: new `e2e/glowlab.spec.ts`; smoke genesis ends at 0d + Skip intro; scenes-06-10 checks the soul flight.
 - e2e result: 48 tests, 45 passed in the full run; the 3 failures (glowlab timeout, stale interaction-b genesis expectation, reveal flight slow under SwiftShader) were fixed and re-run green individually.
 
+## Art & interaction direction pass
+- One material language: the contour Pet is rebuilt from the original pet-neutral.svg layers as a function of the true distance to the
+  outline (`aD` attribute, `src/characters/contourRender.ts`, `src/shaders/ContourMaterial.ts`): halo disc, soft shade, glass radial,
+  highlight wash, hairline rim with black outer stroke, two sheen arcs; constant rim thickness at any shape; pill eyes everywhere
+  (never dots), glow like the SVG drop shadow. Profiled against the sprite in the same scene (radial colour sampling) to within a few levels.
+- Worlds share one atmosphere (`src/engine/Atmosphere.tsx`): the indigo void + wake light of the flight and drifting dust motes in
+  landing, Graph World, reveal (dust also over scene posters); the field eases from the genesis' last values (`atmosphereCarry`).
+  Graph lines carry the same halo as the flight ribbon; one Post profile (Host).
+- Crowd fix: the quad basis is mirrored (det -1) so the instanced quads were back-face culled and nothing drew; now DoubleSide.
+  32 walkers, first generation spread over the whole flow, bodies drawn 1.7x on portrait, zoom-out limited on portrait. Hold (pointer,
+  touch, Space) eases time to 0.07, the camera leans in (ZlT = ln .24 + .16 (1 - ts)), the Pet squints, the strangers' glow resolves
+  into glass figures with eyes; release springs back; auto-advance after one hold or 11 s.
+- New step `time` (after crowd): each press / tap is one day. The light field cycles warm -> cool (`timeFx`), the crowd streams faster each
+  day (1 + .75 d), the Pet orbits and leaves an accumulating faint trail, day length decays x .88; after 4 days (or by itself after
+  4.5 s idle) it accelerates into a blur of cycles and fades into 0e. One hint: "Tap to let time pass". No calendar / days pages.
+- Copy: only the original Figma lines remain (0a-0h narrative, "Touch to wake", "Drag down") plus "Really lonely." and the time hint.
+  Removed: "Shape it", "A point where it can shape itself.", "It seems kind of lonely.", "Scroll to zoom out", "Look around", "Hold to slow time".
+  Shape / look / zoom / crowd teach with the Figma ghost-gesture assets (`src/ui/Ghost.tsx`: drag, tap, hold; pinch pair on touch).
+- Sequencing: the store ignores an advance within 450 ms of a step starting; the flight accepts its first jump only after 2.5 s,
+  a hand-over only >= 1.2 s after the moon, and presses closer than 0.7 s are ignored; the shape step does not confirm in its first 0.7 s.
+  Auto-advance for the non-interacting player: 0a 7 s, 0c 10 s, shape ~8 s idle, look 11 s, zoom ~13 s, crowd 11 s + hold, time ~11 s.
+- Genesis -> graph used a stale step index for the "smooth" (no veil) transition; fixed to the last step.
+- Test hooks: `window.__IT_GO.genesis(id) / reveal() / scene(n)` (only with ?test).
+
 ## Known issues
 - Scene 8 poster shows small pure-black blocks in the top corners under SwiftShader (software GL) only; present since the
   motion pass (d17d364), not caused by anisotropy, mipmaps, Bloom or Vignette. Not investigated further; real GPUs untested.

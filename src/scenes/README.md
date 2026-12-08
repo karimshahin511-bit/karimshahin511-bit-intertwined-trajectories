@@ -73,7 +73,7 @@ Everything below is on by default inside `<PhysicsProvider>`; no scene needs to 
 ## Genesis (00-genesis) after the GlowLab merge
 Steps (ids in `GENESIS_STEPS`, `src/data/journey.ts`): `0a` touch to wake, `0b`, `0c` draw the thread, `0d` GlowLab flight
 (planet, ribbon comet, stars, moon; press / Enter jumps to the moon, a second press hands over), `shape` (elastic Pet
-contour), `look`, `zoom` (scroll to zoom out), `crowd` (hold / Space slows time), then the graph. No name input, no calendar.
+contour), `look`, `zoom` (scroll to zoom out), `crowd` (hold / Space slows time), `time` (each press is one day, told by light), then the graph. No name input, no calendar.
 - `flight.tsx` ports GlowLab `scene()` onto the shared ribbon / GlowPoints / flare shaders; camera and path come from
   `src/motion/path.ts` (pre-integrated critically damped springs, deterministic).
 - `shape.tsx` edits a `Contour` (`src/motion/contour.ts`): pointer, touch, keyboard (Tab / Space cycles 8 anchors, arrows
