@@ -44,7 +44,7 @@ export function ShapeLayer() {
   const contour = genesisShape.contour
   const handle = useRef<CharacterHandle>(null)
   const drive = useRef({ x: 720, y: 450, size: BIG_PET * 0.45, opacity: 0 })
-  const s = useRef({ t: 0, grab: false, lx: 0, ly: 0, confirmed: false, vmax: 0, taps: 0, anchor: 0, kick: 0, born: performance.now() })
+  const s = useRef({ t: 0, grab: false, lx: 0, ly: 0, confirmed: false, vmax: 0, taps: 0, anchor: 0, kick: 0, born: performance.now(), downs: 0, lastU: 0, lastV: 0 })
   const [eyes, setEyes] = useState<number | null>(0.05)
   const [grabbed, setGrabbed] = useState(false)
 
@@ -86,6 +86,9 @@ export function ShapeLayer() {
       if (useJourney.getState().paused || c.confirmed) return
       const [u, v] = toUnit(e.x, e.y)
       if (e.type === 'down') {
+        c.downs++
+        c.lastU = u
+        c.lastV = v
         const [i, d] = contour.nearest(u, v)
         if (d < 0.5 || contour.inside(u, v)) {
           contour.grab(i)
@@ -178,6 +181,9 @@ export function ShapeLayer() {
       shaped: useShape.getState().shaped,
       confirmed: c.confirmed,
       points: contour.n,
+      downs: c.downs,
+      lastU: c.lastU,
+      lastV: c.lastV,
     })
   })
 

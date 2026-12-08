@@ -37,6 +37,7 @@ async function flightToShape(page: Page) {
 }
 
 test('genesis: flight, shape by pointer, look, zoom out, crowd with hold-to-slow, then the graph', async ({ page }) => {
+  test.setTimeout(180_000)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(String(e)))
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
@@ -65,6 +66,7 @@ test('genesis: flight, shape by pointer, look, zoom out, crowd with hold-to-slow
   const before = (await B(page, 'story')).ts
   await page.keyboard.down('Space')
   await until(page, 'story', (s) => s.ts < Math.min(0.5, before), 6_000)
+  await until(page, 'story', (s) => s.slowed, 12_000)
   await page.keyboard.up('Space')
   await expect.poll(async () => (await dbg(page)).phase, { timeout: 40_000 }).toBe('graph')
   expect(errors, errors.join('\n')).toEqual([])
