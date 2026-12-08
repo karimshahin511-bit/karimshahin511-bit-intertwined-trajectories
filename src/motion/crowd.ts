@@ -5,7 +5,7 @@
  */
 import { createRng, type Rng } from './rng'
 
-export const CROWD_N = 24
+export const CROWD_N = 32
 /** Flow direction and its perpendicular (canvas px, y down). */
 export const FLOW = { dx: 0.62, dy: 0.785, px: -0.785, py: 0.62 }
 
@@ -33,8 +33,9 @@ export class Crowd {
 
   private spawn(q: Walker, first: boolean): void {
     const r = this.rng
-    q.a = -1100 - r.next() * 900 - (first ? r.next() * 900 : 0)
-    q.l = (r.next() * 2 - 1) * 760
+    // new arrivals enter just outside the picture; the first generation is already spread across the whole flow (never an empty stage)
+    q.a = first ? -1400 + r.next() * 2700 : -1300 - r.next() * 500
+    q.l = (r.next() * 2 - 1) * 720
     q.v = 760 + r.next() * 420
     q.s = 0.75 + r.next() * 0.55
     q.w = 60 * q.s
@@ -47,10 +48,7 @@ export class Crowd {
   /** Start streaming: every walker is placed upstream, staggered. */
   start(): void {
     this.spawnOn = true
-    this.walkers.forEach((q, i) => {
-      this.spawn(q, true)
-      q.a -= i * 60
-    })
+    this.walkers.forEach((q) => this.spawn(q, true))
   }
   stop(): void {
     this.spawnOn = false

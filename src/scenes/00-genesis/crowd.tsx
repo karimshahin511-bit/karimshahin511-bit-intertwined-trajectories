@@ -39,8 +39,8 @@ export function CrowdLayer({ crowd, tsRef, petR, centre, opacityRef }: { crowd: 
   const p = useMemo<[number, number]>(() => [0, 0], [])
   useFrame(({ clock }) => {
     const st = getStage()
-    const reduced = st && false
-    void reduced
+    // on a narrow screen the whole picture is half size: the bodies are drawn larger so they still read
+    const size = st.portrait ? 1.7 : 1
     let i = 0
     for (const q of crowd.walkers) {
       crowd.position(q, petR.current / FLIGHT_K, p)
@@ -48,7 +48,7 @@ export function CrowdLayer({ crowd, tsRef, petR, centre, opacityRef }: { crowd: 
       iPos.setXY(i, w.x, w.y)
       // alive fades in as a walker enters the picture and out as it leaves
       const edge = Math.min(1, Math.max(0, 1 - Math.abs(q.a) / 1250))
-      iData.setXYZW(i, q.ph, q.s, q.on ? Math.min(1, edge * 3) : 0, FLIGHT_K)
+      iData.setXYZW(i, q.ph, q.s, q.on ? Math.min(1, edge * 3) : 0, FLIGHT_K * size)
       i++
     }
     iPos.needsUpdate = true

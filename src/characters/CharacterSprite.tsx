@@ -309,7 +309,7 @@ export function CharacterSprite(props: CharacterSpriteProps) {
       paint.tint = look.glow
       paint.halo = look.glow
       paint.rim = '#d6e6f8'
-      paint.haloAmount = 0.12 + 0.6 * look.energy
+      paint.haloAmount = Math.min(0.9, Math.max(0.12, look.energy))
       paint.time = frame.current.dt ? paint.time + dt : paint.time
       paint.motion = reduced ? 0 : 1
       paint.gx = mo.gx * Math.min(1.4, look.gaze / 5)
