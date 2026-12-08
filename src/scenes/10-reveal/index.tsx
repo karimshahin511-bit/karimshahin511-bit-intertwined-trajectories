@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { create } from 'zustand'
-import { Aura, Partner, Pet } from '../../characters'
+import { Partner, Pet } from '../../characters'
+import { SoulFlight } from '../../motion/flight'
 import { LightField } from '../../engine/LightField'
 import { subscribeGesture, subscribeKeys, subscribePinch } from '../../engine/input'
 import { GlowLayer, Ripples, dbgB } from '../kit'
@@ -21,7 +22,7 @@ export const useReveal = create<{ step: number; set(n: number): void }>()((set) 
 
 const END = GRAPH_NODES[8]
 const TARGETS = [
-  { s: 4.4, fx: END.x, fy: END.y, ax: 720, ay: 500, chars: 1, heads: 0, ink: 0.62, region: 0.5, auto: 5.5 },
+  { s: 4.4, fx: END.x, fy: END.y, ax: 720, ay: 500, chars: 1, heads: 0, ink: 0.62, region: 0.5, auto: 12.5 },
   { s: 1.5, fx: END.x, fy: END.y, ax: 720, ay: 519, chars: 0, heads: 1, ink: 0.85, region: 0.8, auto: 4.5 },
   { s: 0.27, fx: 225, fy: 1525, ax: 720, ay: 450, chars: 0, heads: 1, ink: 1, region: 1, auto: null },
 ] as const
@@ -62,6 +63,10 @@ export function RevealWorld() {
     pos: GRAPH_NODES.map(() => ({ x: 0, y: 0 })),
     flights: 0,
   })
+  const flight = useMemo(() => new SoulFlight({ a: { x: 627, y: 454 }, b: { x: 811, y: 451 } }), [])
+  const reach = useRef(0)
+  const dPet = useRef({ x: 627, y: 760, size: 150, opacity: 1 })
+  const dPartner = useRef({ x: 811, y: 760, size: 150, opacity: 1 })
   const live = useRef({ s: 4.4, fx: END.x, fy: END.y, ax: 720, ay: 500, chars: 1, heads: 0, ink: 0.62, region: 0.5, t: 0, last: -1 })
 
   useEffect(() => {
@@ -99,6 +104,10 @@ export function RevealWorld() {
       }
     })
     const offG = subscribeGesture((e) => {
+      if (useReveal.getState().step === 0) {
+        if (e.type === 'down') reach.current = 1
+        else if (e.type === 'up') reach.current = 0
+      }
       if (!exploring()) return
       const now = performance.now()
       if (e.type === 'down') {
@@ -241,12 +250,38 @@ export function RevealWorld() {
       }
     })
     ripples.update(dt)
-    dbgB('reveal', { step: stepRef.current, s: L.s, fx: L.fx, fy: L.fy, seen: Array.from(E.seen).reduce((a, b) => a + b, 0), rings: E.rings, vx: E.vx, flights: E.flights, open, pos: E.pos.map((q) => [q.x, q.y]) })
+    if (stepRef.current === 0 && !useJourney.getState().paused) {
+      const st = flight.update(dt, reach.current, reduced)
+      dPet.current.x = st.a.x
+      dPet.current.y = st.a.y
+      dPartner.current.x = st.b.x
+      dPartner.current.y = st.b.y
+    }
+    const fs = flight.state
+    dbgB('reveal', { flight: { u: fs.u, r: fs.r, dist: fs.dist, phase: fs.phase, k: fs.k }, step: stepRef.current, s: L.s, fx: L.fx, fy: L.fy, seen: Array.from(E.seen).reduce((a, b) => a + b, 0), rings: E.rings, vx: E.vx, flights: E.flights, open, pos: E.pos.map((q) => [q.x, q.y]) })
   })
 
   const fillNodes = (put: (x: number, y: number, size: number, alpha: number, color?: string) => void) => {
     const E = ex.current
     ripples.draw(put)
+    if (stepRef.current === 0) {
+      const fl = flight
+      const n = fl.trailA.length
+      for (let i = 0; i < n; i += 2) {
+        const f = (i / n) ** 2
+        put(fl.trailA[i].x, fl.trailA[i].y, 7 + 12 * f, 0.5 * f, '#a9c7e8')
+        put(fl.trailB[i].x, fl.trailB[i].y, 7 + 12 * f, 0.5 * f, '#f2c27a')
+      }
+      // the link between the pair brightens with the phase lock
+      const st = fl.state
+      const lock = st.r * st.r
+      for (let i = 1; i < 6; i++) {
+        const q = i / 6
+        put(st.a.x + (st.b.x - st.a.x) * q, st.a.y + (st.b.y - st.a.y) * q, 14 + 22 * lock, 0.04 + 0.34 * lock * Math.sin(q * Math.PI), '#fff2d6')
+      }
+      put(st.a.x, st.a.y, 330, 0.18, '#a9c7e8')
+      put(st.b.x, st.b.y, 330, 0.18, '#f2c27a')
+    }
     for (let i = 0; i < 9; i++) {
       const lit = E.lit[i]
       const mem = E.seen[i] ? 0.22 : 0
@@ -259,13 +294,11 @@ export function RevealWorld() {
     <>
       <LightField mode="void" />
       <GraphWorld params={params} />
-      <GlowLayer count={Ripples.CAPACITY + 9} fill={fillNodes} renderOrder={6} />
+      <GlowLayer count={Ripples.CAPACITY + 9 + 64} fill={fillNodes} renderOrder={6} />
       {step === 0 && (
         <>
-          <Aura x={627} y={454} size={420} radius={0.3} color="#a9c7e8" fill={0.25} ring={0} breathe={false} opacity={0.8} />
-          <Aura x={811} y={451} size={420} radius={0.3} color="#f2c27a" fill={0.25} ring={0} breathe={false} opacity={0.8} />
-          <Pet state="neutral" x={627} y={454} size={150} />
-          <Partner state="default" x={811} y={451} size={150} />
+          <Pet state="neutral" drive={dPet} size={150} />
+          <Partner state="default" drive={dPartner} size={150} />
         </>
       )}
     </>

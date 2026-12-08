@@ -143,6 +143,9 @@ function FacetsLayer({ params }: { params: MutableRefObject<GraphParams> }) {
  * symbol space (450x3050) and positioned by `graphView` (anchor + scale). Everything animates from
  * the mutable `params` ref so genesis / graph / reveal can drive it without re-rendering.
  */
+/** Points of the player's own outline drawn at the Pet's head (every 7th vertex of the 56-point contour). */
+const SHAPE_PTS = 8
+
 export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }) {
   const root = useRef<THREE.Group>(null)
   const gl = useThree((s) => s.gl)
@@ -160,8 +163,8 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
   const petMat = useMemo(() => createTrajectoryLineMaterial({ color: '#dbebff', glow: '#cfe3ff' }), [])
   const partnerMat = useMemo(() => createTrajectoryLineMaterial({ color: '#f7b55c', glow: '#ffad45' }), [])
   const dust = useMemo(() => new GlowPoints(DUST.length, 0.5), [])
-  const halos = useMemo(() => new GlowPoints(GRAPH_NODES.length + 2, 1), [])
-  const cores = useMemo(() => new GlowPoints(GRAPH_NODES.length + 2, 0.18), [])
+  const halos = useMemo(() => new GlowPoints(GRAPH_NODES.length + 2 + SHAPE_PTS, 1), [])
+  const cores = useMemo(() => new GlowPoints(GRAPH_NODES.length + 2 + SHAPE_PTS, 0.18), [])
   const nodeAlpha = useRef<number[]>(GRAPH_NODES.map(() => 0.5))
   const time = useRef(0)
 
@@ -253,6 +256,20 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
     } else {
       halos.set(hi + 1, 0, 0, 0, 0, '#fff')
       cores.set(hi + 1, 0, 0, 0, 0, '#fff')
+    }
+    // the player's own shape: a ring of small lights around the Pet head (an elastic Pet stays itself in the graph)
+    const shape = useJourney.getState().petShape
+    const so = hi + 2
+    for (let k = 0; k < SHAPE_PTS; k++) {
+      if (shape && pet.pt) {
+        const vi = k * 7
+        const sc = 16
+        halos.set(so + k, pet.pt.x + shape[vi * 2] * sc, pet.pt.y - shape[vi * 2 + 1] * sc, 7, pet.opacity * 0.5 * v.opacity, '#bfd9ff')
+        cores.set(so + k, pet.pt.x + shape[vi * 2] * sc, pet.pt.y - shape[vi * 2 + 1] * sc, 2.6, pet.opacity * 0.9 * v.opacity, '#ffffff')
+      } else {
+        halos.set(so + k, 0, 0, 0, 0, '#fff')
+        cores.set(so + k, 0, 0, 0, 0, '#fff')
+      }
     }
     halos.commit(px)
     cores.commit(px)

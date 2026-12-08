@@ -60,6 +60,18 @@ Shared layers only; scenes untouched (they call the same `Pet` / `Partner` / `Ot
 - Flakes fixed: scene 8 in-time window now widens by the device's own frame lag; scenes 2-5 e2e waits for the dissolve to end
   before its first input (the scene is remounted behind the veil on a slow machine).
 
+## GlowLab merge (Motion & Physics pass)
+- Journey: Landing -> Genesis (0a-0d GlowLab flight) -> shape -> look -> zoom -> crowd -> Graph World -> scenes 1-9 -> Reveal (soul flight in step 0).
+- New pure modules with unit tests (129 total): `src/motion/contour.ts` (N=56 constrained elastic contour), `sync.ts` (Kuramoto),
+  `path.ts` (deterministic flight path + spring cameras), `crowd.ts`, `flight.ts` (SoulFlight).
+- Contour limits (`CONTOUR_LIMITS`): area +-3%, edge stretch 0.96..1.5, turning <= 0.5 rad/vertex, radius 0.5..1.9, solidity >= 0.9,
+  eyes keep an 0.08 margin inside; moves are bisected until legal, release springs back to the legal rest shape.
+- GlowLab -> Three.js mapping: canvas ribbon -> `RibbonGeometry` (per-vertex width), glow sprites -> `GlowPoints` / `FlareMaterial`,
+  planet / moon gradients -> `RampOrbMaterial`, crowd -> `CrowdMaterial` (instanced), bloom swell -> `postFx.bloom`, field colour -> LightField `ink` / `lightCol`.
+- CharacterMotion: Kuramoto breath / pulse / eye phases (coupling rises with proximity and connection state), squint, sigh, shear, area-preserving proximity deformation.
+- Reduced motion: flight is two held frames and a cut, no elastic overshoot; shape contour does not spring.
+- e2e: new `e2e/glowlab.spec.ts`; smoke genesis ends at 0d + Skip intro; scenes-06-10 checks the soul flight.
+
 ## Known issues
 - Scene 8 poster shows small pure-black blocks in the top corners under SwiftShader (software GL) only; present since the
   motion pass (d17d364), not caused by anisotropy, mipmaps, Bloom or Vignette. Not investigated further; real GPUs untested.

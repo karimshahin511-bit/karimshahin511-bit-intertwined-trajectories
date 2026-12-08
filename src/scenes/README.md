@@ -69,3 +69,16 @@ Everything below is on by default inside `<PhysicsProvider>`; no scene needs to 
 - **Pointer bus** (`src/engine/input.ts`): `subscribeWheel`, `subscribePinch`, `subscribeTouches`, `input.touches`.
 - **Controls** (`src/ui`): bottom-left dock = navigation (ghost "Back to graph") + the Rewind pill; top-right = Pause;
   bottom-right = end of scene (primary Continue, ghost Again). One primary at a time.
+
+## Genesis (00-genesis) after the GlowLab merge
+Steps (ids in `GENESIS_STEPS`, `src/data/journey.ts`): `0a` touch to wake, `0b`, `0c` draw the thread, `0d` GlowLab flight
+(planet, ribbon comet, stars, moon; press / Enter jumps to the moon, a second press hands over), `shape` (elastic Pet
+contour), `look`, `zoom` (scroll to zoom out), `crowd` (hold / Space slows time), then the graph. No name input, no calendar.
+- `flight.tsx` ports GlowLab `scene()` onto the shared ribbon / GlowPoints / flare shaders; camera and path come from
+  `src/motion/path.ts` (pre-integrated critically damped springs, deterministic).
+- `shape.tsx` edits a `Contour` (`src/motion/contour.ts`): pointer, touch, keyboard (Tab / Space cycles 8 anchors, arrows
+  nudge, Enter or Done confirms). The result is `store.petShape` (null = round Pet) and every later Pet, and the Pet head in
+  Graph World, uses it.
+- `story.tsx` (look, zoom, crowd) + `crowd.tsx` (instanced capsule figures, `src/motion/crowd.ts`).
+- Reveal step 0 runs `SoulFlight` (`src/motion/flight.ts`): two trajectories, parallel -> approach -> phase-locked; holding the
+  pointer leans in. Debug: `__IT_B.reveal.flight`.

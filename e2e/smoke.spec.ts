@@ -71,6 +71,9 @@ test('genesis plays through by touch and drag, then reaches the graph', async ({
   await page.mouse.down()
   await page.mouse.move(720, 560, { steps: 8 })
   await page.mouse.up()
+  // 0d: the GlowLab flight; Skip intro still reaches the graph from any genesis step
+  await expect.poll(async () => (await dbg(page)).genesisStep, { timeout: 15_000 }).toBe('0d')
+  await page.keyboard.press('Escape')
   await expect.poll(async () => (await dbg(page)).phase, { timeout: 30_000 }).toBe('graph')
 })
 

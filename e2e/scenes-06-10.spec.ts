@@ -183,6 +183,14 @@ test.describe('scenes 6-9 and the final reveal', () => {
     await expect(page.getByTestId('reveal-ui')).toBeVisible({ timeout: 10_000 })
     expect((await dbg(page)).phase).toBe('reveal')
     await expect(page.getByTestId('reveal-ui')).toHaveAttribute('data-step', '0')
+    // the soul flight: two trajectories start apart, approach and phase-lock (Kuramoto order parameter -> 1)
+    const flight = () => page.evaluate(() => (window as unknown as { __IT_B?: { reveal?: { flight?: { dist: number; r: number; phase: string } } } }).__IT_B?.reveal?.flight ?? null)
+    await expect.poll(async () => ((await flight())?.dist ?? 0) > 150, { timeout: 8_000 }).toBe(true)
+    await page.mouse.move(720, 450)
+    await page.mouse.down() // leaning in quickens the approach
+    await expect.poll(async () => (await flight())?.phase, { timeout: 12_000 }).toBe('dance')
+    await page.mouse.up()
+    expect((await flight())!.r).toBeGreaterThan(0.9)
     await page.waitForTimeout(2_500)
     await page.screenshot({ path: QA + 'scenes-10-close.png' })
     // keyboard: Enter -> pullback, Enter -> whole graph
