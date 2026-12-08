@@ -392,8 +392,10 @@ export function CharacterSprite(props: CharacterSpriteProps) {
       const look = cp.look
       paint.R = cp.size * 0.38 * f
       paint.opacity = base
-      paint.tint = look.glow
-      paint.halo = look.glow
+      // the player's own Pet (its shaped outline) glows in the colour they chose for it
+      const own = cp.kind === 'pet' && (shape === ownContour || shape === cp.contour) ? useJourney.getState().petColor : null
+      paint.tint = own ?? look.glow
+      paint.halo = own ?? look.glow
       paint.rim = '#d6e6f8'
       paint.haloAmount = Math.min(0.9, Math.max(0.12, look.energy))
       paint.time = frame.current.dt ? paint.time + dt : paint.time

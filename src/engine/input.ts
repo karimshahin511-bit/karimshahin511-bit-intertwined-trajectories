@@ -228,12 +228,16 @@ export function attachPointer(el: HTMLElement): () => void {
   }
 }
 
+const isTextField = (t: EventTarget | null) => t instanceof HTMLInputElement && (t.type === 'text' || t.type === 'search')
+
 const isInteractiveTarget = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.tagName === 'BUTTON' || t.tagName === 'A' || t.tagName === 'INPUT' || t.isContentEditable || t.getAttribute('role') === 'switch')
 
 /** Global key tracking; scenes subscribe through subscribeKeys. Activation keys on focused controls are ignored. */
 export function attachKeys(): () => void {
   const dn = (e: KeyboardEvent) => {
+    // typing in a text field (the Pet's name) is not a gesture: no key reaches the scenes (the field handles Enter itself)
+    if (isTextField(e.target)) return
     if ((e.key === 'Enter' || e.key === ' ') && isInteractiveTarget(e.target)) return
     const k = e.key === ' ' ? 'Space' : e.key
     input.keys.add(k)

@@ -71,6 +71,7 @@ export function GraphScreen() {
     grown.current = true
     endTo.current = { pet: petTo, partner: partnerTo }
     p.pet = { pt: { x: head.x, y: head.y }, opacity: 1 }
+    graphUi.head = { x: head.x, y: head.y }
     if (n < 5) p.other = { pt: { x: head.x + 0.8, y: head.y }, opacity: 1, color: '#7a70d6', core: '#e5e0ff' }
     else if (n === 5) p.other = { pt: { x: head.x + 60, y: head.y + 27 }, opacity: 0.35, color: '#ffb559', core: '#fff2d6' }
     else p.other = { pt: { x: head.x + 0.8, y: head.y }, opacity: 1, color: '#ffb559', core: '#fff2d6' }

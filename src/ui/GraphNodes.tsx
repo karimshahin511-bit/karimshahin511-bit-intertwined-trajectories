@@ -25,6 +25,8 @@ const firstLine = (i: number) => {
 export function GraphNodes() {
   const refs = useRef<Array<HTMLButtonElement | null>>([])
   const previewRef = useRef<HTMLDivElement>(null)
+  const nameRef = useRef<HTMLParagraphElement>(null)
+  const petName = useJourney((s) => s.petName)
   const completed = useJourney((s) => s.completed)
   const labels = useJourney((s) => s.settings.graphLabels)
   const choice = useJourney((s) => s.choice)
@@ -80,6 +82,15 @@ export function GraphNodes() {
         const sy = m.height / 2 + (fy + p.y - 450) * m.scale
         el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`
       })
+      // the Pet's name rides just below its head
+      const nm = nameRef.current
+      if (nm && graphUi.head) {
+        const fx = v.ax + (graphUi.head.x - v.fx) * v.s
+        const fy = v.ay + (graphUi.head.y - v.fy) * v.s
+        const sx = m.width / 2 + (fx - 720) * m.compress * m.scale
+        const sy = m.height / 2 + (fy - 450) * m.scale
+        nm.style.transform = `translate(-50%, 0) translate(${sx.toFixed(1)}px, ${(sy + 30).toFixed(1)}px)`
+      }
       // the pointer light is drawn onto the node it is near
       const target = near >= 0 ? 0.55 * (1 - nd / NODE_REACH) + 0.2 : 0
       pointerSnap.k += (target - pointerSnap.k) * k
@@ -128,6 +139,11 @@ export function GraphNodes() {
   const state = n ? { completed: 'completed', available: 'available', locked: 'locked' }[stateOf(n.scene)] : ''
   return (
     <div className={`layer nodes-layer${labels ? ' labels-on' : ''}`} role="group" aria-label="Scenes on the graph" data-testid="graph-nodes">
+      {petName && (
+        <p ref={nameRef} className="pet-name-tag" data-testid="pet-name-tag">
+          {petName}
+        </p>
+      )}
       {GRAPH_NODES.map((nd, i) => (
         <button
           key={nd.scene}

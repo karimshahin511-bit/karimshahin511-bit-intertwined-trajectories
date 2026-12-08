@@ -13,6 +13,7 @@ import { RewindControl } from './RewindControl'
 import { useRewind } from '../physics'
 import { useFigmaY } from './useStageCss'
 import { Ghost } from './Ghost'
+import { setRelational } from '../engine/relational'
 import { useGestureCaption } from '../characters/GestureCue'
 
 function useHotkeys() {
@@ -115,6 +116,71 @@ function ShapeEditor() {
   )
 }
 
+/** The Pet's own light: five colours of the project palette (amber is the Partner's, so it is not offered). */
+export const PET_COLORS: Array<{ name: string; hex: string }> = [
+  { name: 'Moon', hex: '#bdcccc' },
+  { name: 'Sky', hex: '#8fb4ff' },
+  { name: 'Mint', hex: '#7fe0d0' },
+  { name: 'Lilac', hex: '#b9a3ff' },
+  { name: 'Rose', hex: '#e699a6' },
+]
+
+/**
+ * Personalisation in the shape step: a name (optional, 18 characters) and the colour of the Pet's own light. Done (or
+ * Enter in the field) confirms shape, name and colour together. Both stay with the Pet for the whole journey.
+ */
+function PetIdentity() {
+  const name = useJourney((s) => s.petName)
+  const color = useJourney((s) => s.petColor)
+  const setId = useJourney((s) => s.setPetIdentity)
+  const [draft, setDraft] = useState(name)
+  useEffect(() => () => useJourney.getState().setPetIdentity({ name: draftRef.current }), [])
+  const draftRef = useRef(draft)
+  draftRef.current = draft
+  return (
+    <div className="pet-identity" data-testid="pet-identity">
+      <input
+        type="text"
+        className="pet-identity__name"
+        placeholder="Name your light"
+        aria-label="Name your light (optional)"
+        maxLength={18}
+        autoComplete="off"
+        spellCheck={false}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => setId({ name: draft })}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            setId({ name: draft })
+            shapeBus.confirm()
+          }
+        }}
+        data-testid="pet-name"
+      />
+      <div className="pet-identity__colors" role="radiogroup" aria-label="Colour of its light">
+        {PET_COLORS.map((c, i) => {
+          const on = (color ?? PET_COLORS[0].hex) === c.hex
+          return (
+            <button
+              key={c.hex}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-label={c.name}
+              className={`pet-identity__swatch${on ? ' is-on' : ''}`}
+              style={{ ['--c' as string]: c.hex }}
+              onClick={() => setId({ color: i === 0 ? null : c.hex })}
+              data-testid={`pet-color-${c.name.toLowerCase()}`}
+            />
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function Genesis() {
   const step = useJourney((s) => s.genesisStep)
   const skip = useJourney((s) => s.skipIntro)
@@ -136,6 +202,7 @@ function Genesis() {
       {hint && <Ghost step={id} />}
       {copy.sr && <p className="sr-only" data-testid="genesis-sr">{copy.sr}</p>}
       {id === 'shape' && <ShapeEditor />}
+      {id === 'shape' && <PetIdentity />}
       {id === 'shape' ? (
         <div className="corner corner--br" data-testid="shape-controls">
           <Button kind="ghost" onClick={skip} data-testid="skip-intro" aria-label="Skip intro" style={{ opacity: 0.5 }}>Skip intro</Button>
@@ -303,6 +370,7 @@ function RevealUi() {
   const enterGraph = useJourney((s) => s.enterGraph)
   const restart = useJourney((s) => s.restartJourney)
   const choice = useJourney((s) => s.choice)
+  const petName = useJourney((s) => s.petName)
   const completeAll = () => {
     const s = useJourney.getState()
     // the peaceful ending never walked the partner scenes
@@ -311,7 +379,7 @@ function RevealUi() {
   useEffect(completeAll, [])
   return (
     <div className="layer" data-testid="reveal-ui" data-step={step} data-ending={choice === 'no' ? 'peaceful' : 'positive'}>
-      {choice === 'no' && step === 0 && <p className="narrative narrative--genesis" style={{ top: y(690) }} data-testid="narrative">Its own light.</p>}
+      {choice === 'no' && step === 0 && <p className="narrative narrative--genesis" style={{ top: y(690) }} data-testid="narrative">{petName ? `${petName}. Its own light.` : 'Its own light.'}</p>}
       <Button className="corner corner--tr" onClick={() => useJourney.getState().setPaused(true)} data-testid="pause" aria-label="Pause">Pause</Button>
       {step < 2 ? (
         <Button kind="ghost" className="corner corner--br" onClick={() => setStep(step + 1)} data-testid="reveal-skip" style={{ opacity: 0.5 }}>Skip</Button>
@@ -358,6 +426,14 @@ function GestureCaption() {
   )
 }
 
+/** The colour the player gave the Pet's light tints its own aura in every scene. */
+function usePetColor() {
+  const color = useJourney((s) => s.petColor)
+  useEffect(() => {
+    setRelational({ ownColor: color ?? PET_COLORS[0].hex })
+  }, [color])
+}
+
 /** DOM overlay: all essential controls. Everything is a real button (44px target, focus ring). */
 export function Ui() {
   const phase = useJourney((s) => s.phase)
@@ -368,6 +444,7 @@ export function Ui() {
   const rewinding = useRewind((s) => s.active)
   const overlay = useOverlayPresence(settingsOpen ? 'settings' : paused ? 'pause' : null, reduced)
   useHotkeys()
+  usePetColor()
   return (
     <div className="ui" data-testid="ui" data-phase={phase} data-reduced={reduced} data-rewinding={rewinding} style={{ ['--s' as string]: m.scale }}>
       {phase === 'landing' && <Landing />}

@@ -73,6 +73,8 @@ export const graphUi = {
   pull: GRAPH_NODES.map(() => ({ x: 0, y: 0 })),
   /** Per-node scene light colour (loaded from the poster on hover / when visited). */
   light: GRAPH_NODES.map(() => null as string | null),
+  /** Where the Pet's head rests (symbol units), for its name tag. */
+  head: null as Pt | null,
 }
 /** The node the hover / focus / magnet currently points at. */
 export const hotNode = () => (graphUi.hover >= 0 ? graphUi.hover : graphUi.focus >= 0 ? graphUi.focus : graphUi.near)
@@ -322,7 +324,7 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
     const oth = pr.other
     const b = pr.headBoost
     if (pet.pt) {
-      halos.set(hi, pet.pt.x, pet.pt.y, 44 * b, pet.opacity * 0.8 * v.opacity, '#bfd9ff')
+      halos.set(hi, pet.pt.x, pet.pt.y, 44 * b, pet.opacity * 0.8 * v.opacity, useJourney.getState().petColor ?? '#bfd9ff')
       cores.set(hi, pet.pt.x, pet.pt.y, 11, pet.opacity * v.opacity, '#ffffff')
     } else {
       halos.set(hi, 0, 0, 0, 0, '#fff')

@@ -97,6 +97,19 @@ describe('journey store', () => {
     expect(st().phase).toBe('reveal')
   })
 
+  it('keeps the name and colour the player gave the Pet (trimmed, 18 characters at most), also after Experience', () => {
+    st().setPetIdentity({ name: '  Mira   the  first light of all ', color: '#8fb4ff' })
+    expect(st().petName).toBe('Mira the first lig')
+    expect(st().petColor).toBe('#8fb4ff')
+    st().setPetIdentity({ color: null })
+    expect(st().petName).toBe('Mira the first lig')
+    expect(st().petColor).toBe(null)
+    st().setPetIdentity({ name: 'Mira', color: '#7fe0d0' })
+    st().exitToLanding()
+    expect(st().petName).toBe('Mira')
+    expect(st().petColor).toBe('#7fe0d0')
+  })
+
   it('entering scene 1 replays the crowd beat of the genesis', () => {
     st().enterGraph()
     st().enterScene(1)

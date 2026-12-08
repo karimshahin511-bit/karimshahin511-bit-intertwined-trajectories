@@ -717,3 +717,77 @@ button {
   .gesture-caption { transition: none; }
 }
 .ui[data-reduced="true"] .gesture-caption { transition: none; }
+
+/* personalisation (shape step): the Pet's name and the colour of its light */
+.pet-identity {
+  position: absolute;
+  left: 50%;
+  top: calc(96px * var(--s, 1));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 8px 10px 8px 8px;
+  border-radius: 999px;
+  background: rgba(12, 12, 18, 0.5);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+.pet-identity__name {
+  width: 190px;
+  height: 44px;
+  padding: 0 18px;
+  border: 1px solid rgba(220, 230, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #eef3ff;
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+  transition: border-color 160ms ease-out, background-color 160ms ease-out;
+}
+.pet-identity__name::placeholder { color: rgba(220, 230, 255, 0.5); }
+.pet-identity__name:focus-visible { border-color: rgba(220, 230, 255, 0.7); background: rgba(255, 255, 255, 0.08); }
+.pet-identity__colors { display: flex; gap: 6px; }
+.pet-identity__swatch {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.pet-identity__swatch::before {
+  content: '';
+  position: absolute;
+  inset: 11px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #fff 0, var(--c) 45%, color-mix(in srgb, var(--c) 40%, #000) 100%);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--c) 60%, transparent);
+  transition: transform 160ms ease-out;
+}
+.pet-identity__swatch.is-on::before { transform: scale(1.25); }
+.pet-identity__swatch.is-on::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(240, 245, 255, 0.85);
+}
+.pet-identity__swatch:active::before { transform: scale(0.92); }
+.pet-identity__swatch:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* the Pet's name under its head on the graph */
+.pet-name-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  color: rgba(225, 236, 255, 0.85);
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 0 12px rgba(150, 190, 255, 0.5);
+}

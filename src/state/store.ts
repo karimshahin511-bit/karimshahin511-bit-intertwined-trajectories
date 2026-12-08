@@ -38,6 +38,9 @@ export interface JourneyState extends NavSnapshot {
   history: NavSnapshot[]
   /** The Pet's chosen outline (contour points, rest-radius units, y up) or null for the original round Pet. */
   petShape: number[] | null
+  /** The name the player gave the Pet ('' = unnamed) and the colour of its own light (null = its original light). */
+  petName: string
+  petColor: string | null
   /** The Reflection answer to "Open to a new connection?" (null until answered). */
   choice: Choice
   /** The relational light each completed scene left behind: replays start from it, so they never corrupt the story. */
@@ -55,6 +58,8 @@ export interface JourneyActions {
   setGenesisStep(i: number): void
   /** Persist (or clear with null) the Pet's customised outline; used by the Pet in every later scene and the graph heads. */
   setPetShape(shape: number[] | null): void
+  /** Persist the Pet's name and light colour (prologue, shape step); kept like the shape. */
+  setPetIdentity(id: { name?: string; color?: string | null }): void
   advanceGenesis(): void
   skipIntro(): void
   enterGraph(): void
@@ -113,6 +118,8 @@ export function initialState(): JourneyState {
     },
     history: [],
     petShape: null,
+    petName: '',
+    petColor: null,
     choice: null,
     lightAfter: {},
     replay: false,
@@ -128,6 +135,8 @@ export const useJourney = create<JourneyStore>()((set, get) => ({
 
   begin: () => (stepAt = typeof performance !== 'undefined' ? performance.now() : 0, set((s) => ({ phase: 'genesis', genesisStep: GENESIS_START, history: pushed(s), paused: false }))),
   setPetShape: (shape) => set({ petShape: shape && shape.length ? shape.slice() : null }),
+  setPetIdentity: ({ name, color }) =>
+    set((s) => ({ petName: name !== undefined ? name.replace(/\s+/g, ' ').trim().slice(0, 18) : s.petName, petColor: color !== undefined ? color : s.petColor })),
   setGenesisStep: (i) => {
     stepAt = typeof performance !== 'undefined' ? performance.now() : 0
     set({ genesisStep: Math.min(LAST_GENESIS, Math.max(0, i)) })
@@ -232,7 +241,7 @@ export const useJourney = create<JourneyStore>()((set, get) => ({
       history: pushed(s),
     })),
   // the shape is the player's own: it survives leaving to the landing page
-  exitToLanding: () => set((s) => ({ ...initialState(), settings: s.settings, petShape: s.petShape, epoch: s.epoch + 1 })),
+  exitToLanding: () => set((s) => ({ ...initialState(), settings: s.settings, petShape: s.petShape, petName: s.petName, petColor: s.petColor, epoch: s.epoch + 1 })),
   setPaused: (p) => set((s) => (s.phase === 'scene' || s.phase === 'graph' || s.phase === 'reveal' ? { paused: p, settingsOpen: p ? s.settingsOpen : false } : s)),
   togglePause: () => get().setPaused(!get().paused),
   setSettingsOpen: (o) => set((s) => ({ settingsOpen: o, paused: o ? true : s.paused && s.phase === 'scene' })),
