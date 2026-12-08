@@ -8,3 +8,6 @@ export const publishHint = (v: boolean) => {
 export const setGenesisLine = (line: string | null) => {
   if (useGenesisHint.getState().line !== line) useGenesisHint.setState({ line })
 }
+
+/** Written by the crowd step: once the other entity is discovered the signifiers (hold hint) are gone. */
+export const crowdFx = { discovered: false }

@@ -1,5 +1,10 @@
 import { create } from 'zustand'
 import { SCENE_COUNT, GENESIS_STEPS } from '../data/journey'
+import { afterScene, type Choice } from '../narrative/flow'
+import { emitNarrative } from '../narrative/events'
+import { snapRelational, relationalTarget, resetRelational, type RelationalState } from '../engine/relational'
+import { startState } from '../narrative/relationalBeats'
+import { firstBeatOfScene } from '../narrative/storyboard'
 
 export type Phase = 'landing' | 'genesis' | 'graph' | 'scene' | 'reveal'
 export type StageVariant = 'start' | 'acting' | 'consequence' | 'alt'
@@ -33,9 +38,19 @@ export interface JourneyState extends NavSnapshot {
   history: NavSnapshot[]
   /** The Pet's chosen outline (contour points, rest-radius units, y up) or null for the original round Pet. */
   petShape: number[] | null
+  /** The Reflection answer to "Open to a new connection?" (null until answered). */
+  choice: Choice
+  /** The relational light each completed scene left behind: replays start from it, so they never corrupt the story. */
+  lightAfter: Record<number, RelationalState>
+  /** True while a scene that was already completed is being played again from Graph World. */
+  replay: boolean
 }
 
 export interface JourneyActions {
+  /** Answer the Reflection choice. Yes opens the partner trajectory (scenes 7-9), No leads to the peaceful ending. */
+  choose(c: 'yes' | 'no'): void
+  /** The relational state a scene starts from (stored journey state, else the storyboard table). */
+  lightBefore(id: number): RelationalState
   begin(): void
   setGenesisStep(i: number): void
   /** Persist (or clear with null) the Pet's customised outline; used by the Pet in every later scene and the graph heads. */
@@ -98,6 +113,9 @@ export function initialState(): JourneyState {
     },
     history: [],
     petShape: null,
+    choice: null,
+    lightAfter: {},
+    replay: false,
   }
 }
 
@@ -125,19 +143,43 @@ export const useJourney = create<JourneyStore>()((set, get) => ({
     else set({ genesisStep: s.genesisStep + 1 })
   },
   skipIntro: () => get().enterGraph(),
-  enterGraph: () =>
+  choose: (c) => {
+    if (get().choice === c) return
+    emitNarrative({ type: 'choice', question: 'open-to-new-connection', value: c })
+    set({ choice: c })
+    if (c === 'no') get().enterReveal()
+  },
+  lightBefore: (id) => {
+    const s = get()
+    const prev = s.lightAfter[id - 1]
+    return prev ?? startState(firstBeatOfScene(id))
+  },
+  enterGraph: () => {
+    // leaving a scene (or a replay) puts the live light back to where the journey stands
+    const s0 = get()
+    const last = [...s0.completed].sort((a, b) => b - a).find((c) => s0.lightAfter[c])
+    if (last) snapRelational(s0.lightAfter[last])
+    else resetRelational()
     set((s) => ({
       phase: 'graph',
+      replay: false,
       sceneId: null,
       settled: false,
       paused: false,
       settingsOpen: false,
       history: s.phase === 'graph' ? s.history : pushed(s),
-    })),
+    }))
+  },
   enterScene: (id) =>
     set((s) => {
       const sceneId = clampScene(id)
+      if (sceneId === 1) {
+        // the encounter is the crowd beat of the prologue: replaying it re-enters the genesis crowd step
+        stepAt = typeof performance !== 'undefined' ? performance.now() : 0
+        return { phase: 'genesis', sceneId: null, genesisStep: GENESIS_STEPS.indexOf('crowd'), settled: false, paused: false, settingsOpen: false, replay: s.completed.includes(1), epoch: s.epoch + 1, history: pushed(s) }
+      }
       return {
+        replay: s.completed.includes(sceneId),
         phase: 'scene',
         sceneId,
         settled: false,
@@ -153,6 +195,8 @@ export const useJourney = create<JourneyStore>()((set, get) => ({
     set((s) => ({
       settled: s.sceneId === id ? true : s.settled,
       completed: s.completed.includes(id) ? s.completed : [...s.completed, id],
+      // a replay never overwrites what the journey committed
+      lightAfter: s.replay && s.lightAfter[id] ? s.lightAfter : { ...s.lightAfter, [id]: { ...relationalTarget() } },
     })),
   nextScene: () => {
     const s = get()
@@ -160,8 +204,10 @@ export const useJourney = create<JourneyStore>()((set, get) => ({
     const id = s.sceneId
     // Continue/N counts the scene as passed even if it was skipped.
     if (!s.completed.includes(id)) set({ completed: [...s.completed, id] })
-    if (id >= SCENE_COUNT) get().enterReveal()
-    else get().enterScene(id + 1)
+    const next = afterScene(id)
+    if (next === 'graph') get().enterGraph()
+    else if (next === 'reveal') get().enterReveal()
+    else get().enterScene(next)
   },
   againScene: () =>
     set((s) => {
@@ -176,6 +222,9 @@ export const useJourney = create<JourneyStore>()((set, get) => ({
       sceneId: null,
       completed: [],
       stage: {},
+      choice: null,
+      lightAfter: {},
+      replay: false,
       settled: false,
       paused: false,
       settingsOpen: false,
@@ -210,6 +259,9 @@ export function snapshot(s: JourneyStore) {
     settings: { ...s.settings },
     historyDepth: s.history.length,
     petShape: s.petShape ? s.petShape.length / 2 : 0,
+    choice: s.choice,
+    replay: s.replay,
+    lightAfter: Object.keys(s.lightAfter).map(Number),
     epoch: s.epoch,
   }
 }

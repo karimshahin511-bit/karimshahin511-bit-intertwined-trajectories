@@ -4,6 +4,10 @@ import { create } from 'zustand'
 import { useJourney, type StageVariant } from '../state/store'
 import { subscribeGesture, subscribeKeys, input } from '../engine/input'
 import { fieldState } from '../engine/field'
+import { emitNarrative, type TransitionKind } from '../narrative/events'
+import { currentBeat } from '../narrative/useBeat'
+import { afterScene } from '../narrative/flow'
+import { firstBeatOfScene } from '../narrative/storyboard'
 import { wallDt } from './kit/machine'
 
 /** Narrative line currently shown in the aria-live region (DOM). */
@@ -23,6 +27,12 @@ export interface SceneApi {
   narrate(text: string | null): void
   /** Optional reactive-field knobs. */
   field: typeof fieldState
+  /**
+   * The beat's authored hand-over: after `delayMs` (wall clock, held while paused) the story moves on by itself with the
+   * named transition. INTEGRATE(optics): the visual of each `kind` (lensing, fracture, tap-zoom-into-light ...) is the optics
+   * engineer's; until then the existing dissolve veil carries every hand-over.
+   */
+  transition(kind: TransitionKind, delayMs?: number): void
 }
 
 /** The scene-facing store facade. */
@@ -37,7 +47,29 @@ export function useScene(id: number): SceneApi {
   const setStage = useCallback((v: StageVariant) => setStageStore(id, v), [id, setStageStore])
   const complete = useCallback(() => completeStore(id), [id, completeStore])
   useEffect(() => () => narrate(null), [narrate])
-  return { id, stage, setStage, complete, settled, paused, reducedMotion, narrate, field: fieldState }
+  const timer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  const epoch0 = useRef(useJourney.getState().epoch)
+  const transition = useCallback(
+    (kind: TransitionKind, delayMs = 0) => {
+      window.clearTimeout(timer.current)
+      const reduced = useJourney.getState().settings.reducedMotion
+      const fire = () => {
+        const j = useJourney.getState()
+        if (j.phase !== 'scene' || j.sceneId !== id || j.epoch !== epoch0.current) return
+        if (j.paused || j.settingsOpen) {
+          timer.current = window.setTimeout(fire, 400)
+          return
+        }
+        const after = afterScene(id)
+        emitNarrative({ type: 'transition', from: currentBeat(), to: typeof after === 'number' ? firstBeatOfScene(after) : after === 'graph' ? 'reflection' : null, kind })
+        j.nextScene()
+      }
+      timer.current = window.setTimeout(fire, reduced ? Math.min(delayMs, 400) : delayMs)
+    },
+    [id],
+  )
+  return { id, stage, setStage, complete, settled, paused, reducedMotion, narrate, field: fieldState, transition }
 }
 
 export interface SceneFlowTimers {

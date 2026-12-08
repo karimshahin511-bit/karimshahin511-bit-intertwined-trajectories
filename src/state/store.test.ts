@@ -24,11 +24,11 @@ describe('journey store', () => {
     expect(st().phase).toBe('graph')
   })
 
-  it('genesis order: awakening, flight, shape -> look -> zoom -> crowd -> time, then the graph reveal', () => {
+  it('genesis order: awakening, flight, shape -> zoom -> crowd (no look / time steps), then the graph reveal steps', () => {
     expect(GENESIS_STEPS.slice(0, 4)).toEqual(['0a', '0b', '0c', '0d'])
-    expect(GENESIS_STEPS.slice(4, 8)).toEqual(['shape', 'look', 'zoom', 'crowd'])
-    expect(GENESIS_STEPS.slice(9)).toEqual(['0e', '0f', '0g', '0h'])
-    expect(genesisIndex('crowd')).toBe(7)
+    expect(GENESIS_STEPS.slice(4, 7)).toEqual(['shape', 'zoom', 'crowd'])
+    expect(GENESIS_STEPS.slice(7)).toEqual(['0e', '0f', '0g', '0h'])
+    expect(genesisIndex('crowd')).toBe(6)
   })
 
   it('the Pet shape persists through navigation and to the landing page; null = the original round Pet', () => {
@@ -36,7 +36,7 @@ describe('journey store', () => {
     st().setPetShape([1, 0, 0, 1, -1, 0, 0, -1])
     st().begin()
     st().skipIntro()
-    st().enterScene(1)
+    st().enterScene(2)
     expect(st().petShape).toHaveLength(8)
     st().exitToLanding()
     expect(st().petShape).toHaveLength(8)
@@ -59,10 +59,10 @@ describe('journey store', () => {
   it('enterScene sets start variant, resets settled, bumps epoch', () => {
     st().enterGraph()
     const e = st().epoch
-    st().enterScene(1)
+    st().enterScene(2)
     expect(st().phase).toBe('scene')
-    expect(st().sceneId).toBe(1)
-    expect(st().stage[1]).toBe('start')
+    expect(st().sceneId).toBe(2)
+    expect(st().stage[2]).toBe('start')
     expect(st().epoch).toBe(e + 1)
     expect(st().settled).toBe(false)
   })
@@ -76,21 +76,55 @@ describe('journey store', () => {
   })
 
   it('completeScene marks settled and is idempotent', () => {
-    st().enterScene(1)
-    st().completeScene(1)
-    st().completeScene(1)
-    expect(st().completed).toEqual([1])
+    st().enterScene(2)
+    st().completeScene(2)
+    st().completeScene(2)
+    expect(st().completed).toEqual([2])
     expect(st().settled).toBe(true)
   })
 
-  it('nextScene advances, and from scene 9 goes to reveal', () => {
-    st().enterScene(1)
+  it('nextScene advances; Withdrawal leads to the Reflection (graph), the Ending to the reveal', () => {
+    st().enterScene(2)
     st().nextScene()
-    expect(st().sceneId).toBe(2)
-    expect(st().completed).toContain(1)
+    expect(st().sceneId).toBe(3)
+    expect(st().completed).toContain(2)
+    st().enterScene(6)
+    st().nextScene()
+    expect(st().phase).toBe('graph')
     st().enterScene(9)
     st().nextScene()
     expect(st().phase).toBe('reveal')
+  })
+
+  it('entering scene 1 replays the crowd beat of the genesis', () => {
+    st().enterGraph()
+    st().enterScene(1)
+    expect(st().phase).toBe('genesis')
+    expect(GENESIS_STEPS[st().genesisStep]).toBe('crowd')
+  })
+
+  it('Reflection: Yes keeps the partner trajectory open, No goes to the peaceful ending; neither is undone by a replay', () => {
+    st().enterScene(6)
+    st().completeScene(6)
+    expect(st().choice).toBeNull()
+    st().choose('yes')
+    expect(st().choice).toBe('yes')
+    expect(st().phase).not.toBe('reveal')
+    st().choose('no')
+    expect(st().phase).toBe('reveal')
+    expect(st().choice).toBe('no')
+    // replaying an earlier scene keeps the answer and does not rewrite its committed light
+    st().enterGraph()
+    st().completeScene(2)
+    const before = st().lightAfter[2]
+    st().enterScene(2)
+    expect(st().replay).toBe(true)
+    st().completeScene(2)
+    expect(st().lightAfter[2]).toBe(before)
+    expect(st().choice).toBe('no')
+    st().restartJourney()
+    expect(st().choice).toBeNull()
+    expect(st().completed).toEqual([])
   })
 
   it('againScene remounts without leaving the scene', () => {
@@ -121,7 +155,7 @@ describe('journey store', () => {
   it('pause only applies in interactive phases and closing pause closes settings', () => {
     st().setPaused(true)
     expect(st().paused).toBe(false)
-    st().enterScene(1)
+    st().enterScene(2)
     st().setPaused(true)
     expect(st().paused).toBe(true)
     st().setSettingsOpen(true)
