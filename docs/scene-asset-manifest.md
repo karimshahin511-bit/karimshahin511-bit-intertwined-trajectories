@@ -1,6 +1,6 @@
 # Scene to asset manifest
 
-Source: Figma file d8ONOIFeTe1Tnd2XbVTWbH (read only). Digital storyboard page "Integrated Storyboard V1" (node 295:2, frame 295:3, 57 frames, plus "Open questions" 302:1837). Screenshots of every frame: `/tmp/claude-0/s/189494965801/scratchpad/storyboard/NN-<name>.png` (cropped from row renders, 1 px per Figma px). Machine-readable twin: `src/data/figma/storyboard.json`. Code lookups: `src/narrative/assets.ts`.
+Source: Figma file d8ONOIFeTe1Tnd2XbVTWbH (read only). Digital storyboard page "Integrated Storyboard V1" (node 295:2, frame 295:3, 57 frames, plus "Open questions" 302:1837). Screenshots of every frame: `reference/storyboard-frames/NN-<name>.png` (cropped from row renders, 1 px per Figma px). Machine-readable twin: `src/data/figma/storyboard.json`. Code lookups: `src/narrative/assets.ts`.
 
 Legend: MISSING = no original asset can be retrieved; a named slot is given, nothing is approximated.
 

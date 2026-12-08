@@ -11,7 +11,7 @@ Source: Figma file d8ONOIFeTe1Tnd2XbVTWbH (pages Foundations, Characters, Compon
 characters/ (pet-* 8 states, pet-self-marker, partner-amber-blob-*, other-figure-*), components/ (touch ring, hint chevron, aura, ring, ghost gesture, tip/cue, trajectory-*, light-field/*), graph/ (regions, facets, lines, nodes, dust), backgrounds/ (video posters).
 
 ## QA reference screenshots
-/tmp/claude-0/s/189494965801/scratchpad/reference/ (QA only, not for shipping).
+reference/figma-reference/ (QA only, not for shipping).
 
 ## Ordering note
 Prototype order: Landing > 0a-0h > Graph Intro > Encounter > Curiosity > Connection > Uncertainty > Rejection > Withdrawal > Real meeting > Shared moments > Ending (9b-9d Final Reveal) > About. Journey page lists Figma numbers 0-8 (Rejection=0 ... Ending=8) and its "Flow 1" is numeric; the clickable prototype follows the order above.

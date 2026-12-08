@@ -5,7 +5,7 @@ GlowLab contributes cinematic and computational techniques, research informs mot
 Three.js project is the foundation: reuse modules, no restart, no redesign. Do NOT modify the Figma file.
 
 Sources:
-- Storyboard sketches (3 pages): /tmp/claude-0/s/189494965801/scratchpad/sources/storyboard-sketches.pdf
+- Storyboard sketches (3 pages): reference/storyboard-sketches.pdf
   - p1: crowd of ellipses around the Pet -> CURIOSITY: the Pet meets one entity with a distinct light, a pink accent ring
     appears around the Pet ("play with zoom in / zoom out and graph") -> following an irregular trajectory -> CONNECTION
     (Happy cloud Pet, the two entities overlap as an infinity) -> UNCERTAINTY: a black hole spiral in the infinity, the
@@ -15,7 +15,7 @@ Sources:
     small triangle); WITHDRAWAL: hexagon Pet inside a circle.
   - p3: "hold to refind your light" (glow returns around the hexagon); a graph line view: "possibility to unlock a new
     connection: yes or no".
-- Research atlas: /tmp/claude-0/s/189494965801/scratchpad/sources/research-atlas.pdf (pp 15-20: Roberti, Turati &
+- Research atlas: reference/research-atlas.pdf (pp 15-20: Roberti, Turati &
   Actis-Grosso 2024, doi 10.1371/journal.pone.0301896: fearful parabolic jump + shaking and return; happy wavelike
   motion growing to bursts; neutral translational; fear recognised faster than happiness, so give positive scenes
   distinctive reciprocal actions). Also Heider & Simmel 1944, Ratajska, Brown & Chabris 2020, Marañes, Gutierrez &
