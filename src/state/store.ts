@@ -33,6 +33,10 @@ export interface JourneyState extends NavSnapshot {
   epoch: number
   paused: boolean
   settingsOpen: boolean
+  /** An information page over the experience (Figma 'About the group', 'Process'); the experience pauses under it. */
+  page: 'about' | 'process' | null
+  /** Whether the experience was already paused when the page opened (restored on close). */
+  pageWasPaused: boolean
   settings: Settings
   /** Back stack for reversible navigation. */
   history: NavSnapshot[]
@@ -76,6 +80,7 @@ export interface JourneyActions {
   setPaused(p: boolean): void
   togglePause(): void
   setSettingsOpen(o: boolean): void
+  openPage(p: 'about' | 'process' | null): void
   setSetting<K extends keyof Settings>(k: K, v: Settings[K]): void
   /** Undo the last navigation (history pop). */
   back(): void
@@ -110,6 +115,8 @@ export function initialState(): JourneyState {
     epoch: 0,
     paused: false,
     settingsOpen: false,
+    page: null,
+    pageWasPaused: false,
     settings: {
       reducedMotion: prefersReducedMotion(),
       sound: false,
@@ -244,6 +251,12 @@ export const useJourney = create<JourneyStore>()((set, get) => ({
   exitToLanding: () => set((s) => ({ ...initialState(), settings: s.settings, petShape: s.petShape, petName: s.petName, petColor: s.petColor, epoch: s.epoch + 1 })),
   setPaused: (p) => set((s) => (s.phase === 'scene' || s.phase === 'graph' || s.phase === 'reveal' ? { paused: p, settingsOpen: p ? s.settingsOpen : false } : s)),
   togglePause: () => get().setPaused(!get().paused),
+  openPage: (p) =>
+    set((s) => {
+      const pausable = s.phase === 'scene' || s.phase === 'graph' || s.phase === 'reveal'
+      if (p) return { page: p, pageWasPaused: s.page ? s.pageWasPaused : s.paused, paused: pausable ? true : s.paused }
+      return { page: null, paused: pausable ? s.pageWasPaused : s.paused }
+    }),
   setSettingsOpen: (o) => set((s) => ({ settingsOpen: o, paused: o ? true : s.paused && s.phase === 'scene' })),
   setSetting: (k, v) => set((s) => ({ settings: { ...s.settings, [k]: v } })),
   back: () =>

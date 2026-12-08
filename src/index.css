@@ -791,3 +791,80 @@ button {
   pointer-events: none;
   text-shadow: 0 0 12px rgba(150, 190, 255, 0.5);
 }
+
+/* information pages (Figma "D / About the group", "D / Process") */
+.ui .info-page {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  background: var(--void);
+  pointer-events: auto;
+  animation: info-in var(--dur-enter) var(--ease-out);
+}
+@keyframes info-in {
+  from { opacity: 0; transform: translateY(var(--enter-y)); }
+}
+.ui[data-reduced='true'] .info-page { animation: none; }
+.info-page .header { position: sticky; background: var(--void); }
+.info-page__main {
+  padding: 76px var(--inset) 80px;
+  max-width: 1440px;
+}
+.info-page h1 {
+  margin: 0 0 40px;
+  font: 400 24px/32px var(--font);
+  color: var(--white);
+  outline: none;
+}
+.info-page__lead {
+  margin: 0 0 32px;
+  font: 400 16px/24px var(--font);
+  color: rgba(255, 255, 255, 0.82);
+}
+.info-cards {
+  list-style: none;
+  margin: 0 0 40px;
+  padding: 0;
+  display: grid;
+  gap: 22px;
+}
+.info-cards--team { grid-template-columns: repeat(auto-fill, minmax(220px, 240px)); }
+.info-cards--process { grid-template-columns: repeat(auto-fill, minmax(260px, 310px)); }
+.info-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px;
+  border-radius: 14px;
+  background: var(--sheet);
+  border: 1px solid var(--sheet-stroke);
+  font: 600 14px/20px var(--font);
+  color: var(--white);
+}
+.info-card__avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: #374049;
+  margin-bottom: 8px;
+}
+.info-card__muted { font: 400 16px/22px var(--font); color: rgba(255, 255, 255, 0.55); }
+.info-card--slot {
+  min-height: 200px;
+  justify-content: space-between;
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+.info-card--slot.is-filled { border-style: solid; justify-content: flex-start; }
+.info-card__list {
+  margin: 0;
+  padding-left: 18px;
+  font: 400 13px/19px var(--font);
+  color: rgba(255, 255, 255, 0.75);
+}
+.info-card__list li + li { margin-top: 6px; }
+.info-page__credit { margin: 0 0 40px; font: 400 16px/24px var(--font); color: rgba(255, 255, 255, 0.55); }
+@media (max-width: 640px) {
+  .nav-long { display: none; }
+  .info-cards--team, .info-cards--process { grid-template-columns: 1fr; }
+}

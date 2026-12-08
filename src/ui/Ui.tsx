@@ -22,6 +22,7 @@ function useHotkeys() {
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const s = useJourney.getState()
       const k = e.key
+      if (s.page) return // an information page handles its own keys (Escape closes it)
       if (k === 'Escape') {
         if (s.settingsOpen) s.setSettingsOpen(false)
         else if (s.phase === 'genesis') s.skipIntro()
@@ -46,26 +47,109 @@ function useHotkeys() {
   }, [])
 }
 
-function Header({ graph }: { graph?: boolean }) {
+function Header({ graph, onPage }: { graph?: boolean; onPage?: boolean }) {
   const exit = useJourney((s) => s.exitToLanding)
   const enterGraph = useJourney((s) => s.enterGraph)
+  const openPage = useJourney((s) => s.openPage)
+  const page = useJourney((s) => s.page)
+  const here = page ?? (graph ? 'graph' : 'experience')
+  if (page && !onPage) return null // the open page carries the header
+  const item = (key: string, label: React.ReactNode, go: () => void) =>
+    here === key ? (
+      <span className="nav-here" aria-current="page" data-testid={`nav-${key}`}>{label}</span>
+    ) : (
+      <button type="button" onClick={go} data-testid={`nav-${key}`}>{label}</button>
+    )
   return (
     <header className="header">
       <p className="brand">Intertwined Trajectories</p>
       <nav className="nav" aria-label="Primary">
-        {graph ? (
+        {item('experience', 'Experience', () => (page ? openPage(null) : exit()))}
+        {item('graph', 'Graph', () => {
+          openPage(null)
+          if (!graph) enterGraph()
+        })}
+        {item('about', <>About<span className="nav-long"> the group</span></>, () => openPage('about'))}
+        {item('process', 'Process', () => openPage('process'))}
+      </nav>
+    </header>
+  )
+}
+
+/** Research behind the motion and the story (the four papers of the project's Visual Research Atlas). */
+const RESEARCH = [
+  'Heider & Simmel (1944): a story made of moving shapes',
+  'Ratajska, Brown & Chabris (2020): social narratives from geometric animations',
+  'Marañes, Gutierrez & Serrano (2024): immersion and attention',
+  'Roberti, Turati & Actis-Grosso (2024): emotion encoded in a movement path',
+]
+const PROCESS_SLOTS: Array<{ title: string; body?: string[] }> = [
+  { title: 'Storyboard' },
+  { title: 'Team sketches' },
+  { title: 'Research', body: RESEARCH },
+  { title: 'UX principles (Headspace · Brilliant — dynamics only)' },
+  { title: 'Character library (Pet · Partner)' },
+  { title: 'Trajectory studies' },
+  { title: 'Roadmap and deadlines' },
+  { title: 'Third-party reference credits' },
+]
+
+/** Figma "D / About the group" and "D / Process": information pages over the experience, placeholders until supplied. */
+function InfoPage({ page }: { page: 'about' | 'process' }) {
+  const openPage = useJourney((s) => s.openPage)
+  const phase = useJourney((s) => s.phase)
+  const begin = useJourney((s) => s.begin)
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true })
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && openPage(null)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [page, openPage])
+  const start = () => {
+    openPage(null)
+    if (phase === 'landing') begin()
+  }
+  return (
+    <div className="info-page" role="dialog" aria-modal="true" aria-labelledby="info-title" data-testid={`page-${page}`}>
+      <Header onPage />
+      <a className="skip-link" href="#info-title" onClick={(e) => (e.preventDefault(), heading.current?.focus())}>Skip to content</a>
+      <main className="info-page__main">
+        <h1 id="info-title" ref={heading} tabIndex={-1}>{page === 'about' ? 'About the group' : 'Process'}</h1>
+        {page === 'about' ? (
           <>
-            <button type="button" onClick={exit} data-testid="nav-experience">Experience</button>
-            <span className="nav-here" aria-current="page" data-testid="nav-graph">Graph</span>
+            <p className="info-page__lead">Team, roles per Roadmap work area and course credit. Placeholder content until supplied by the team.</p>
+            <ul className="info-cards info-cards--team">
+              {[1, 2, 3, 4, 5].map((i) => (
+                <li key={i} className="info-card">
+                  <span className="info-card__avatar" aria-hidden="true" />
+                  <strong>Member {i} — name</strong>
+                  <span className="info-card__muted">Roadmap work area {i} — role</span>
+                </li>
+              ))}
+            </ul>
+            <p className="info-page__credit">Course · institution · year — credit placeholder</p>
           </>
         ) : (
           <>
-            <span className="nav-here" aria-current="page" data-testid="nav-experience">Experience</span>
-            <button type="button" onClick={enterGraph} data-testid="nav-graph">Graph</button>
+            <p className="info-page__lead">How the experience was made. Each slot is a placeholder for a Roadmap deliverable.</p>
+            <ul className="info-cards info-cards--process">
+              {PROCESS_SLOTS.map((slot) => (
+                <li key={slot.title} className={`info-card info-card--slot${slot.body ? ' is-filled' : ''}`}>
+                  <strong>{slot.title}</strong>
+                  {slot.body ? (
+                    <ul className="info-card__list">{slot.body.map((b) => <li key={b}>{b}</li>)}</ul>
+                  ) : (
+                    <span className="info-card__muted">placeholder</span>
+                  )}
+                </li>
+              ))}
+            </ul>
           </>
         )}
-      </nav>
-    </header>
+        <Button kind="primary" onClick={start} data-testid="page-begin">{phase === 'landing' ? 'Begin the experience' : 'Back to the experience'}</Button>
+      </main>
+    </div>
   )
 }
 
@@ -442,7 +526,8 @@ export function Ui() {
   const reduced = useJourney((s) => s.settings.reducedMotion)
   const m = useStageMetrics((s) => s.m)
   const rewinding = useRewind((s) => s.active)
-  const overlay = useOverlayPresence(settingsOpen ? 'settings' : paused ? 'pause' : null, reduced)
+  const page = useJourney((s) => s.page)
+  const overlay = useOverlayPresence(settingsOpen ? 'settings' : paused && !page ? 'pause' : null, reduced)
   useHotkeys()
   usePetColor()
   return (
@@ -453,6 +538,7 @@ export function Ui() {
       {phase === 'scene' && <SceneUi />}
       {phase === 'reveal' && <RevealUi />}
       {(phase === 'scene' || phase === 'genesis' || phase === 'landing' || phase === 'reveal') && <GestureCaption />}
+      {page && <InfoPage page={page} />}
       {overlay.kind === 'settings' ? <SettingsOverlay closing={overlay.closing} /> : overlay.kind === 'pause' ? <PauseOverlay closing={overlay.closing} /> : null}
     </div>
   )
