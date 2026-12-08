@@ -6,11 +6,12 @@ import { figmaToWorld } from '../engine/stage'
 import type { Body } from '../physics/world'
 import { CharacterMotion, newOut, registerCharacter, unregisterCharacter, userIdleSeconds, watchUserActivity, type CharacterKind, type MotionFrame } from '../motion'
 import { input } from '../engine/input'
+import { heartbeat, relational } from '../engine/relational'
+import { heartbeatDeform, type HeartbeatDeform } from '../motion/affect/heartbeat'
 import { Contour, CONTOUR_LIMITS, proximityDeform } from '../motion/contour'
 import { ContourRenderer, defaultPaint } from './contourRender'
 import { useJourney } from '../state/store'
 import { createAuraMaterial, createGlassOrbMaterial, patchSpriteLight, type SpriteLightUniforms } from '../shaders'
-import { relational, heartbeat } from '../engine/relational'
 import { lightReceived as lightReceivedAt, clamp01 } from '../engine/optics/math'
 import { updateOpticsUniforms } from '../engine/optics/uniforms'
 import { useLayers } from './useLayers'
@@ -102,6 +103,8 @@ const MUTUAL_COL = new THREE.Color()
 const QUAD_RING = new THREE.PlaneGeometry(1, 1)
 
 /** Layered, textured character built from the original SVG art (body + separate eyes). */
+const HB: HeartbeatDeform = { sx: 1, sy: 1, uni: 1, light: 1 }
+
 export function CharacterSprite(props: CharacterSpriteProps) {
   const { look, renderOrder = 10 } = props
   const loaded = useLayers(look.url)
@@ -270,9 +273,11 @@ export function CharacterSprite(props: CharacterSpriteProps) {
     motion.blinkInterval = cp.look.blink
     const mo = motion.update(fr)
     motionOut.current = mo
+    // the Pet's body pulses with the shared heartbeat when relational.intensity is high (bounded, area-preserving; none when reduced)
+    const hb = (cp.kind ?? 'pet') === 'pet' ? heartbeatDeform(heartbeat.pulse, relational.intensity, reduced, HB) : heartbeatDeform(0, 0, true, HB)
     const w = figmaToWorld(ps.x, ps.y, m)
     g.position.set(w.x + mo.ox, w.y - mo.oy, 0)
-    fieldLights.set(lightId, { x: w.x, y: w.y, s: cp.look.energy * (cp.opacity ?? 1) * cp.look.opacity * (cp.kind === 'pet' ? relational.individual : 1), color: cp.look.glow })
+    fieldLights.set(lightId, { x: w.x, y: w.y, s: cp.look.energy * (cp.opacity ?? 1) * cp.look.opacity * hb.light * (cp.kind === 'pet' ? relational.individual : 1), color: cp.look.glow })
     // mutual illumination: each other light tints the facing side of this surface (inverse-square softened, bounded)
     let mx = 0
     let my = 0
@@ -298,8 +303,8 @@ export function CharacterSprite(props: CharacterSpriteProps) {
     const ml = Math.hypot(mx, my) || 1
     const mdx = mx / ml
     const mdy = my / ml
-    const sc = (cp.scale ?? 1) * mo.uni
-    g.scale.set(sc * mo.vsx, sc * mo.vsy, 1)
+    const sc = (cp.scale ?? 1) * mo.uni * hb.uni
+    g.scale.set(sc * mo.vsx * hb.sx, sc * mo.vsy * hb.sy, 1)
     g.rotation.z = (cp.rotation ?? 0) + cp.look.tilt + mo.rot
     // oriented stretch: R(a) S(along, perp) R(-a) so stretch follows the velocity direction (volume preserving)
     const a = mo.angle - g.rotation.z
