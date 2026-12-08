@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { createContourMaterial, createEyeMaterial } from '../shaders'
 import { EYES } from '../motion/contour'
+import { relational } from '../engine/relational'
 
 export interface ContourPaint {
   /** Radius of the rest circle in world units (1 contour unit). */
@@ -25,11 +26,17 @@ export interface ContourPaint {
   eyeOpacity: number
   /** Shear along x per unit y (follow-through lean). */
   shear: number
+  /** Mutual illumination: unit direction to the nearest other light (world, y up), strength 0..1 and its colour. */
+  mutualX: number
+  mutualY: number
+  mutual: number
+  mutualColor: string
 }
 
 export const defaultPaint = (): ContourPaint => ({
   R: 48, x: 0, y: 0, opacity: 1, tint: '#a9c7e8', rim: '#bcd3ee', halo: '#a9c7e8', haloAmount: 0.3, time: 0, motion: 1,
   gx: 0, gy: 0, lid: 0, squint: 1, open: 1, eyeOpacity: 1, shear: 0,
+  mutualX: 0, mutualY: 0, mutual: 0, mutualColor: '#ffffff',
 })
 
 /** The original art's eyes sit a little right of the body centre (a neutral glance). */
@@ -178,6 +185,8 @@ export class ContourRenderer {
     u.uOpacity.value = o.opacity
     u.uTime.value = o.time
     u.uMotion.value = o.motion
+    u.uMutual.value.set(o.mutualX, o.mutualY, o.mutual)
+    u.uMutualCol.value.set(o.mutualColor)
     // eyes: face anchored on the centroid; gaze shifts them (GlowLab: .3 R sideways, .16 R vertical), lid / squint set the height
     // The original eyes are always pills (7.6 x 16.5 in the 168 art). A blink may flatten them to a line, a squint narrows
     // them, but at rest and under emotion they never become dots: the pill keeps at least a 1.7 : 1 height to width.
@@ -197,7 +206,8 @@ export class ContourRenderer {
       const mat = m.material as THREE.ShaderMaterial
       mat.uniforms.uHalf.value.set(ew / 2, eh / 2)
       mat.uniforms.uQ.value = Q
-      mat.uniforms.uOpacity.value = o.eyeOpacity * o.opacity
+      // in Darkness the eyes dim with the individual light (they stay readable, never vanish)
+      mat.uniforms.uOpacity.value = o.eyeOpacity * o.opacity * (0.3 + 0.7 * relational.individual)
       mat.uniforms.uColor.value.copy(this.col.set('#f4f8ff'))
     }
   }

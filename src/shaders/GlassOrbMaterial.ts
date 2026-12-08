@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { OPTICS_GLSL, OPTICS_UNIFORMS_GLSL } from './optics.glsl'
+import { opticsUniforms } from '../engine/optics/uniforms'
 
 export interface GlassOrbUniforms {
   uTint: THREE.Color
@@ -23,6 +25,9 @@ void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(p
 const frag = /* glsl */ `
 precision highp float;
 varying vec2 vUv;
+${OPTICS_UNIFORMS_GLSL}
+${OPTICS_GLSL}
+uniform vec3 uMutual; uniform vec3 uMutualCol;
 uniform vec3 uTint; uniform vec3 uRim; uniform vec3 uHalo;
 uniform float uHaloAmount; uniform float uOpacity; uniform float uTime; uniform float uMotion;
 void main(){
@@ -36,7 +41,8 @@ void main(){
   float lit = dot(normalize(p + 1e-5), light) * 0.5 + 0.5;
   vec3 inner = mix(vec3(0.045,0.055,0.075), uTint, pow(rn, 2.2) * (0.35 + 0.65 * lit));
   // fresnel rim
-  float fres = pow(rn, 5.0);
+  // Schlick Fresnel with the bevel-projected cosine (1 - rn): f0 = 0 reproduces the original rn^5 rim
+  float fres = fresnelSchlick(1.0 - rn, 0.0);
   vec3 col = inner + uRim * fres * (0.35 + 0.5 * lit);
   // specular arc, top-left
   float ang = atan(p.y, p.x);
@@ -51,8 +57,22 @@ void main(){
   // halo
   float halo = exp(-pow((r - R*0.6) * 2.6, 2.0)) * uHaloAmount * (1.0 - body);
   halo *= 1.0 + 0.04 * sin(uTime * 1.57) * uMotion;
-  vec3 outCol = col * body + uHalo * halo;
-  float a = clamp(body + halo * 0.55, 0.0, 1.0) * uOpacity;
+  // relational light: individual field, light shared with the other, heartbeat, mutual illumination on the facing side
+  float ind = uRel.x;
+  float shareK = uRel.y * uRel2.y;
+  float face = smoothstep(0.0, 0.95, dot(normalize(p + 1e-5), normalize(uMutual.xy + 1e-5))) * uMutual.z;
+  halo *= ind * (1.0 + 0.35 * shareK) * (1.0 + 0.5 * uRel2.w);
+  vec3 haloC = lightMix(uHalo, lin2srgb(uAccentLin), 0.45 * shareK);
+  haloC = lightMix(haloC, uMutualCol, face * 0.6);
+  halo += 0.1 * face * exp(-pow((r - R) * 5.0, 2.0)) * (1.0 - body);
+  col = lightAdd(col, uMutualCol, face * pow(rn, 3.0) * 0.5 * body);
+  // Darkness: only the faint inner gradient in the Pet's own colour remains
+  vec3 faintC = lin2srgb(uOwnLin * (0.55 + 0.45 * (1.0 - rn)));
+  float faintA = body * (0.07 + 0.2 * (1.0 - rn));
+  col = mix(faintC, col, ind);
+  float bodyA = mix(faintA, body, ind);
+  vec3 outCol = col * bodyA + haloC * halo;
+  float a = clamp(bodyA + halo * 0.55, 0.0, 1.0) * uOpacity;
   gl_FragColor = vec4(outCol, a);
   #include <colorspace_fragment>
 }
@@ -74,6 +94,9 @@ export function createGlassOrbMaterial(): THREE.ShaderMaterial & { uniforms: { [
       uOpacity: { value: 1 },
       uTime: { value: 0 },
       uMotion: { value: 1 },
+      uMutual: { value: new THREE.Vector3(0, 0, 0) },
+      uMutualCol: { value: new THREE.Color('#ffffff') },
+      ...opticsUniforms,
     },
   }) as never
 }

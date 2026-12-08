@@ -9,6 +9,7 @@ import { useRewind } from '../physics/rewind'
 import { getStage } from './metrics'
 import { screenToFigma, figmaToWorld } from './stage'
 import { useJourney } from '../state/store'
+import { opticsState, opticsUniforms, setOpticsBackdrop, updateOpticsUniforms } from './optics/uniforms'
 
 interface MoodOptics {
   tint: [number, number, number]
@@ -46,7 +47,16 @@ export interface GenesisFieldParams {
   lightCol?: string
 }
 
+/** Mutable background source (BackgroundLayer writes it each frame): current texture, the one fading in, and the crossfade 0..1. */
+export interface BackdropSource {
+  a: THREE.Texture | null
+  b: THREE.Texture | null
+  mix: number
+}
+
 export interface LightFieldProps {
+  /** Live backdrop (video / poster textures, crossfading). Overrides `poster`. */
+  backdrop?: { current: BackdropSource }
   mode: FieldMode
   /** Poster URL for mode "poster". */
   poster?: string | null
@@ -59,7 +69,7 @@ export interface LightFieldProps {
  * OpticalField host: a full-viewport quad (behind everything) running OpticalFieldMaterial.
  * Reactive to pointer, characters (via fieldLights), scene energy/emotion and reducedMotion.
  */
-export function LightField({ mode, poster = null, genesis, opacity = 1 }: LightFieldProps) {
+export function LightField({ mode, poster = null, genesis, opacity = 1, backdrop }: LightFieldProps) {
   const mat = useMemo(() => createOpticalFieldMaterial(), [])
   const mesh = useRef<THREE.Mesh>(null)
   const size = useThree((s) => s.size)
@@ -70,7 +80,7 @@ export function LightField({ mode, poster = null, genesis, opacity = 1 }: LightF
   useEffect(() => {
     let alive = true
     let tex: THREE.Texture | null = null
-    if (mode === 'poster' && poster) {
+    if (mode === 'poster' && poster && !backdrop) {
       loadImageTexture(poster)
         .then((t) => {
           if (!alive) return t.dispose()
@@ -86,8 +96,10 @@ export function LightField({ mode, poster = null, genesis, opacity = 1 }: LightF
       alive = false
       tex?.dispose()
     }
-  }, [mode, poster, mat])
+  }, [mode, poster, mat, backdrop])
   useEffect(() => () => mat.dispose(), [mat])
+  // the glass of every character refracts the background this field shows; release it on unmount
+  useEffect(() => () => setOpticsBackdrop(null), [])
 
   // Doherty: every touch/drag answers in the very next frame (ripple on press, a soft push of the light while dragging)
   useEffect(() => {
@@ -115,12 +127,32 @@ export function LightField({ mode, poster = null, genesis, opacity = 1 }: LightF
     })
   }, [mode])
 
-  useFrame((_, dt) => {
+  const gl = useThree((s) => s.gl)
+  const u0 = mat.uniforms
+  const lastBackdrop = useRef<THREE.Texture | null>(null)
+  useFrame(({ clock }, dt) => {
     const m = mesh.current
     if (!m) return
     const st = getStage()
     const reduced = useJourney.getState().settings.reducedMotion
     const paused = useJourney.getState().paused
+    // optics: quality (PerformanceMonitor drops the dpr to 1 on fallback) and the one-per-frame shared uniform block
+    opticsState.reduced = reduced
+    opticsState.low = gl.getPixelRatio() <= 1.01
+    updateOpticsUniforms(clock.elapsedTime)
+    const bd = backdrop?.current
+    if (bd) {
+      u0.uPoster.value = bd.a ?? u0.uPoster.value
+      u0.uPosterReady.value = bd.a ? 1 : 0
+      u0.uPosterB.value = bd.b ?? u0.uPosterB.value
+      u0.uBackMix.value = bd.b ? bd.mix : 0
+    }
+    const showing = bd ? (bd.b && bd.mix > 0.5 ? bd.b : bd.a) : propsRef.current.mode === 'poster' && u0.uPosterReady.value > 0.5 ? (u0.uPoster.value as THREE.Texture) : null
+    opticsUniforms.uBackdropView.value.set(st.visW, st.visH)
+    if (showing !== lastBackdrop.current) {
+      lastBackdrop.current = showing
+      setOpticsBackdrop(showing, st.visW, st.visH)
+    }
     const sm = smooth.current
     if (!paused) sm.t += dt * (reduced ? 0.15 : 1)
     const u = mat.uniforms

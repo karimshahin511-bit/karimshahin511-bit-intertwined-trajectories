@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { NOISE_GLSL } from './common.glsl'
+import { OPTICS_GLSL, OPTICS_UNIFORMS_GLSL } from './optics.glsl'
+import { opticsUniforms } from '../engine/optics/uniforms'
 
 export const FIELD_MODE = { void: 0, genesis: 1, poster: 2, prismatic: 3 } as const
 export type FieldMode = keyof typeof FIELD_MODE
@@ -29,6 +31,8 @@ precision highp float;
 varying vec2 vWorld;
 uniform float uTime; uniform float uMotion; uniform vec2 uView; uniform float uMode;
 uniform sampler2D uPoster; uniform float uPosterReady;
+uniform sampler2D uPosterB; uniform float uBackMix;
+${OPTICS_UNIFORMS_GLSL}
 uniform vec2 uPointer; uniform float uPointerStrength;
 uniform vec3 uChars[${MAX_FIELD_CHARS}]; uniform vec3 uCharCol[${MAX_FIELD_CHARS}];
 uniform float uEnergy; uniform float uEmotion; uniform float uDim; uniform float uOpacity;
@@ -40,6 +44,14 @@ uniform vec4 uDents[${MAX_FIELD_DENTS}];
 uniform vec4 uRipples[${MAX_FIELD_RIPPLES}];
 uniform vec3 uMoodTint; uniform vec4 uMoodOpt; uniform float uTension; uniform float uRewind; uniform float uPointerVel;
 ${NOISE_GLSL}
+${OPTICS_GLSL}
+
+// background (poster / video frame) with an optional crossfade to a second background (a transition keeps both playing)
+vec3 backAt(vec2 uv){
+  vec3 a = texture2D(uPoster, uv).rgb;
+  return uBackMix > 0.001 ? mix(a, texture2D(uPosterB, uv).rgb, uBackMix) : a;
+}
+float segDist(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1.0), 0.0, 1.0); return length(pa - ba * h); }
 
 vec3 prismatic(vec2 p, float t){
   float x = p.x / 720.0;
@@ -128,7 +140,7 @@ void main(){
       float ca = (0.0016 * (0.4 + uEnergy * 1.6) + uMoodOpt.z + uTension * 0.0028 + nearC * 0.0014 + uPointerVel * 0.0012 + uRewind * 0.0034) * m;
       vec2 dir = normalize(p + 1e-3);
       vec2 o = dir * ca * vec2(1.0, va);
-      c = vec3(texture2D(uPoster, uv + o).r, texture2D(uPoster, uv).g, texture2D(uPoster, uv - o).b);
+      c = vec3(backAt(uv + o).r, backAt(uv).g, backAt(uv - o).b);
     } else {
       c = prismatic(p - (uv - uv0) * 1440.0, t);
     }
@@ -149,6 +161,22 @@ void main(){
       col += uCharCol[i] * g * s * 0.16 * (0.7 + uEnergy * 0.8) * uMoodOpt.w;
     }
   }
+  // relational light, shared between the characters: a gradient that spreads between each pair, in the mix of their two colours
+  // (mixed in linear light, one tone curve). The black hole absorbs it (absorb -> 0 light), the heartbeat breathes it.
+  float shareK = uRel.y * uRel2.y * (1.0 - uRel2.x);
+  if (shareK > 0.002) {
+    for (int i = 0; i < ${MAX_FIELD_CHARS}; i++) {
+      for (int j = 0; j < ${MAX_FIELD_CHARS}; j++) {
+        if (j > i && uChars[i].z > 0.001 && uChars[j].z > 0.001) {
+          float d = segDist(p, uChars[i].xy, uChars[j].xy);
+          float sig = 70.0 + 70.0 * uRel.y;
+          float g = exp(-d * d / (2.0 * sig * sig));
+          vec3 mc = lightMix(uCharCol[i], uCharCol[j], 0.5);
+          col = lightAdd(col, mc, g * shareK * 0.22 * min(uChars[i].z, uChars[j].z) * (1.0 + 0.5 * uRel2.w));
+        }
+      }
+    }
+  }
   // ripple rings + pointer glow add light in every mode
   for (int i = 0; i < ${MAX_FIELD_RIPPLES}; i++) {
     vec4 rp = uRipples[i];
@@ -160,7 +188,7 @@ void main(){
   }
   vec2 dpg = p - uPointer;
   col += vec3(0.55, 0.66, 1.0) * exp(-dot(dpg, dpg) / (2.0 * 130.0 * 130.0)) * uPointerStrength * 0.045 * uMotion;
-  col *= 1.0 - uDim;
+  col *= 1.0 - max(uDim, uOptics.y);
   gl_FragColor = vec4(col, uOpacity);
   #include <colorspace_fragment>
 }
@@ -185,6 +213,9 @@ export function createOpticalFieldMaterial() {
       uMode: { value: FIELD_MODE.void },
       uPoster: { value: blank },
       uPosterReady: { value: 0 },
+      uPosterB: { value: blank },
+      uBackMix: { value: 0 },
+      ...opticsUniforms,
       uPointer: { value: new THREE.Vector2(0, 0) },
       uPointerStrength: { value: 0 },
       uChars: { value: chars },

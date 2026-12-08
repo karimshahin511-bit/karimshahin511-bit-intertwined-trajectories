@@ -9,7 +9,10 @@ import { input } from '../engine/input'
 import { Contour, CONTOUR_LIMITS, proximityDeform } from '../motion/contour'
 import { ContourRenderer, defaultPaint } from './contourRender'
 import { useJourney } from '../state/store'
-import { createGlassOrbMaterial } from '../shaders'
+import { createAuraMaterial, createGlassOrbMaterial, patchSpriteLight, type SpriteLightUniforms } from '../shaders'
+import { relational, heartbeat } from '../engine/relational'
+import { lightReceived as lightReceivedAt, clamp01 } from '../engine/optics/math'
+import { updateOpticsUniforms } from '../engine/optics/uniforms'
 import { useLayers } from './useLayers'
 import { fieldLights } from '../engine/field'
 import { ART_SCALE } from './states'
@@ -31,6 +34,9 @@ export interface CharacterHandle {
   lookAt(target: { x: number; y: number } | null): void
   /** Root group for custom motion layers. */
   readonly group: THREE.Group | null
+  /** 0..1 light this character currently receives from the other entities (mutual illumination; softened inverse-square).
+   *  The motion engineer maps it to a subtle surface deformation. */
+  readonly lightReceived: number
 }
 
 export interface CharacterSpriteProps {
@@ -82,11 +88,18 @@ const PROX_TMP = new Float64Array(CONTOUR_LIMITS.n * 2)
 interface Slot {
   body: THREE.MeshBasicMaterial
   eyes: THREE.MeshBasicMaterial
+  light: SpriteLightUniforms
   bodyMesh: THREE.Mesh | null
   eyesMesh: THREE.Mesh | null
 }
 
 const mkMat = () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, toneMapped: false })
+const mkSlot = (self: boolean): Slot => {
+  const body = mkMat()
+  return { body, eyes: mkMat(), light: patchSpriteLight(body, self), bodyMesh: null, eyesMesh: null }
+}
+const MUTUAL_COL = new THREE.Color()
+const QUAD_RING = new THREE.PlaneGeometry(1, 1)
 
 /** Layered, textured character built from the original SVG art (body + separate eyes). */
 export function CharacterSprite(props: CharacterSpriteProps) {
@@ -94,12 +107,20 @@ export function CharacterSprite(props: CharacterSpriteProps) {
   const loaded = useLayers(look.url)
   const group = useRef<THREE.Group>(null)
   const slots = useMemo<[Slot, Slot]>(
-    () => [
-      { body: mkMat(), eyes: mkMat(), bodyMesh: null, eyesMesh: null },
-      { body: mkMat(), eyes: mkMat(), bodyMesh: null, eyesMesh: null },
-    ],
-    [],
+    () => [mkSlot(props.kind === 'pet'), mkSlot(props.kind === 'pet')],
+    [], // eslint-disable-line react-hooks/exhaustive-deps
   )
+  // the other's accent: a thin ring of its colour just outside the Pet's ORIGINAL aura, scaled by relational.accent
+  const accentMat = useMemo(() => {
+    const m = createAuraMaterial('#ffffff')
+    m.uniforms.uPetAura.value = 0
+    m.uniforms.uAccentRing.value = 1
+    m.uniforms.uFill.value = 0
+    m.uniforms.uRingAlpha.value = 0
+    return m
+  }, [])
+  const accentRef = useRef<THREE.Mesh>(null)
+  const received = useRef(0)
   const orbMat = useMemo(() => createGlassOrbMaterial(), [])
   const storeShape = useJourney((s) => (props.kind === 'pet' ? s.petShape : null))
   const ownContour = useMemo(() => {
@@ -154,6 +175,9 @@ export function CharacterSprite(props: CharacterSpriteProps) {
       get group() {
         return group.current
       },
+      get lightReceived() {
+        return received.current
+      },
     }),
     [motion],
   )
@@ -169,6 +193,8 @@ export function CharacterSprite(props: CharacterSpriteProps) {
     slot.eyes.map = loaded.layers.eyes
     slot.body.needsUpdate = true
     slot.eyes.needsUpdate = true
+    const img = loaded.layers.body.image as { width?: number; height?: number } | undefined
+    if (img?.width) slot.light.uTexel.value.set(1 / img.width, 1 / (img.height || img.width))
     s.cur = next
     s.fade = s.hasCur ? 0 : 1
     s.hasCur = true
@@ -184,14 +210,16 @@ export function CharacterSprite(props: CharacterSpriteProps) {
         s.eyes.dispose()
       })
       orbMat.dispose()
+      accentMat.dispose()
       rend.dispose()
     },
-    [slots, orbMat, lightId, rend],
+    [slots, orbMat, accentMat, lightId, rend],
   )
 
-  useFrame((_, dt) => {
+  useFrame(({ clock }, dt) => {
     const g = group.current
     if (!g) return
+    updateOpticsUniforms(clock.elapsedTime)
     const cp = p.current
     const reduced = useJourney.getState().settings.reducedMotion
     const m = getStage()
@@ -244,7 +272,32 @@ export function CharacterSprite(props: CharacterSpriteProps) {
     motionOut.current = mo
     const w = figmaToWorld(ps.x, ps.y, m)
     g.position.set(w.x + mo.ox, w.y - mo.oy, 0)
-    fieldLights.set(lightId, { x: w.x, y: w.y, s: cp.look.energy * (cp.opacity ?? 1) * cp.look.opacity, color: cp.look.glow })
+    fieldLights.set(lightId, { x: w.x, y: w.y, s: cp.look.energy * (cp.opacity ?? 1) * cp.look.opacity * (cp.kind === 'pet' ? relational.individual : 1), color: cp.look.glow })
+    // mutual illumination: each other light tints the facing side of this surface (inverse-square softened, bounded)
+    let mx = 0
+    let my = 0
+    let mAmt = 0
+    let mBest = 0
+    for (const [id, l] of fieldLights) {
+      if (id === lightId) continue
+      const dx = l.x - w.x
+      const dy = l.y - w.y
+      const lr = lightReceivedAt(Math.hypot(dx, dy), l.s)
+      if (lr <= 0.001) continue
+      const dl = Math.hypot(dx, dy) || 1
+      mx += (dx / dl) * lr
+      my += (dy / dl) * lr
+      mAmt += lr
+      if (lr > mBest) {
+        mBest = lr
+        MUTUAL_COL.set(l.color)
+      }
+    }
+    mAmt = clamp01(mAmt)
+    received.current += (mAmt - received.current) * (1 - Math.exp(-6 * dt))
+    const ml = Math.hypot(mx, my) || 1
+    const mdx = mx / ml
+    const mdy = my / ml
     const sc = (cp.scale ?? 1) * mo.uni
     g.scale.set(sc * mo.vsx, sc * mo.vsy, 1)
     g.rotation.z = (cp.rotation ?? 0) + cp.look.tilt + mo.rot
@@ -254,6 +307,15 @@ export function CharacterSprite(props: CharacterSpriteProps) {
       sqA.current.rotation.z = a
       sqA.current.scale.set(mo.along, mo.perp, 1)
       sqB.current.rotation.z = -a
+    }
+    // direction to the other in the sprite's local frame (the group may rotate)
+    {
+      const cr = Math.cos(g.rotation.z)
+      const sr = Math.sin(g.rotation.z)
+      for (const sl of slots) {
+        sl.light.uMutual.value.set(mdx * cr + mdy * sr, -mdx * sr + mdy * cr, received.current)
+        sl.light.uMutualCol.value.copy(MUTUAL_COL)
+      }
     }
     const st = state.current
     st.fade = Math.min(1, st.fade + dt / 0.35)
@@ -265,13 +327,27 @@ export function CharacterSprite(props: CharacterSpriteProps) {
     const curA = ready ? base * e : 0
     const prevA = ready && st.fade < 1 ? base * (1 - e) : 0
     cur.body.opacity = curA
-    cur.eyes.opacity = curA
+    const eyeK = cp.kind === 'pet' ? 0.3 + 0.7 * relational.individual : 1
+    cur.eyes.opacity = curA * eyeK
     prev.body.opacity = prevA
-    prev.eyes.opacity = prevA
+    prev.eyes.opacity = prevA * eyeK
     if (orbRef.current) {
       orbRef.current.visible = !!cp.fallbackOrb && !ready
       orbMat.uniforms.uOpacity.value = base
       orbMat.uniforms.uMotion.value = reduced ? 0 : 1
+      orbMat.uniforms.uMutual.value.set(mdx, mdy, received.current)
+      orbMat.uniforms.uMutualCol.value.copy(MUTUAL_COL)
+    }
+    // accent ring (Pet only): radius ~ 1.28 x the frame, a breath of heartbeat, nothing at accent 0
+    if (accentRef.current) {
+      const show = cp.kind === 'pet' && relational.accent > 0.01
+      accentRef.current.visible = show
+      if (show) {
+        const q = cp.size * 3 * (eased.current.size / cp.size)
+        accentRef.current.scale.set(q, q, 1)
+        accentMat.uniforms.uRadius.value = 0.427 * (1 + 0.012 * heartbeat.pulse)
+        accentMat.uniforms.uOpacity.value = base
+      }
     }
     // eyes: look + blink (motion layer owns saccades, pursuit and natural blink timing)
     const gx = mo.gx * cp.look.gaze
@@ -318,6 +394,10 @@ export function CharacterSprite(props: CharacterSpriteProps) {
       paint.squint = mo.squint
       paint.shear = mo.shear
       paint.eyeOpacity = 1
+      paint.mutualX = mdx
+      paint.mutualY = mdy
+      paint.mutual = received.current
+      paint.mutualColor = '#' + MUTUAL_COL.getHexString()
       rend.update(pts, paint)
     } else {
       rend.setVisible(false)
@@ -348,6 +428,9 @@ export function CharacterSprite(props: CharacterSpriteProps) {
       <group ref={sqC}>
       <group ref={sqD}>
       <primitive object={rend.group} />
+      <mesh ref={accentRef} geometry={QUAD_RING} renderOrder={renderOrder - 0.5} visible={false}>
+        <primitive object={accentMat} attach="material" />
+      </mesh>
       <mesh ref={orbRef} geometry={PLANE} renderOrder={renderOrder} visible={false}>
         <primitive object={orbMat} attach="material" />
       </mesh>
