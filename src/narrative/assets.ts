@@ -34,11 +34,22 @@ export interface BackgroundAsset {
 }
 
 /**
- * The original backgrounds are Figma VIDEO fills that no available tool can download (the API only exposes the
- * 1920x1080 poster and a 480x270 thumbnail). Add an id here once public/assets/backgrounds/<id>.mp4 has been
- * exported from Figma; until then `video` stays null and the poster is the only original source.
+ * The original backgrounds are Figma VIDEO fills. The owner supplied the source MP4s (8 s, 1920x1080, 30 fps); each was
+ * matched to its Figma node by comparing frames with the node's poster (SSIM 0.73-0.99, then checked by eye) and
+ * re-encoded for the web (H.264 CRF 27, no audio, faststart; SSIM >= 0.98 against the source).
+ * An id listed here has public/assets/backgrounds/<id>.mp4; any other id falls back to its poster.
  */
-export const VIDEOS_PRESENT: ReadonlySet<string> = new Set<string>()
+export const VIDEOS_PRESENT: ReadonlySet<string> = new Set<string>([
+  'encounter',
+  'curiosity',
+  'connection',
+  'uncertainty',
+  'rejection',
+  'withdrawal',
+  'real-meeting',
+  'shared-moments',
+  'ending',
+])
 
 interface BgDef {
   id: string

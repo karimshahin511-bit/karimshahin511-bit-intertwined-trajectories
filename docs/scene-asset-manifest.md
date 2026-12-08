@@ -44,6 +44,28 @@ Node names are misleading; the mapping below was verified by md5 of the extracte
 
 User action: in Figma select each node above, Export as the video (or save the fill video), name it as in the last column, drop it into `public/assets/backgrounds/`, then add its id (`encounter`, `curiosity`, ...) to `VIDEOS_PRESENT` in `src/narrative/assets.ts`. Until then `background(beat).video === null` and the poster is the fallback.
 
+### Videos in the repo (2026-12-08)
+The owner supplied the source MP4s through a GitHub release (`video-originali`, 10 files, 8 s, 1920x1080, 30 fps, no audio).
+Each was matched to its node by frame-vs-poster similarity (SSIM over 4 frames) and checked by eye, then re-encoded for the
+web (H.264 CRF 27, yuv420p, faststart, no audio; SSIM 0.985-0.998 against the source; 53 MB -> 6.6 MB in total).
+
+| Target file | Source file | SSIM vs poster |
+|---|---|---|
+| encounter.mp4 | Animated.Background.002-2.mp4 | 0.99 |
+| curiosity.mp4 | Animated.Background.003.mp4 | 0.82 |
+| connection.mp4 | Animated.Background.005.mp4 | 0.92 |
+| uncertainty.mp4 | Animated.Background.006.mp4 | 0.73 (by eye: same ring and planet arc) |
+| rejection.mp4 | Animated.Background.001.mp4 | 0.82 |
+| withdrawal.mp4 | Animated.Background.001-2.mp4 | 0.57 (by eye: same ring; the poster is an earlier frame) |
+| real-meeting.mp4 | Animated.Background.007.mp4 | 0.92 |
+| shared-moments.mp4 | Animated.Background.004.mp4 | 0.90 |
+| ending.mp4 | Animated.Background.008.mp4 | 0.98 |
+
+`Animated.Background.002.mp4` (a grey shattered field with a bright ring) matches none of the nine nodes and is not used.
+Playback: `SceneHost` renders `BackgroundLayer` (poster until the first frame, then the video; poster only with reduced
+motion). The crowd beat lives in the procedural genesis world, so `encounter.mp4` plays only if scene 1 is hosted directly.
+
+
 ## 3. Beat table
 
 Sketch pages follow docs/BRIEF-final.md (p1 crowd to Pet alone and spiky Pet; p2 rejection and withdrawal; p3 hold to refind light and graph choice). Frame numbers refer to section 5.
@@ -51,15 +73,15 @@ Sketch pages follow docs/BRIEF-final.md (p1 crowd to Pet alone and spiky Pet; p2
 | Beat | Sketch | Storyboard frames (nodes) | Pet file | Background | Trajectory ids | Motion profile (suggested) | Interaction | Transition out |
 |---|---|---|---|---|---|---|---|---|
 | prologue | n/a (GlowLab intro) | 1-6 genesis G0a-G0f (295:7 ... 295:531), existing frames | pet-neutral (small genesis Pet) + Light / Pet FX | MISSING (procedural) | sb-genesis-pet-line-presence | neutral | hold/draw (existing) | cut |
-| crowd | p1 panel 1 | 7-14 (G0g 295:636, crowd slot 295:948 empty, G0h 295:953, S01 and S02 frames 296:381-296:551) | pet-neutral | encounter (59:8733) poster; video MISSING | graph-pet-line, graph-partner-line (pullback frame) | neutral | hold slows crowd; tap other's light | tap-zoom-into-light |
-| curiosity | p1 panel 2 | 14-17 (296:551, 296:603, 296:683, 296:764) | pet-curious (shy) or pet-neutral as drawn | curiosity (59:8732) poster; video MISSING | sb-296-841 | curiosity | zoom in / zoom out to focus the ringed other (frame 17) | optical-dissolve |
+| crowd | p1 panel 1 | 7-14 (G0g 295:636, crowd slot 295:948 empty, G0h 295:953, S01 and S02 frames 296:381-296:551) | pet-neutral | encounter (59:8733) poster + video | graph-pet-line, graph-partner-line (pullback frame) | neutral | hold slows crowd; tap other's light | tap-zoom-into-light |
+| curiosity | p1 panel 2 | 14-17 (296:551, 296:603, 296:683, 296:764) | pet-curious (shy) or pet-neutral as drawn | curiosity (59:8732) poster + video | sb-296-841 | curiosity | zoom in / zoom out to focus the ringed other (frame 17) | optical-dissolve |
 | following | p1 panel 3 | 18-19 (296:847, 297:766) | pet-neutral | curiosity | sb-296-868, graph-partner-line, cmp-converge-* | curiosity | auto (follow) | catch-up |
-| connection | p1 panel 4 | 20-25 (297:825 ... 297:1071) | pet-connected (happy) or pet-neutral as drawn | connection (59:8730) poster; video MISSING | sb-297-768, sb-297-827, cmp-braid-*, cmp-parallel-* | connection | tap/drag aligns phases (frames 23, 24) | lensing |
+| connection | p1 panel 4 | 20-25 (297:825 ... 297:1071) | pet-connected (happy) or pet-neutral as drawn | connection (59:8730) poster + video | sb-297-768, sb-297-827, cmp-braid-*, cmp-parallel-* | connection | tap/drag aligns phases (frames 23, 24) | lensing |
 | blackhole | p1 panel 5 | 26-31 (298:1049 ... 298:1283) | pet-neutral (both) | connection to uncertainty | none (spiral is a rotation, see section 5) | connection to fear (desync) | auto | lensing |
-| overthinking | p1 panel 6 | 32-36 (298:1326 ... 298:1495) | pet-agitated | uncertainty (59:8729) poster; video MISSING | sb-298-1328 | fear | drag to reorganise lights (from brief, not drawn) | fracture |
-| rejection | p2 panel 1 | 37-44 (299:1483 ... 299:1738) | pet-agitated then pet-rejected | rejection (59:8735) poster; video MISSING | sb-299-1528, cmp-diverge-* | rejection | auto | fade-to-dark |
+| overthinking | p1 panel 6 | 32-36 (298:1326 ... 298:1495) | pet-agitated | uncertainty (59:8729) poster + video | sb-298-1328 | fear | drag to reorganise lights (from brief, not drawn) | fracture |
+| rejection | p2 panel 1 | 37-44 (299:1483 ... 299:1738) | pet-agitated then pet-rejected | rejection (59:8735) poster + video | sb-299-1528, cmp-diverge-* | rejection | auto | fade-to-dark |
 | darkness | p2 panel 2 | 45-47 (299:1762, 299:1774, 300:1706) | none (teardrop point of light inside the triangle) | MISSING (void) | none | withdrawal (nearly still) | hold target (47: pulse once, halo hint) | hold-bloom |
-| withdrawal | p2 panel 3, p3 panel 1 | 48-52 (300:1720 ... 300:1835) | pet-withdrawn | withdrawal (59:8734) poster; video MISSING | none | withdrawal then recovery | hold (49, 52) | graph-reveal |
+| withdrawal | p2 panel 3, p3 panel 1 | 48-52 (300:1720 ... 300:1835) | pet-withdrawn | withdrawal (59:8734) poster + video | none | withdrawal then recovery | hold (49, 52) | graph-reveal |
 | reflection | p3 panel 2 | 53-57 (300:1868 ... 300:1926) | pet-neutral small (53) / none | MISSING (Graph World art: graph/*.svg) | graph-pet-line, graph-partner-line, cmp-full-* | recovery | tap Yes (right) / No (left), 44 px targets | cut |
 | partner-meeting | not in storyboard | none (existing scene 7) | partner-amber-blob-* | real-meeting (59:8728) | none | connection | existing | optical-dissolve |
 | partner-moments | not in storyboard | none (existing scene 8) | partner-amber-blob-* | shared-moments (59:8731) | none | connection | existing | optical-dissolve |
@@ -143,7 +165,7 @@ Coordinates are storyboard panel px (360x360); `frame1440` in storyboard.json gi
 
 ## 6. Gaps and open questions
 
-- Background videos: not retrievable, see section 2 (user export needed, 9 files).
+- Background videos: supplied by the owner (2026-12-08), see section 2 "Videos in the repo".
 - Crowd sequence: storyboard slot 295:948 is empty (open question F1); no crowd frames exist in the file. The crowd is drawn only as grey tilted ellipses at the frame edge in S01-S03 (frames 11-17), reusable as schematic cues only.
 - Storyboard pink focus ring is drawn violet (F2, no pink token); the brief asks for a pink accent ring: use the other's colour token (otherViolet #7a70d6) until decided.
 - No dedicated components for: Shy lean variant, worried variant, other entity body, other-figure "gone" exports, Black hole (spiral is schematic), light disturbances, shards.

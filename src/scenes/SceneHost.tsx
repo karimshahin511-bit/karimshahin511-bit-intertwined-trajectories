@@ -1,18 +1,30 @@
 import { DustMotes } from '../engine/Atmosphere'
-import { Suspense, createElement, useEffect } from 'react'
+import { Suspense, createElement, useEffect, useMemo } from 'react'
 import { PhysicsProvider } from '../physics'
-import { LightField } from '../engine/LightField'
+import { BackgroundLayer, type BackgroundSource } from '../engine/optics'
 import { fieldState, resetFieldState } from '../engine/field'
 import { LAZY_SCENES, readyScene } from './index'
 import motion from '../data/figma/motion.json'
 import { SCENE_META } from '../data/journey'
+import { background } from '../narrative/assets'
+import { firstBeatOfScene } from '../narrative/storyboard'
 
 const LEVELS = (motion.emotionCurve.anchorPoints as Array<{ level: number }>).map((a) => a.level)
 
-/** Mounts the active scene module inside its own physics world over the poster-driven light field. */
+/**
+ * Mounts the active scene module inside its own physics world over the light field. The field plays the scene's original
+ * animated background (Figma video fill) and shows its original poster until the first frame, or instead of the video
+ * when it is missing or motion is reduced.
+ */
 export function SceneHost({ id, epoch }: { id: number | null; epoch: number }) {
   const Scene = id ? (readyScene(id) ?? LAZY_SCENES[id - 1]) : undefined
   const meta = id ? SCENE_META[id - 1] : null
+  const bg = useMemo<BackgroundSource | null>(() => {
+    if (!id || !meta?.poster) return null
+    const beat = firstBeatOfScene(id)
+    const video = beat ? background(beat)?.video : null
+    return video ? { poster: meta.poster, video } : { poster: meta.poster }
+  }, [id, meta])
 
   useEffect(() => {
     if (meta) fieldState.emotion = LEVELS[meta.figmaScene] ?? 0.4
@@ -22,7 +34,7 @@ export function SceneHost({ id, epoch }: { id: number | null; epoch: number }) {
   if (!Scene || !meta) return null
   return (
     <PhysicsProvider key={`${id}-${epoch}`}>
-      <LightField mode="poster" poster={meta.poster} />
+      <BackgroundLayer src={bg} />
       <DustMotes opacity={0.7} count={40} />
       <Suspense fallback={null}>
         {createElement(Scene, { meta })}

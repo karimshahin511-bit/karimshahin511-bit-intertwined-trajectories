@@ -126,5 +126,10 @@ Preview (private): https://claude.ai/artifact/LVNMBUDrDYbdSrPcQBTwbf
   black hole, overthinking, darkness/withdrawal hold, Graph World roadmap, Yes/No endings, e2e). Next: merge it into
   main, run tsc/lint/unit, full e2e, then the UX & Runtime QA pass (desktop 1440x900 + mobile 390x844, both endings,
   reduced motion, pause/resume/restart), then docs/QA-report.md.
-- Background videos: not retrievable via Figma tools (posters only). Mapping of Figma nodes to target files is in
-  docs/scene-asset-manifest.md; drop mp4s in public/assets/backgrounds and list them in VIDEOS_PRESENT (assets.ts).
+- Merged on main (2026-12-08): `wip/narrative` (clean merge; tsc, lint, 188 unit tests pass).
+- Background videos: supplied by the owner via the GitHub release `video-originali`; nine re-encoded MP4s are in
+  public/assets/backgrounds (6.6 MB total), listed in VIDEOS_PRESENT, mapping in docs/scene-asset-manifest.md section 2.
+  SceneHost now renders BackgroundLayer (poster until first frame, video after; poster only with reduced motion).
+  Verified in Chromium (software GL): scenes 2-9 request their mp4 (206) and play (readyState 4, currentTime advancing).
+- Next: finish the e2e run and fix the failures in e2e/glowlab.spec.ts (genesis / shape / double press), then UX QA,
+  storyboard comparison, docs/QA-report.md, build check under a sub-path.
