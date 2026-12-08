@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
-import { enterUnlocked } from './roadmap'
+import { beatEntered, enterUnlocked } from './roadmap'
 
 /**
  * Interaction pass B: the activities layered on genesis and scenes 5-10. Each scene publishes what it simulates
  * on window.__IT_B (`?test` builds only), so the physical behaviour is asserted directly, by pointer and keyboard.
  */
-const QA = '/tmp/claude-0/s/189494965801/scratchpad/qa/interaction-b-'
+const QA = 'test-results/qa/interaction-b-'
 type Dbg = { phase: string; genesisStep: string; sceneId: number | null; settled: boolean; completed: number[] }
 const dbg = (page: Page) => page.evaluate(() => (window as unknown as { __IT_DEBUG: Dbg }).__IT_DEBUG)
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -112,7 +112,7 @@ test.describe('interaction B: genesis and scenes 5-10', () => {
     expect(errors, errors.join('\n')).toEqual([])
   })
 
-  test('05 Rejection: the pull is continuous (drift follows it), letting go recoils and cools, then consequence', async ({ page }) => {
+  test('05 Rejection: the pull is continuous (drift follows it), letting go recoils and cools, then consequence and Darkness', async ({ page }) => {
     const errors = watchErrors(page)
     await gotoScene(page, 5, 'Someone you hoped for')
     const rest = await B(page, 'rejection')
@@ -132,12 +132,13 @@ test.describe('interaction B: genesis and scenes 5-10', () => {
     await until(page, 'rejection', (r) => r.recoils >= 1)
     await until(page, 'rejection', (r) => r.tension < hard.tension * 0.5, 6_000) // letting go relaxes the tug
     await waitNarrative(page, /It wasn't about what you did/, 20_000)
-    await expect(page.getByTestId('continue')).toBeVisible({ timeout: 30_000 })
     await expect.poll(async () => (await B(page, 'rejection')).cool, { timeout: 10_000 }).toBeGreaterThan(0.3)
+    // the story goes on without a button: rejection hands over to Darkness (storyboard p2)
+    await expect.poll(() => beatEntered(page, 'darkness'), { timeout: 60_000 }).toBe(true)
     expect(errors, errors.join('\n')).toEqual([])
   })
 
-  test('05 Rejection: holding Right is the keyboard pull; releasing lets go, Continue appears', async ({ page }) => {
+  test('05 Rejection: holding Right is the keyboard pull; releasing lets go, Darkness follows', async ({ page }) => {
     const errors = watchErrors(page)
     await gotoScene(page, 5, 'Someone you hoped for')
     await page.keyboard.down('ArrowRight')
@@ -145,7 +146,8 @@ test.describe('interaction B: genesis and scenes 5-10', () => {
     await page.keyboard.up('ArrowRight')
     await until(page, 'rejection', (r) => r.recoils >= 1, 8_000)
     await waitNarrative(page, /It wasn't about what you did/, 20_000)
-    await expect(page.getByTestId('continue')).toBeVisible({ timeout: 30_000 })
+    // the story goes on without a button: rejection hands over to Darkness (storyboard p2)
+    await expect.poll(() => beatEntered(page, 'darkness'), { timeout: 60_000 }).toBe(true)
     expect(errors, errors.join('\n')).toEqual([])
   })
 

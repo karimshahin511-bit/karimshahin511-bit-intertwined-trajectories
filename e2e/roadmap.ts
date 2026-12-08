@@ -28,3 +28,7 @@ export async function enterUnlocked(page: Page, id: number) {
   await unlockTo(page, id)
   await page.evaluate((target) => (window as unknown as { __IT_GO: Go }).__IT_GO.scene(target), id)
 }
+
+/** True once the narrative log has entered `beat` (the hand-over between beats inside one scene). */
+export const beatEntered = (page: Page, beat: string) =>
+  page.evaluate((b) => ((window as unknown as { __IT_EVENTS?: Array<{ type: string; beat?: string }> }).__IT_EVENTS ?? []).some((e) => e.type === 'beat-enter' && e.beat === b), beat)

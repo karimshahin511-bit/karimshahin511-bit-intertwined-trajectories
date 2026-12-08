@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { enterUnlocked } from './roadmap'
 
-const QA = '/tmp/claude-0/s/189494965801/scratchpad/qa/'
+const QA = 'test-results/qa/'
 type Dbg = { phase: string; sceneId: number | null; settled: boolean; completed: number[] }
 const dbg = (page: Page) => page.evaluate(() => (window as unknown as { __IT_DEBUG: Dbg }).__IT_DEBUG)
 const narrative = (page: Page) => page.getByTestId('narrative')
@@ -46,7 +46,7 @@ const untilNarrative = (page: Page, text: string, timeout = 25_000) =>
 test.describe('scenes 6-9 and the final reveal', () => {
   test.setTimeout(150_000)
 
-  test('06 Withdrawal: press and hold breathes the light back (mouse), Continue appears', async ({ page }) => {
+  test('06 Withdrawal: press and hold breathes the light back (mouse), the story reflects on the graph', async ({ page }) => {
     const errors = watchErrors(page)
     await gotoScene(page, 6, 'Stay as long as you need.')
     await page.screenshot({ path: QA + 'scenes-06-start.png' })
@@ -59,7 +59,9 @@ test.describe('scenes 6-9 and the final reveal', () => {
     await expect.poll(async () => (await dbg(page)).settled, { timeout: 5_000 }).toBe(true)
     await page.waitForTimeout(2_500)
     await page.screenshot({ path: QA + 'scenes-06-consequence.png' })
-    await expect(page.getByTestId('continue')).toBeVisible({ timeout: 30_000 })
+    // Withdrawal ends the first arc: the story reflects on the graph and asks the one question (no Continue button)
+    await expect.poll(async () => (await dbg(page)).phase, { timeout: 60_000 }).toBe('graph')
+    await expect(page.getByTestId('reflection')).toBeVisible()
     expect(errors, errors.join('\n')).toEqual([])
   })
 
@@ -169,10 +171,13 @@ test.describe('scenes 6-9 and the final reveal', () => {
     // step the scrub back with the key until the first line shows (a slow frame may have carried it further than one step)
     await expect
       .poll(async () => {
+        // read first: a press made after the first line is already showing would step back past it, to the intro
+        const now = (await narrative(page).textContent()) ?? ''
+        if (now.includes('A first light at the edge of the night,')) return now
         await page.keyboard.press('ArrowLeft')
-        await page.waitForTimeout(200)
+        await page.waitForTimeout(600)
         return (await narrative(page).textContent()) ?? ''
-      }, { timeout: 20_000 })
+      }, { timeout: 30_000 })
       .toContain('A first light at the edge of the night,')
     await page.keyboard.press('End')
     await waitNarrative(page, 'Intertwined Trajectories', 15_000)
