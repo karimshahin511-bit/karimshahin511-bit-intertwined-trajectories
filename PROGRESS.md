@@ -115,3 +115,16 @@ software GL, so run it in the background to a log (`nohup npm run test:e2e > e2e
 only with `?test` in the URL or in dev. Console sweep helper: any Playwright script that visits `/?test`, presses Esc (skip intro),
 then `n` repeatedly walks scenes 1-9 and the reveal.
 Preview (private): https://claude.ai/artifact/LVNMBUDrDYbdSrPcQBTwbf
+
+## Final integration — status (resume here)
+- Brief: docs/BRIEF-final.md. Restore point before this work: branch `checkpoint/pre-final`.
+- Merged on main: contracts (src/engine/relational.ts, src/motion/affect/types.ts, src/narrative/storyboard.ts),
+  heartbeat camera in Host, affective motion (src/motion/affect), assets + storyboard mapping (src/narrative/assets.ts,
+  src/data/figma/{storyboard,trajectories}.json, docs/scene-asset-manifest.md), optics (src/engine/optics, src/shaders,
+  OpticsPass mounted in Host), portable build + README, docs/research-traceability.md.
+- NOT yet merged: narrative & interaction rebuild on branch `wip/narrative` (storyboard flow, crowd discovery, follow,
+  black hole, overthinking, darkness/withdrawal hold, Graph World roadmap, Yes/No endings, e2e). Next: merge it into
+  main, run tsc/lint/unit, full e2e, then the UX & Runtime QA pass (desktop 1440x900 + mobile 390x844, both endings,
+  reduced motion, pause/resume/restart), then docs/QA-report.md.
+- Background videos: not retrievable via Figma tools (posters only). Mapping of Figma nodes to target files is in
+  docs/scene-asset-manifest.md; drop mp4s in public/assets/backgrounds and list them in VIDEOS_PRESENT (assets.ts).
