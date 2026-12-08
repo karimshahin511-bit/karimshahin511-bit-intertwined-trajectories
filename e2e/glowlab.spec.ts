@@ -28,9 +28,9 @@ async function toFlight(page: Page) {
 
 async function flightToShape(page: Page) {
   await toFlight(page)
-  await page.waitForTimeout(1200)
+  await page.waitForTimeout(2900)
   await page.keyboard.press('Enter') // jump to the moon
-  await page.waitForTimeout(500)
+  await page.waitForTimeout(1500)
   await page.keyboard.press('Enter') // hand over
   await step(page).toBe('shape')
   await page.waitForTimeout(900)
@@ -68,6 +68,17 @@ test('genesis: flight, shape by pointer, look, zoom out, crowd with hold-to-slow
   await until(page, 'story', (s) => s.ts < Math.min(0.5, before), 6_000)
   await until(page, 'story', (s) => s.slowed, 12_000)
   await page.keyboard.up('Space')
+  // time passes: every press is one day; four days accelerate into a blur and the journey goes on
+  await step(page).toBe('time')
+  await page.waitForTimeout(700)
+  const d0 = (await B(page, 'story')).days
+  expect(d0).toBe(0)
+  for (let i = 0; i < 4; i++) {
+    await page.mouse.click(900, 600)
+    await page.waitForTimeout(350)
+  }
+  await until(page, 'story', (s) => s.days >= 4 && s.speed > 2, 8_000)
+  await until(page, 'story', (s) => s.blur > 0, 12_000)
   await expect.poll(async () => (await dbg(page)).phase, { timeout: 40_000 }).toBe('graph')
   expect(errors, errors.join('\n')).toEqual([])
 })
@@ -92,4 +103,41 @@ test('reduced motion: the flight is a cut, no overshoot', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await toFlight(page)
   await expect.poll(async () => (await dbg(page)).genesisStep, { timeout: 20_000 }).toBe('shape')
+})
+
+test('a fast double press never skips the flight or the shape step', async ({ page }) => {
+  await toFlight(page)
+  // two quick presses right after the flight began: nothing is skipped
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await page.mouse.click(720, 450)
+  await page.mouse.click(720, 450)
+  await page.waitForTimeout(900)
+  expect((await dbg(page)).genesisStep).toBe('0d')
+  await page.waitForTimeout(2300)
+  await page.keyboard.press('Enter') // jumps to the moon
+  await page.keyboard.press('Enter') // too soon to hand over
+  await page.waitForTimeout(300)
+  expect((await dbg(page)).genesisStep).toBe('0d')
+  await step(page).toBe('shape')
+  // an Enter / double click on arrival does not confirm the shape
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(500)
+  expect((await dbg(page)).genesisStep).toBe('shape')
+})
+
+test('crowd: holding slows time to ~0.07, the crowd is dense and the Pet leans in; release springs back', async ({ page }) => {
+  await page.goto('/?test')
+  await page.getByTestId('begin').click()
+  await page.evaluate(() => (window as unknown as { __IT_GO: { genesis(id: string): void } }).__IT_GO.genesis('crowd'))
+  await until(page, 'story', (s) => s.step === 'crowd' && s.crowdOn >= 20, 10_000)
+  const z0 = (await B(page, 'story')).zt
+  await page.mouse.move(720, 450)
+  await page.mouse.down()
+  await until(page, 'story', (s) => s.ts < 0.12, 6_000)
+  const held = await B(page, 'story')
+  expect(held.zt).toBeGreaterThan(z0) // the camera eases closer
+  await page.mouse.up()
+  await until(page, 'story', (s) => s.ts > 0.85, 10_000)
 })

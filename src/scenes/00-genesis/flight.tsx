@@ -58,7 +58,7 @@ export function FlightLayer({ phase }: { phase: 'flight' | 'birth' }) {
   const meshes = useRef<Record<string, THREE.Mesh | null>>({})
   const pts = useMemo(() => Array.from({ length: MAXPTS }, () => ({ x: 0, y: 0 })), [])
   const ws = useMemo(() => new Float32Array(MAXPTS), [])
-  const clock = useRef({ t: 0, wall: 0, birth: 0, done: false, last: phase })
+  const clock = useRef({ t: 0, wall: 0, birth: 0, done: false, last: phase, lastPress: performance.now() })
   const tmp = useRef<[number, number]>([0, 0])
 
   useEffect(
@@ -82,11 +82,20 @@ export function FlightLayer({ phase }: { phase: 'flight' | 'birth' }) {
   // pressing / Enter jumps to the moon (a second press hands over); a flight that is skipped never traps the player
   useEffect(() => {
     if (phase !== 'flight') return
+    // Sequencing: the press that began the flight, or a quick double press, must not skip it. A first press jumps to the moon
+    // only once the flight is under way (>= 2.5 s) and not within 0.7 s of the previous press; handing over needs the moon to have
+    // formed and been seen for a moment (>= 1.2 s) and again a 0.7 s gap, so two fast presses never go from stars to Shape.
     const jump = () => {
       const c = clock.current
       if (useJourney.getState().paused) return
-      if (c.t < FLIGHT_MOON - 0.05) c.t = FLIGHT_MOON
-      else if (c.t > FLIGHT_MOON + 0.9 && !c.done) {
+      const now = performance.now()
+      if (now - c.lastPress < 700) return
+      if (c.t < FLIGHT_MOON - 0.05) {
+        if (c.t < 2.5) return
+        c.lastPress = now
+        c.t = FLIGHT_MOON
+      } else if (c.t > FLIGHT_MOON + 1.2 && !c.done) {
+        c.lastPress = now
         c.done = true
         useJourney.getState().advanceGenesis()
       }

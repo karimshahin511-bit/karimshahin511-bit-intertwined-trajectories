@@ -7,6 +7,7 @@ import { GenesisWorld } from './scenes/00-genesis'
 import { GraphScreen } from './graph/GraphScreen'
 import { Ui } from './ui/Ui'
 import { Curtain } from './ui/Curtain'
+import { GENESIS_STEPS } from './data/journey'
 import { loadScene, preloadScenes } from './scenes'
 
 let readySceneHost: typeof import('./scenes/SceneHost').SceneHost | undefined
@@ -47,7 +48,7 @@ function useDissolvedKey(): { shown: string; veil: boolean } {
     const p = prev.current
     prev.current = { key, phase, genesisStep }
     if (key === shown) return
-    const smooth = (p.phase === 'landing' && phase === 'genesis') || (p.phase === 'genesis' && phase === 'graph' && p.genesisStep === 7)
+    const smooth = (p.phase === 'landing' && phase === 'genesis') || (p.phase === 'genesis' && phase === 'graph' && p.genesisStep === GENESIS_STEPS.length - 1)
     if (smooth) {
       setShown(key)
       return

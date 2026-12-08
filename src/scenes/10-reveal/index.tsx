@@ -1,9 +1,9 @@
+import { Atmosphere } from '../../engine/Atmosphere'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { create } from 'zustand'
 import { Partner, Pet } from '../../characters'
 import { SoulFlight } from '../../motion/flight'
-import { LightField } from '../../engine/LightField'
 import { subscribeGesture, subscribeKeys, subscribePinch } from '../../engine/input'
 import { GlowLayer, Ripples, dbgB } from '../kit'
 import { GraphWorld, defaultGraphParams, type GraphParams } from '../../graph/GraphWorld'
@@ -292,7 +292,7 @@ export function RevealWorld() {
 
   return (
     <>
-      <LightField mode="void" />
+      <Atmosphere light={0.05} size={560} voidOpacity={0.14} />
       <GraphWorld params={params} />
       <GlowLayer count={Ripples.CAPACITY + 9 + 64} fill={fillNodes} renderOrder={6} />
       {step === 0 && (

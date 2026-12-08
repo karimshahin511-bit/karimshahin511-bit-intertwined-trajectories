@@ -1,7 +1,7 @@
+import { Atmosphere } from '../engine/Atmosphere'
 import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useJourney } from '../state/store'
-import { LightField } from '../engine/LightField'
 import { GRAPH_NODES, FRAME_ORIGIN, FRAME_SCALE, SYMBOL, regionsAfter } from './data'
 import { graphUi, hotNode } from './GraphWorld'
 import { GraphWorld, defaultGraphParams, type GraphParams } from './GraphWorld'
@@ -223,7 +223,7 @@ export function GraphScreen() {
 
   return (
     <>
-      <LightField mode="void" />
+      <Atmosphere light={0.05} size={560} voidOpacity={0.14} />
       <GraphWorld params={params} />
     </>
   )

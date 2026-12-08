@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Pet, SvgSprite } from '../../characters'
+import { atmosphereCarry } from '../../engine/Atmosphere'
 import { LightField, type GenesisFieldParams } from '../../engine/LightField'
 import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
 import { getStage } from '../../engine/metrics'
@@ -16,7 +17,7 @@ import { targetFor, type GenesisTarget } from './steps'
 import { GlowLayer, Ripples, dbgB, segDist } from '../kit'
 import { FlightLayer, flightFx } from './flight'
 import { ShapeLayer, loadGenesisShape } from './shape'
-import { StoryLayer } from './story'
+import { StoryLayer, timeFx } from './story'
 import { publishHint } from './hint'
 
 export { useGenesisHint } from './hint'
@@ -24,7 +25,7 @@ export { shapeBus, useShape } from './shape'
 
 const DOTS: Array<[number, number, number]> = [[325, 419, 5], [776, 712, 5.5], [730, 380, 5], [848, 612, 4], [1098, 634, 5], [1430, 691, 5.5], [318, 113, 5]]
 /** Seconds of stillness before a step shows its instruction (light and motion answer first; text is the last resort). */
-const IDLE_HINT: Partial<Record<GenesisStepId, number>> = { '0a': 5, '0c': 9, shape: 6, look: 7, zoom: 5, crowd: 5 }
+const IDLE_HINT: Partial<Record<GenesisStepId, number>> = { '0a': 4, '0c': 6, shape: 5, look: 6, zoom: 4, crowd: 4, time: 3 }
 const DRAG_TO_ADVANCE = 56
 const TIP_MAX = 108
 /** The drawn thread is a spring chain: rest shape = straight line from the Pet, points are plucked by the pointer. */
@@ -343,10 +344,22 @@ export function GenesisWorld() {
       f.cy = flightFx.cy
       f.ink = flightFx.ink
       f.lightCol = flightFx.lightCol
+    } else if (timeFx.active && id === 'time') {
+      // time passes through the light: warm -> cool once per day
+      f.ink = timeFx.ink
+      f.lightCol = timeFx.lightCol
+      f.lightOpacity = timeFx.lightOp
+      f.lightSize = 780
+      f.voidOpacity = 0.16
     } else {
       f.ink = '#525cb8'
       f.lightCol = '#bdcccc'
     }
+    atmosphereCarry.cy = f.cy
+    atmosphereCarry.voidOpacity = f.voidOpacity
+    atmosphereCarry.lightOpacity = f.lightOpacity
+    atmosphereCarry.lightSize = f.lightSize
+    atmosphereCarry.valid = true
     // the wider light breathes with touches and plucks
     const re = Math.min(1, ripples.energy)
     f.lightOpacity += 0.2 * re + 0.12 * R.glow
@@ -399,7 +412,7 @@ export function GenesisWorld() {
       {sid === '0d' && <FlightLayer phase="flight" />}
       {sid === 'shape' && <FlightLayer phase="birth" />}
       {sid === 'shape' && <ShapeLayer />}
-      {(sid === 'look' || sid === 'zoom' || sid === 'crowd') && <StoryLayer id={sid} />}
+      {(sid === 'look' || sid === 'zoom' || sid === 'crowd' || sid === 'time') && <StoryLayer id={sid} />}
       <primitive object={dots.points} renderOrder={2} />
       <GraphWorld params={params} />
       <SvgSprite url="/assets/components/touch-ring-visible.svg" x={720} y={450} w={step === 0 ? 163.8 : 300} h={step === 0 ? 163.8 : 300} opacity={ringOn ? (step === 0 ? 0 : 0.55) : 0} ease={3} renderOrder={11} raster={3} />

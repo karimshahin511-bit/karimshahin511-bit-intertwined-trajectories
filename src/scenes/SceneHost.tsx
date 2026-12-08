@@ -1,3 +1,4 @@
+import { DustMotes } from '../engine/Atmosphere'
 import { Suspense, createElement, useEffect } from 'react'
 import { PhysicsProvider } from '../physics'
 import { LightField } from '../engine/LightField'
@@ -22,6 +23,7 @@ export function SceneHost({ id, epoch }: { id: number | null; epoch: number }) {
   return (
     <PhysicsProvider key={`${id}-${epoch}`}>
       <LightField mode="poster" poster={meta.poster} />
+      <DustMotes opacity={0.7} count={40} />
       <Suspense fallback={null}>
         {createElement(Scene, { meta })}
       </Suspense>

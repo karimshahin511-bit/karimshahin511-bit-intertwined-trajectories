@@ -12,6 +12,7 @@ import { PauseOverlay, SettingsOverlay } from './Overlays'
 import { RewindControl } from './RewindControl'
 import { useRewind } from '../physics'
 import { useFigmaY } from './useStageCss'
+import { Ghost } from './Ghost'
 
 function useHotkeys() {
   useEffect(() => {
@@ -131,6 +132,7 @@ function Genesis() {
           {copy.instruction}
         </p>
       )}
+      {hint && <Ghost step={id} />}
       {copy.sr && <p className="sr-only" data-testid="genesis-sr">{copy.sr}</p>}
       {id === 'shape' && <ShapeEditor />}
       {id === 'shape' ? (

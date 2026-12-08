@@ -204,7 +204,7 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
       m.uniforms.uOpacity.value = op * pr.lineOpacity * v.opacity
       m.uniforms.uTime.value = t
       m.uniforms.uShimmer.value = reduced ? 0 : 0.5
-      m.uniforms.uHaloAmount.value = 0.3
+      m.uniforms.uHaloAmount.value = 0.55
     }
     petMat.uniforms.uProgress.value = pr.petEnd
     petMat.uniforms.uStart.value = pr.petStart

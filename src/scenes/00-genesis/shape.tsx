@@ -44,7 +44,7 @@ export function ShapeLayer() {
   const contour = genesisShape.contour
   const handle = useRef<CharacterHandle>(null)
   const drive = useRef({ x: 720, y: 450, size: BIG_PET * 0.45, opacity: 0 })
-  const s = useRef({ t: 0, grab: false, lx: 0, ly: 0, confirmed: false, vmax: 0, taps: 0, anchor: 0, kick: 0, born: performance.now(), downs: 0, lastU: 0, lastV: 0 })
+  const s = useRef({ t: 0, grab: false, lx: 0, ly: 0, confirmed: false, vmax: 0, taps: 0, anchor: 0, kick: 0, born: performance.now(), act: performance.now(), downs: 0, lastU: 0, lastV: 0 })
   const [eyes, setEyes] = useState<number | null>(0.05)
   const [grabbed, setGrabbed] = useState(false)
 
@@ -84,6 +84,7 @@ export function ShapeLayer() {
     const offG = subscribeGesture((e) => {
       const c = s.current
       if (useJourney.getState().paused || c.confirmed) return
+      c.act = performance.now()
       const [u, v] = toUnit(e.x, e.y)
       if (e.type === 'down') {
         c.downs++
@@ -122,6 +123,7 @@ export function ShapeLayer() {
     })
     const offK = subscribeKeys((e) => {
       if (e.type !== 'down' || useJourney.getState().paused) return
+      s.current.act = performance.now()
       const k = e.key
       if (k === 'ArrowLeft') shapeBus.nudge(-NUDGE, 0)
       else if (k === 'ArrowRight') shapeBus.nudge(NUDGE, 0)
@@ -152,6 +154,8 @@ export function ShapeLayer() {
     drive.current.opacity = reduced ? 1 : Math.min(1, e * 1.6)
     drive.current.size = BIG_PET * (0.45 + 0.55 * e)
     contour.step(dt, reduced)
+    // nobody shapes it: the Pet settles as it is (or as far as it was pulled) and the journey goes on
+    if (!c.confirmed && !c.grab && c.t > 6 && performance.now() - c.act > 8000 && !j.paused) shapeBus.confirm()
     let vmax = 0
     let vi = 0
     for (let i = 0; i < contour.n; i++) {

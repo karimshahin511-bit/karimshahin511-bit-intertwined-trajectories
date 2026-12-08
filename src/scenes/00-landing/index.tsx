@@ -1,6 +1,6 @@
+import { Atmosphere } from '../../engine/Atmosphere'
 import { useEffect } from 'react'
 import { Aura, Pet, TouchRing } from '../../characters'
-import { LightField } from '../../engine/LightField'
 import { subscribeGesture, subscribeKeys } from '../../engine/input'
 import { useJourney } from '../../state/store'
 
@@ -24,7 +24,7 @@ export function LandingWorld() {
   }, [])
   return (
     <>
-      <LightField mode="void" />
+      <Atmosphere light={0.05} size={420} voidOpacity={0.08} />
       <Aura x={720} y={450} size={320} radius={0.34} radiusOut={0.38} />
       <TouchRing x={720} y={450} size={163.8} opacity={0.6} pulse={false} />
       <Pet state="neutral" x={720} y={450} size={128} />

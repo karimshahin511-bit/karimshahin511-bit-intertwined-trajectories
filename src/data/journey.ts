@@ -7,10 +7,9 @@ import scenesJson from './figma/scenes.json'
 export const SCENE_COUNT = 9
 /**
  * Genesis (pre-graph) steps. 0a-0c: awakening (touch to wake, drawn thread). 0d: the opening flight along the continuous
- * trajectory (stars ignite, camera follows). shape / look / zoom / crowd: the Pet is shaped, looks around, zooms out and
- * stands among many. 0e-0h: the Graph World reveal (the trajectory draws itself, bends, meets another, widens).
+ * trajectory (stars ignite, camera follows). shape / look / zoom / crowd / time: the Pet is shaped, looks around, zooms out, stands among many and lets time pass. 0e-0h: the Graph World reveal (the trajectory draws itself, bends, meets another, widens).
  */
-export const GENESIS_STEPS = ['0a', '0b', '0c', '0d', 'shape', 'look', 'zoom', 'crowd', '0e', '0f', '0g', '0h'] as const
+export const GENESIS_STEPS = ['0a', '0b', '0c', '0d', 'shape', 'look', 'zoom', 'crowd', 'time', '0e', '0f', '0g', '0h'] as const
 export type GenesisStepId = (typeof GENESIS_STEPS)[number]
 
 /** Prototype order (scene ids 1..9). `node` indexes GRAPH_NODES. */
@@ -73,10 +72,12 @@ export const GENESIS_COPY: Record<GenesisStepId, { instruction?: string; narrati
   '0b': { narrative: 'It wakes. Its light opens outward.' },
   '0c': { instruction: 'Drag down', narrative: 'A thread of light slips out beneath it.' },
   '0d': { narrative: 'Where it moves, the light stays.' },
-  shape: { instruction: 'Shape it', narrative: 'A point where it can shape itself.', sr: 'Drag an edge to reshape the light. Keyboard: Tab selects an edge, arrow keys move it, Enter confirms.' },
-  look: { instruction: 'Look around', narrative: 'It seems kind of lonely.', sr: 'Move the pointer and the light follows it with its eyes. Arrow keys look left and right.' },
-  zoom: { instruction: 'Scroll to zoom out', narrative: '', sr: 'Scroll, pinch, drag up and down, or press minus to zoom out.' },
-  crowd: { instruction: 'Hold to slow time', narrative: '', sr: 'Press and hold anywhere, or hold Space, to slow time.' },
+  // the new steps carry (almost) no words: light, motion and the ghost gestures teach; only the time step keeps one hint
+  shape: { narrative: '', sr: 'Drag an edge to reshape the light. Keyboard: Tab selects an edge, arrow keys move it, Enter confirms.' },
+  look: { narrative: '', sr: 'Move the pointer and the light follows it with its eyes. Arrow keys look left and right.' },
+  zoom: { narrative: '', sr: 'Pinch, drag down, scroll, or press minus to zoom out.' },
+  crowd: { narrative: '', sr: 'Press and hold anywhere, or hold Space, to slow time.' },
+  time: { instruction: 'Tap to let time pass', narrative: '', sr: 'Tap, click, press Enter or Space: each press lets one day pass.' },
   '0e': { narrative: 'A path, drawn by moving.' },
   '0f': { narrative: 'The path bends toward something.' },
   '0g': { narrative: 'Another light, faint and violet, on its own course.' },
