@@ -65,7 +65,7 @@ export type JourneyStore = JourneyState & JourneyActions
 
 const HISTORY_LIMIT = 64
 /** Minimum time a genesis step must have been on screen before an input / timer may advance it. */
-export const STEP_LOCK_MS = 450
+export const stepLock = { ms: 450 }
 let stepAt = 0
 export const LAST_GENESIS = GENESIS_STEPS.length - 1
 
@@ -117,7 +117,7 @@ export const useJourney = create<JourneyStore>()((set, get) => ({
     if (s.phase !== 'genesis') return
     // one press can never carry through two steps: a step that has just begun ignores advances for a beat
     const now = typeof performance !== 'undefined' ? performance.now() : 0
-    if (now - stepAt < STEP_LOCK_MS) return
+    if (now - stepAt < stepLock.ms) return
     stepAt = now
     if (s.genesisStep >= LAST_GENESIS) get().enterGraph()
     else set({ genesisStep: s.genesisStep + 1 })

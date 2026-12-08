@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { initialState, useJourney, snapshot, graphHeadIndex, LAST_GENESIS } from './store'
+import { initialState, stepLock, useJourney, snapshot, graphHeadIndex, LAST_GENESIS } from './store'
 import { GENESIS_STEPS, genesisIndex } from '../data/journey'
 
 const st = () => useJourney.getState()
-beforeEach(() => useJourney.setState({ ...initialState(), settings: { ...initialState().settings, reducedMotion: false } }))
+beforeEach(() => {
+  stepLock.ms = 0 // the real lock (a step ignores advances for a beat) is covered below
+  useJourney.setState({ ...initialState(), settings: { ...initialState().settings, reducedMotion: false } })
+})
 
 describe('journey store', () => {
   it('starts on landing', () => {
@@ -21,10 +24,10 @@ describe('journey store', () => {
     expect(st().phase).toBe('graph')
   })
 
-  it('genesis order: awakening, flight, shape -> look -> zoom -> crowd, then the graph reveal', () => {
+  it('genesis order: awakening, flight, shape -> look -> zoom -> crowd -> time, then the graph reveal', () => {
     expect(GENESIS_STEPS.slice(0, 4)).toEqual(['0a', '0b', '0c', '0d'])
     expect(GENESIS_STEPS.slice(4, 8)).toEqual(['shape', 'look', 'zoom', 'crowd'])
-    expect(GENESIS_STEPS.slice(8)).toEqual(['0e', '0f', '0g', '0h'])
+    expect(GENESIS_STEPS.slice(9)).toEqual(['0e', '0f', '0g', '0h'])
     expect(genesisIndex('crowd')).toBe(7)
   })
 
@@ -149,5 +152,13 @@ describe('journey store', () => {
     expect(graphHeadIndex([])).toBe(0)
     expect(graphHeadIndex([1, 2, 3])).toBe(3)
     expect(graphHeadIndex([1, 2, 3, 4, 5, 6, 7, 8, 9])).toBe(8)
+  })
+
+  it('a step that has just begun ignores an advance (a double press never skips two steps)', () => {
+    stepLock.ms = 450
+    st().begin()
+    st().setGenesisStep(genesisIndex('0d'))
+    st().advanceGenesis()
+    expect(GENESIS_STEPS[st().genesisStep]).toBe('0d')
   })
 })
