@@ -345,7 +345,9 @@ export function CharacterSprite(props: CharacterSpriteProps) {
     }
     // accent ring (Pet only): radius ~ 1.28 x the frame, a breath of heartbeat, nothing at accent 0
     if (accentRef.current) {
-      const show = cp.kind === 'pet' && relational.accent > 0.01
+      // Owner review (2026-12-08): thin rings read as stray lines inside the scenes. The accent now lives only as the soft
+      // colour glow of RelationalAura; this hard ring stays off.
+      const show = false
       accentRef.current.visible = show
       if (show) {
         const q = cp.size * 3 * (eased.current.size / cp.size)

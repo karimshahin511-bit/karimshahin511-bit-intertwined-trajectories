@@ -12,13 +12,13 @@ interface XY {
 }
 
 /**
- * The accent of the other's colour around the Pet's original aura (strength = relational.accent), the light the two share
+ * The accent of the other's colour around the Pet's original aura (a soft glow, never a drawn line) (strength = relational.accent), the light the two share
  * between them (relational.shared) and the Pet's own luminous field (relational.individual, in the Pet's own colour).
  */
 export function RelationalAura({ pet, other, size = 300 }: { pet: () => XY; other?: () => XY | null; size?: number }) {
   const accent = () => {
     const p = pet()
-    return { x: p.x, y: p.y, size: size * (1.02 + 0.1 * relational.intensity), opacity: Math.min(1, relational.accent * 1.1), radius: 0.44, fill: 0.04, ring: 0.95 }
+    return { x: p.x, y: p.y, size: size * (1.02 + 0.1 * relational.intensity), opacity: Math.min(0.7, relational.accent * 0.8), radius: 0.4, fill: 0.3, ring: 0 }
   }
   const shared = () => {
     const p = pet()
