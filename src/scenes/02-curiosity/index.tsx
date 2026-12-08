@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { HintChevron, OtherFigure, Pet, RopeTrail, TouchRing, type OtherState, type PetState } from '../../characters'
+import { GestureCue, OtherFigure, Pet, RopeTrail, useFirstInputPending, type OtherState, type PetState } from '../../characters'
 import { SCENE_META } from '../../data/journey'
 import { fieldState } from '../../engine/field'
 import { input } from '../../engine/input'
@@ -270,7 +270,8 @@ function Curiosity(_props: SceneProps) {
     dbgB('following', { t: F.t, gap: F.follower.frame.gap, caught: F.caught })
   })
 
-  const showHint = useHintDelay(m.idle, 9) && (step === 'rest' || step === 'noticed')
+  const firstInput = useFirstInputPending()
+  const showHint = (useHintDelay(m.idle, 9) || firstInput) && (step === 'rest' || step === 'noticed')
   const glow = () => {
     const x = (pet.pos.x + other.pos.x) / 2
     const y = (pet.pos.y + other.pos.y) / 2
@@ -297,8 +298,7 @@ function Curiosity(_props: SceneProps) {
       <GrabHalo body={pet} grab={grab} size={360} />
       <Pet body={pet} size={270} state={PET[step]} />
       <OtherFigure body={other} size={240} variant="other-rejects-pet" state={OTHER[step]} opacity={step === 'wary' ? 0.8 : 1} ease={5} />
-      {showHint && <HintChevron x={pet.pos.x + 190} y={pet.pos.y} size={44} />}
-      {showHint && <TouchRing x={pet.pos.x} y={pet.pos.y - 10} size={200} />}
+      <GestureCue gesture="drag" at={() => ({ x: pet.pos.x + 210, y: pet.pos.y })} size={300} on={showHint} />
     </>
   )
 }

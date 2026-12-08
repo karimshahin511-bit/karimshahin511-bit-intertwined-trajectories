@@ -23,7 +23,7 @@ scale by the viewport yourself.
 
 ## Building blocks
 - Physics: `usePhysics()` for bodies, springs, fields, ropes (`src/physics`, fixed 1/120 s step).
-- Characters: `Pet`, `Partner`, `OtherFigure`, `TouchRing`, `HintChevron`, `SelfMarker`, `Aura`
+- Characters: `Pet`, `Partner`, `OtherFigure`, `GestureCue` (tap / hold / drag signifier, with caption), `HoldProgress`, `SelfMarker`, `Aura` (`TouchRing` / `HintChevron` are no longer used by scenes)
   from `src/characters`. `useDraggableBody` gives grab/drag/fling; `RopeTrail` draws a verlet trail.
 - Input: `subscribeGesture` (pointer in Figma px) and `subscribeKeys` from `src/engine/input`.
   Enter/Space on a focused button is ignored. Every scene needs a keyboard path.

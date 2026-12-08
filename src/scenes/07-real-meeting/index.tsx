@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSceneBeats } from '../../narrative/useBeat'
 import { useFrame } from '@react-three/fiber'
-import { Partner, Pet, TouchRing, useDraggableBody, type PartnerState, type PetState } from '../../characters'
+import { GestureCue, Partner, Pet, useDraggableBody, useFirstInputPending, type PartnerState, type PetState } from '../../characters'
 import { SCENE_META } from '../../data/journey'
 import { fieldState } from '../../engine/field'
 import { subscribeGesture, subscribeKeys } from '../../engine/input'
@@ -240,13 +240,15 @@ function RealMeeting(_props: SceneProps) {
     }
   }
 
-  const ringAt = phase === 'meet' || phase === 'hold' ? PET1 : PET0
-  const ringShown = phase === 'start' || phase === 'alt' || phase === 'meet' || phase === 'hold'
+  const firstInput = useFirstInputPending()
+  // drag the Pet toward the Partner (up and to the right), then hold it once they meet
+  const toPartner = { x: PA1.x - PET0.x, y: PA1.y - PET0.y }
   return (
     <>
       <GlowDot state={light} renderOrder={8} />
       <GlowLayer count={20} fill={fillField} renderOrder={6} />
-      <TouchRing x={ringAt.x} y={ringAt.y} size={246} opacity={ringShown ? (phase === 'hold' ? 0.8 : 0.55) : 0} pulse={phase !== 'hold'} faded={phase === 'start'} />
+      <GestureCue gesture="drag" size={300} at={() => ({ x: pet.pos.x + 190, y: pet.pos.y - 45 })} dir={toPartner} on={(phase === 'start' && firstInput) || phase === 'alt'} />
+      <GestureCue gesture="hold" at={() => pet.pos} on={phase === 'meet'} />
       <Partner body={partner} size={192} state={PARTNER_OF[phase]} />
       <Pet body={pet} size={192} state={PET_OF[phase]} />
     </>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSceneBeats } from '../../narrative/useBeat'
 import { useFrame } from '@react-three/fiber'
-import { HintChevron, Partner, Pet, type PartnerState, type PetState } from '../../characters'
+import { GestureCue, Partner, Pet, type PartnerState, type PetState } from '../../characters'
 import { ENDING_COPY, SCENE_META } from '../../data/journey'
 import { fieldState } from '../../engine/field'
 import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
@@ -257,7 +257,7 @@ function Ending(_props: SceneProps) {
       <Thread get={() => partnerTrail.current} capacity={14} color="#ffe2b0" glow="#f2c27a" renderOrder={5} />
       <Rect state={playhead} />
       <GlowDot state={handle} color="#ffffff" hard={0.3} renderOrder={7} />
-      {hint && <HintChevron x={petX(0) + 92} y={Y} size={40} />}
+      <GestureCue gesture="drag" at={{ x: petX(0) + 92, y: Y }} on={hint} size={200} />
       <Partner drive={partnerDrive} size={96} state={PARTNER_STATES[pos]} />
       <Pet body={pet} size={96} state={PET_STATES[pos]} />
     </>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { OtherFigure, Pet, TouchRing, type CharacterHandle } from '../../characters'
+import { GestureCue, OtherFigure, Pet, type CharacterHandle } from '../../characters'
 import { Crowd, stepTimeScale } from '../../motion/crowd'
 import { fieldPush, fieldRipple, fieldState } from '../../engine/field'
 import { input, subscribeGesture, subscribeKeys, subscribePinch, subscribeWheel } from '../../engine/input'
@@ -400,7 +400,7 @@ function OtherEntity({ live, at }: { live: { current: { x: number; y: number; si
   return (
     <>
       <OtherFigure variant="other-rejects-pet" state="present" size={at.size} x={at.x} y={at.y} drive={drive} ease={0} />
-      {ringOn && <TouchRing x={at.x} y={at.y} size={Math.max(150, 90 / Math.max(0.2, getStage().scale))} opacity={0.8} pulse faded={false} renderOrder={14} />}
+      <GestureCue gesture="tap" at={() => live.current} on={ringOn} size={Math.max(200, 120 / Math.max(0.2, getStage().scale))} />
     </>
   )
 }

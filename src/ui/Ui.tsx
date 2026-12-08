@@ -13,6 +13,7 @@ import { RewindControl } from './RewindControl'
 import { useRewind } from '../physics'
 import { useFigmaY } from './useStageCss'
 import { Ghost } from './Ghost'
+import { useGestureCaption } from '../characters/GestureCue'
 
 function useHotkeys() {
   useEffect(() => {
@@ -344,6 +345,19 @@ function useOverlayPresence(kind: 'settings' | 'pause' | null, reduced: boolean)
   return lingering ? { kind: lastKind, closing: true } : { kind: null, closing: false }
 }
 
+const GESTURE_WORD = { tap: 'Tap', hold: 'Hold', drag: 'Drag' } as const
+
+/** The word for the gesture the scene is asking for, under its animated cue (polite live region). */
+function GestureCaption() {
+  const g = useGestureCaption()
+  const paused = useJourney((s) => s.paused)
+  return (
+    <p className={`gesture-caption${g && !paused ? ' gesture-caption--on' : ''}`} aria-live="polite" data-testid="gesture-caption">
+      {g ? GESTURE_WORD[g] : ''}
+    </p>
+  )
+}
+
 /** DOM overlay: all essential controls. Everything is a real button (44px target, focus ring). */
 export function Ui() {
   const phase = useJourney((s) => s.phase)
@@ -361,6 +375,7 @@ export function Ui() {
       {phase === 'graph' && <GraphUi />}
       {phase === 'scene' && <SceneUi />}
       {phase === 'reveal' && <RevealUi />}
+      {(phase === 'scene' || phase === 'genesis' || phase === 'landing' || phase === 'reveal') && <GestureCaption />}
       {overlay.kind === 'settings' ? <SettingsOverlay closing={overlay.closing} /> : overlay.kind === 'pause' ? <PauseOverlay closing={overlay.closing} /> : null}
     </div>
   )

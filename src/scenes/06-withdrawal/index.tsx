@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { HoldProgress, Pet, TouchRing, type PetState } from '../../characters'
+import { GestureCue, HoldProgress, Pet, useFirstInputPending, type PetState } from '../../characters'
 import { SCENE_META } from '../../data/journey'
 import { fieldState } from '../../engine/field'
 import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
@@ -48,6 +48,7 @@ function Withdrawal(_props: SceneProps) {
   const aura = useRef<AuraState>({ x: HOME.x, y: HOME.y, size: 260, radius: 0.3, opacity: 0.3, fill: 0.3, ring: 0.45 })
   const petState: PetState = stage === 'consequence' ? 'neutral' : 'withdrawn'
   const [hint, setHint] = useState(false)
+  const firstInput = useFirstInputPending()
   const ripples = useMemo(() => new Ripples(), [])
   const bloom = useRef<QuadState>({ x: HOME.x, y: HOME.y, w: 200, h: 200, opacity: 0 })
 
@@ -298,7 +299,7 @@ function Withdrawal(_props: SceneProps) {
       <RelationalAura pet={() => pet.pos} size={260} />
       <RefAura state={aura} />
       <HoldProgress at={() => HOME} progress={() => (s.current.done ? 1 : s.current.hold / HOLD_TOTAL)} visible={() => (!s.current.done && (s.current.hold > 0 || s.current.holding) ? 1 : 0)} size={200} />
-      <TouchRing x={HOME.x} y={HOME.y} size={176} opacity={stage === 'start' || stage === 'acting' ? (hint ? 0.7 : 0.35) : 0} pulse={hint} faded={!hint} />
+      <GestureCue gesture="hold" at={HOME} on={(stage === 'start' && (hint || firstInput)) || (stage === 'acting' && hint)} />
       <Pet drive={drive} size={102.4} x={HOME.x} y={HOME.y} state={petState} />
     </>
   )

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
-import { HintChevron, HoldProgress, OtherFigure, Pet, SvgSprite, TouchRing, type OtherState, type PetState } from '../../characters'
+import { GestureCue, HoldProgress, OtherFigure, Pet, useFirstInputPending, type OtherState, type PetState } from '../../characters'
 import { SCENE_META } from '../../data/journey'
 import { fieldRipple, fieldState } from '../../engine/field'
 import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
@@ -283,7 +283,7 @@ function Connection(_props: SceneProps) {
   })
 
   const idleHint = useHintDelay(m.idle, 9)
-  const pulseOn = step === 'pulse' || step === 'answered'
+  const firstInput = useFirstInputPending()
   const glow = () => ({ x: (pet.pos.x + other.pos.x) / 2, y: (pet.pos.y + other.pos.y) / 2, size: 760, opacity: GLOW[stepRef.current] * 0.7, radius: 0.32, fill: 0.55, ring: 0 })
   // hold progress along the shared orbit itself: held-1 fills the first half, held-2 the second, held-3 is complete
   const holdP = () => {
@@ -292,8 +292,6 @@ function Connection(_props: SceneProps) {
     if (s === 'held-2') return 0.5 + 0.5 * clamp01(m.time.current / HOLD_S)
     return s === 'held-3' ? 1 : 0
   }
-  const ringUrl = pulseOn ? '/assets/components/ring-loop-pulse-b.svg' : '/assets/components/ring-loop-calm.svg'
-  const ringW = pulseOn ? 384 * (667.6 / 642) : 384
 
   return (
     <>
@@ -302,13 +300,12 @@ function Connection(_props: SceneProps) {
       <BlackHoleLensing centre={{ x: 760, y: 450 }} />
       <Threads pet={pet} other={other} weave={weave} visible={() => GLOW[stepRef.current]} />
       <GrabHalo body={pet} grab={grab} size={380} />
-      <SvgSprite url={ringUrl} x={760} y={410} w={ringW} h={204} opacity={0.25 + GLOW[step] * 0.45} renderOrder={6} ease={4} />
       <HoldProgress at={() => ORBIT_C} progress={holdP} visible={() => (stepRef.current.startsWith('held') ? 0.9 : 0)} size={(ORBIT_R * 2) / 0.92} aspect={ORBIT_ASPECT} color="#bfe6e0" renderOrder={5} />
       <Pet body={pet} size={260} state={PET[step]} />
       <OtherFigure body={other} size={240} variant="other-rejects-pet" state={OTHER[step]} opacity={step === 'blackhole' ? 0 : 1} ease={step === 'blackhole' ? 1.1 : 5} />
-      {step === 'apart' && idleHint && <HintChevron x={pet.pos.x + 190} y={pet.pos.y} size={44} />}
-      {(step === 'touch' || step === 'apart') && idleHint && <TouchRing x={pet.pos.x} y={pet.pos.y} size={210} />}
-      {step === 'pulse' && <TouchRing x={other.pos.x} y={other.pos.y} size={260} opacity={0.8} />}
+      <GestureCue gesture="drag" at={() => ({ x: pet.pos.x + 210, y: pet.pos.y })} size={300} on={step === 'apart' && (firstInput || idleHint)} />
+      <GestureCue gesture="hold" at={() => pet.pos} on={step === 'touch' || (step === 'loose' && idleHint)} />
+      <GestureCue gesture="tap" at={() => other.pos} on={step === 'pulse'} />
     </>
   )
 }

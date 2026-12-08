@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Pet, TouchRing } from '../../characters'
+import { GestureCue, Pet } from '../../characters'
 import { SCENE_META } from '../../data/journey'
 import { fieldRipple, fieldState } from '../../engine/field'
 import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
@@ -276,7 +276,7 @@ function Overthinking(_props: SceneProps) {
       <RelationalAura pet={() => drive.current} size={290} />
       <GlowLayer count={Ripples.CAPACITY + N * 2} fill={fill} renderOrder={4} />
       <Pet drive={drive} size={250} x={PET_AT.x} y={PET_AT.y} state={petStateOf('overthinking') ?? 'agitated'} />
-      {cue && <TouchRing x={first.hx} y={first.hy} size={Math.max(150, 90 / getStage().scale)} opacity={0.5} pulse faded />}
+      <GestureCue gesture="tap" at={() => ({ x: first.x, y: first.y })} on={cue} />
     </>
   )
 }

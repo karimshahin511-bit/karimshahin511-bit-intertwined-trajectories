@@ -30,7 +30,7 @@ export function RelationalAura({ pet, other, size = 300 }: { pet: () => XY; othe
   }
   const own = () => {
     const p = pet()
-    return { x: p.x, y: p.y, size: size * 1.7, opacity: 0.55 * relational.individual, radius: 0.3, fill: 0.4, ring: 0.1 }
+    return { x: p.x, y: p.y, size: size * 1.7, opacity: 0.55 * relational.individual, radius: 0.3, fill: 0.4, ring: 0 }
   }
   return (
     <>

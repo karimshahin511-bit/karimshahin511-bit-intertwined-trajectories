@@ -689,3 +689,31 @@ button {
   cursor: default;
   opacity: 0.55;
 }
+
+/* gesture caption: one word under the animated gesture cue (tap / hold / drag) */
+.gesture-caption {
+  position: absolute;
+  left: 50%;
+  bottom: calc(118px * var(--s, 1));
+  transform: translate(-50%, 6px);
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(10, 10, 14, 0.42);
+  color: rgba(236, 242, 255, 0.92);
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 260ms ease-out, transform 260ms ease-out;
+}
+.gesture-caption--on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.gesture-caption:empty { padding: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .gesture-caption { transition: none; }
+}
+.ui[data-reduced="true"] .gesture-caption { transition: none; }

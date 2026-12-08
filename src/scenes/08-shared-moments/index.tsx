@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSceneBeats } from '../../narrative/useBeat'
 import { useFrame } from '@react-three/fiber'
-import { Partner, Pet, TouchRing, type CharacterHandle, type PartnerState, type PetState } from '../../characters'
+import { GestureCue, Partner, Pet, type CharacterHandle, type PartnerState, type PetState } from '../../characters'
 import { SCENE_META } from '../../data/journey'
 import { fieldState } from '../../engine/field'
 import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
@@ -472,7 +472,7 @@ function SharedMoments(_props: SceneProps) {
       {beadDots.map((d, i) => (
         <GlowDot key={i} state={{ current: d }} renderOrder={7} />
       ))}
-      <TouchRing x={PET_HOME.x} y={PET_HOME.y} size={163.8} opacity={!draw && phase !== 'consequence' ? (cue ? 0.85 : 0.3) : 0} pulse={cue} faded={!cue} />
+      <GestureCue gesture="tap" at={PET_HOME} on={!draw && phase !== 'consequence' && cue} />
       <Partner body={partner} size={128} state={partnerLook} handleRef={partnerHandle} />
       <Pet body={pet} size={128} state={petLook} handleRef={petHandle} />
     </>

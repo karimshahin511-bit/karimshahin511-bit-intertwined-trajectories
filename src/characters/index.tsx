@@ -290,3 +290,4 @@ export function Aura({ x, y, size = 320, radius = 0.34, radiusOut = 0.46, color 
 
 export { SvgSprite, type SvgSpriteProps } from './SvgSprite'
 export { RopeTrail, type RopeTrailProps } from './Trail'
+export { GestureCue, useFirstInputPending, useGestureCaption, type Gesture, type GestureCueProps } from './GestureCue'

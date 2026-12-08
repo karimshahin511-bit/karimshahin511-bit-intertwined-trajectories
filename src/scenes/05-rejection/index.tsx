@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { HintChevron, HoldProgress, OtherFigure, Pet, RopeTrail, TouchRing, useDraggableBody, type CharacterHandle, type OtherState, type PetState } from '../../characters'
+import { GestureCue, HoldProgress, OtherFigure, Pet, RopeTrail, useFirstInputPending, useDraggableBody, type CharacterHandle, type OtherState, type PetState } from '../../characters'
 import { SCENE_META } from '../../data/journey'
 import { fieldState } from '../../engine/field'
 import { createBody, usePhysics } from '../../physics'
@@ -286,7 +286,8 @@ function Rejection(_props: SceneProps) {
     dbgB('rejection', { step: st, drag: world.isDragging, holdT: T.holdT, tension: T.tn, recoils: T.recoils, cool: T.cool, otherX: other.pos.x, ripples: ripples.total })
   })
 
-  const hint = useHintDelay(m.idle, 3) && step === 'start'
+  const firstInput = useFirstInputPending()
+  const hint = (useHintDelay(m.idle, 3) || firstInput) && step === 'start'
   return (
     <>
       <FadeToDark progress={fadeP} />
@@ -310,9 +311,8 @@ function Rejection(_props: SceneProps) {
       <Pet body={pet} size={192} state={PET[step]} handleRef={petRef} />
       <OtherFigure body={other} size={210} variant="other-rejects-pet" state={OTHER[step]} opacity={OTHER_OPACITY[step]} ease={step === 'consequence' ? 2.4 : 5} />
       {step === 'dark' && <HoldProgress at={() => pet.pos} progress={() => dark.current.p} size={250} />}
-      {cue && step === 'dark' && <TouchRing x={pet.pos.x} y={pet.pos.y} size={250} opacity={0.45} pulse faded />}
-      {hint && <HintChevron x={pet.pos.x + 150} y={pet.pos.y} size={44} />}
-      {hint && <TouchRing x={pet.pos.x} y={pet.pos.y} size={190} />}
+      <GestureCue gesture="hold" at={() => pet.pos} on={cue && step === 'dark' && !dark.current.holding} />
+      <GestureCue gesture="drag" at={() => ({ x: pet.pos.x + 200, y: pet.pos.y })} size={300} on={hint} />
     </>
   )
 }
