@@ -53,6 +53,9 @@ async function gotoScene(page: Page, id: number, firstLine: string) {
 async function genesisTo0c(page: Page) {
   await page.goto('/?test')
   await page.getByTestId('begin').click()
+  // the old wake / thread steps are no longer on the default path: jump to them explicitly
+  await page.waitForFunction(() => (window as unknown as { __IT_GO?: unknown }).__IT_GO)
+  await page.evaluate(() => (window as unknown as { __IT_GO: { genesis: (id: string) => void } }).__IT_GO.genesis('0a'))
   await expect
     .poll(
       async () => {

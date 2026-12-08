@@ -13,17 +13,7 @@ const step = (page: Page) => expect.poll(async () => (await dbg(page)).genesisSt
 async function toFlight(page: Page) {
   await page.goto('/?test')
   await page.getByTestId('begin').click()
-  await expect.poll(async () => {
-    const s = (await dbg(page)).genesisStep
-    if (s === '0a') await page.mouse.click(720, 450)
-    return s
-  }, { timeout: 20_000, intervals: [400] }).not.toBe('0a')
-  await step(page).toBe('0c')
-  await page.mouse.move(720, 450)
-  await page.mouse.down()
-  await page.mouse.move(720, 560, { steps: 8 })
-  await page.mouse.up()
-  await step(page).toBe('0d')
+  await step(page).toBe('0d') // Begin opens directly on the cinematic flight
 }
 
 async function flightToShape(page: Page) {

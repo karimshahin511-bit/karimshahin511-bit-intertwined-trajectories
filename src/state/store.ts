@@ -68,6 +68,8 @@ const HISTORY_LIMIT = 64
 export const stepLock = { ms: 450 }
 let stepAt = 0
 export const LAST_GENESIS = GENESIS_STEPS.length - 1
+/** The journey opens on the cinematic GlowLab flight; the old wake / thread steps (0a-0c) stay reachable only by explicit jumps. */
+export const GENESIS_START = GENESIS_STEPS.indexOf('0d')
 
 export function prefersReducedMotion(): boolean {
   try {
@@ -106,7 +108,7 @@ const clampScene = (id: number) => Math.min(SCENE_COUNT, Math.max(1, Math.round(
 export const useJourney = create<JourneyStore>()((set, get) => ({
   ...initialState(),
 
-  begin: () => (stepAt = typeof performance !== 'undefined' ? performance.now() : 0, set((s) => ({ phase: 'genesis', genesisStep: 0, history: pushed(s), paused: false }))),
+  begin: () => (stepAt = typeof performance !== 'undefined' ? performance.now() : 0, set((s) => ({ phase: 'genesis', genesisStep: GENESIS_START, history: pushed(s), paused: false }))),
   setPetShape: (shape) => set({ petShape: shape && shape.length ? shape.slice() : null }),
   setGenesisStep: (i) => {
     stepAt = typeof performance !== 'undefined' ? performance.now() : 0

@@ -210,7 +210,8 @@ export function GenesisWorld() {
       useJourney.getState().advanceGenesis()
     }
     const idleLimit = IDLE_HINT[id] ?? Infinity
-    hint.current = c.idle > idleLimit
+    // the one-line hint shows briefly as each step opens, then again only after stillness
+    hint.current = idleLimit < Infinity && ((c.t > 1.2 && c.t < 6.5) || c.idle > idleLimit)
     publishHint(hint.current)
 
     ease('petX', tgt.petX)

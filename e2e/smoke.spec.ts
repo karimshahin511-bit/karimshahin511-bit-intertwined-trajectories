@@ -22,7 +22,7 @@ test('landing -> genesis -> skip intro -> graph -> scene 1 -> back to graph', as
   await page.getByTestId('begin').click()
   await expect(page.getByTestId('genesis-ui')).toBeVisible()
   expect((await dbg(page)).phase).toBe('genesis')
-  expect((await dbg(page)).genesisStep).toBe('0a')
+  expect((await dbg(page)).genesisStep).toBe('0d')
 
   await page.getByTestId('skip-intro').click()
   await expect(page.getByTestId('graph-ui')).toBeVisible()
@@ -55,6 +55,9 @@ test('landing -> genesis -> skip intro -> graph -> scene 1 -> back to graph', as
 test('genesis plays through by touch and drag, then reaches the graph', async ({ page }) => {
   await page.goto('/?test')
   await page.getByTestId('begin').click()
+  // the old wake / thread steps are no longer on the default path: jump to them explicitly
+  await page.waitForFunction(() => (window as unknown as { __IT_GO?: unknown }).__IT_GO)
+  await page.evaluate(() => (window as unknown as { __IT_GO: { genesis: (id: string) => void } }).__IT_GO.genesis('0a'))
   // touch to wake (retry until the world has mounted its gesture handlers)
   await expect
     .poll(

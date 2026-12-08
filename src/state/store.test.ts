@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { initialState, stepLock, useJourney, snapshot, graphHeadIndex, LAST_GENESIS } from './store'
+import { initialState, stepLock, useJourney, snapshot, graphHeadIndex, LAST_GENESIS, GENESIS_START } from './store'
 import { GENESIS_STEPS, genesisIndex } from '../data/journey'
 
 const st = () => useJourney.getState()
@@ -14,11 +14,11 @@ describe('journey store', () => {
     expect(st().completed).toEqual([])
   })
 
-  it('begin -> genesis 0a, advance through 0h into the graph', () => {
+  it('begin -> genesis flight (0d), advance through 0h into the graph', () => {
     st().begin()
     expect(st().phase).toBe('genesis')
-    expect(st().genesisStep).toBe(0)
-    for (let i = 0; i < LAST_GENESIS; i++) st().advanceGenesis()
+    expect(st().genesisStep).toBe(GENESIS_START)
+    for (let i = GENESIS_START; i < LAST_GENESIS; i++) st().advanceGenesis()
     expect(st().genesisStep).toBe(LAST_GENESIS)
     st().advanceGenesis()
     expect(st().phase).toBe('graph')

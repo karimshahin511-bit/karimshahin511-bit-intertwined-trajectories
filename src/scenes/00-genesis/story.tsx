@@ -232,14 +232,14 @@ export function StoryLayer({ id }: { id: StoryId }) {
       if (lx > 0.62) c.R = true
       if (Math.abs(lx - c.lastLx) > 0.85) h?.blink() // a big glance blinks
       c.lastLx = lx
-      if (!c.looked && (c.L && c.R || c.t > 11)) {
+      if (!c.looked && (c.L && c.R || c.t > 6)) {
         c.looked = true
         c.advanceIn = 2.6
       }
       squint.current = null
     } else if (cur === 'zoom') {
       h?.lookAt(null)
-      if (c.t > 9 && c.ZlT > Math.log(0.5) && !c.lonely) c.ZlT = Math.max(lnCrowd, c.ZlT - dt * 0.5)
+      if (c.t > 5 && c.ZlT > Math.log(0.5) && !c.lonely) c.ZlT = Math.max(lnCrowd, c.ZlT - dt * 0.5)
       if (c.lonely) squint.current = 0.7
       const Z = Math.exp(c.Zl)
       if (Z < loneZ && !c.lonely) {
@@ -253,9 +253,9 @@ export function StoryLayer({ id }: { id: StoryId }) {
       const tsT = holding && !j.paused ? 0.07 : 1
       c.ZlT = lnCrowd + 0.16 * (1 - c.ts.ts)
       squint.current = 1 + 0.18 * (1 - c.ts.ts)
-      if (c.ts.ts < 0.3) c.held += dt
+      if (holding) c.held += dt
       if (c.held > 0.8 && !c.slowed) c.slowed = true
-      if (c.t > 11 && !c.slowed) c.slowed = true
+      if (c.t > 9 && !c.slowed) c.slowed = true
       stepTimeScale(c.ts, tsT, dt)
       if (c.slowed && c.ts.ts > 0.85) {
         c.after += dt
