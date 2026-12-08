@@ -37,7 +37,6 @@ type Step = 'start' | 'acting' | 'alt' | 'consequence' | 'dark'
  * The fracture into this background is played by the previous scene (FractureTransition); the fade to dark is FadeToDark.
  */
 const HOLD_S = 1.2
-const HOLD_R = 150
 
 const STAGE: Record<Step, StageVariant> = { start: 'start', acting: 'acting', alt: 'alt', consequence: 'consequence', dark: 'consequence' }
 const TIMERS: Partial<Record<Step, Timer<Step>>> = { start: [8, 'alt'], acting: [1.2, 'consequence'], alt: [1.5, 'consequence'], consequence: [3, 'dark'] }
@@ -161,7 +160,8 @@ function Rejection(_props: SceneProps) {
       D.holding = false
     }
     const offG = subscribeGesture((e) => {
-      if (e.type === 'down' && Math.hypot(e.x - pet.pos.x, e.y - pet.pos.y) <= HOLD_R) press()
+      // anywhere: in the dark the whole screen is the triangle's (nothing else to find)
+      if (e.type === 'down') press()
       else if (e.type === 'up') release()
     })
     const offK = subscribeKeys((e) => {
@@ -192,13 +192,13 @@ function Rejection(_props: SceneProps) {
       }
     } else D.p = Math.max(0, D.p - dt * 0.25)
     // the target is discoverable: after a quiet while a faint ring appears on the triangle; it vanishes once it has been used
-    const want = !D.started && D.idle > 3.5
+    const want = !D.started && D.idle > 1.2
     if (want !== D.cue) {
       D.cue = want
       setCue(want)
     }
     // nobody holds for a long time: it goes on by itself (the dark does not trap anyone)
-    if (D.idle > 40 && !fin.current) finish()
+    if (D.idle > 16 && !fin.current) finish()
     dbgB('darkness', { p: D.p, holding: D.holding, idle: D.idle })
   })
 
@@ -207,22 +207,24 @@ function Rejection(_props: SceneProps) {
     if (paused || world.rewinding) return
     const T = tug.current
     const st = stepRef.current
+    // after the rejection (consequence, then Darkness) nothing pulls and the tether is gone
+    const over = st === 'consequence' || st === 'dark'
     pulse.current = Math.max(0, pulse.current - dt / 0.9)
     // dragging the Pet across toward the Other counts as reaching
     if (world.isDragging && st === 'start' && pet.pos.x > 585) reach()
 
     // ---- tension: drag distance, or how long Right is held ------------------------------------
     const dragging = world.isDragging && (st === 'start' || st === 'acting')
-    const held = (dragging || T.keyHeld) && st !== 'consequence' && st !== 'alt'
+    const held = (dragging || T.keyHeld) && !over && st !== 'alt'
     T.holdT = held && st === 'acting' ? T.holdT + dt : 0
     T.keyPull = T.keyHeld ? Math.min(1, T.keyPull + dt / 0.9) : Math.max(0, T.keyPull - dt * 1.6)
     const reachPx = clamp01((pet.pos.x - 520) / 170)
     const goal = dragging ? reachPx : T.keyPull
     const prev = T.tn
-    T.tn = damp(T.tn, st === 'consequence' ? 0 : goal, dragging ? 16 : T.keyHeld ? 8 : 3.2, dt)
+    T.tn = damp(T.tn, over ? 0 : goal, dragging ? 16 : T.keyHeld ? 8 : 3.2, dt)
     const pulling = dragging || T.keyHeld
     if (pulling) T.peak = Math.max(T.peak, T.tn)
-    if (T.wasDragging && !pulling && st !== 'consequence') {
+    if (T.wasDragging && !pulling && !over) {
       // let go: the Pet recoils, a cool ring answers
       if (T.peak > 0.25) {
         pet.vel.x -= 460 * T.peak
@@ -250,7 +252,7 @@ function Rejection(_props: SceneProps) {
 
     // ---- light: warm hope on the Pet cools as the distance grows ------------------------------
     const dist = Math.hypot(other.pos.x - pet.pos.x, other.pos.y - pet.pos.y)
-    const coolGoal = st === 'consequence' ? 1 : smooth((dist - 360) / 360)
+    const coolGoal = over ? 1 : smooth((dist - 360) / 360)
     T.cool = damp(T.cool, coolGoal, 2.4, dt)
     const w = warm.current
     w.x = pet.pos.x
@@ -261,13 +263,16 @@ function Rejection(_props: SceneProps) {
     c.x = pet.pos.x
     c.y = pet.pos.y
     c.w = c.h = 200 + 60 * T.cool
-    c.opacity = damp(c.opacity, T.cool * (st === 'consequence' ? 0.4 : 0.3), 4, dt)
-    fieldState.energy = damp(fieldState.energy, st === 'consequence' ? 0.2 : 0.3 + 0.5 * T.tn, 3, dt)
-    fieldState.dim = damp(fieldState.dim, st === 'consequence' ? 0.25 : st === 'alt' ? 0.1 : 0.22 * T.cool, 2, dt)
+    c.opacity = damp(c.opacity, T.cool * (over ? 0.4 : 0.3), 4, dt)
+    // in the Darkness the light belongs to the fade (below); this loop must not fight it
+    if (st !== 'dark') {
+      fieldState.energy = damp(fieldState.energy, st === 'consequence' ? 0.2 : 0.3 + 0.5 * T.tn, 3, dt)
+      fieldState.dim = damp(fieldState.dim, st === 'consequence' ? 0.25 : st === 'alt' ? 0.1 : 0.22 * T.cool, 2, dt)
+    }
 
     // ---- the tether: thins, then frays as they part --------------------------------------------
     T.frayed = clamp01((dist - 380) / 280)
-    const tOp = (st === 'consequence' ? 0 : 0.15 + 0.7 * T.tn) * (1 - T.frayed)
+    const tOp = (over ? 0 : 0.15 + 0.7 * T.tn) * (1 - T.frayed)
     T.tetherOp = damp(T.tetherOp, tOp, 10, dt)
     const th = tether.current
     th.opacity = T.tetherOp
