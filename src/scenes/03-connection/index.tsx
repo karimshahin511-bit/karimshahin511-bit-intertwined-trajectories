@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
-import { HintChevron, OtherFigure, Pet, SvgSprite, TouchRing, type OtherState, type PetState } from '../../characters'
+import { HintChevron, HoldProgress, OtherFigure, Pet, SvgSprite, TouchRing, type OtherState, type PetState } from '../../characters'
 import { SCENE_META } from '../../data/journey'
 import { fieldRipple, fieldState } from '../../engine/field'
 import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
@@ -16,7 +16,7 @@ import { useSceneBeats } from '../../narrative/useBeat'
 import { setRelational } from '../../engine/relational'
 import { emitNarrative } from '../../narrative/events'
 import { BlackHoleLensing } from '../../engine/optics'
-import { RelationalAura, GrabHalo, LiveAura, clamp01, useGrab, useHintDelay, useIntents, useRewindState, useStageSync, useStepMachine, type Intent, type Timer } from '../kit'
+import { RelationalAura, GrabHalo, LiveAura, clamp01, dbgB, useGrab, useHintDelay, useIntents, useRewindState, useStageSync, useStepMachine, type Intent, type Timer } from '../kit'
 
 const meta = SCENE_META[2]
 
@@ -48,7 +48,7 @@ const TIMERS: Partial<Record<Step, Timer<Step>>> = {
 
 const HOME: Record<Step, { pet: [number, number]; other: [number, number] }> = {
   apart: { pet: [457, 488], other: [1020, 481] },
-  touch: { pet: [600, 450], other: [900, 455] },
+  touch: { pet: [590, 450], other: [930, 452] },
   'held-1': { pet: [630, 450], other: [890, 455] },
   'held-2': { pet: [660, 450], other: [895, 455] },
   'held-3': { pet: [690, 448], other: [850, 450] },
@@ -58,6 +58,18 @@ const HOME: Record<Step, { pet: [number, number]; other: [number, number] }> = {
   loose: { pet: [520, 470], other: [985, 480] },
   blackhole: { pet: [720, 450], other: [1400, 250] },
 }
+
+/**
+ * Once they touch, the two lights share one orbit around the point between them (the storyboard's loop): opposite
+ * each other on the same circle, so they turn together and never overlap. ORBIT_MIN is a hard floor on the distance
+ * between their centres, above the sum of their visible bodies.
+ */
+const ORBIT_C = { x: 760, y: 450 }
+const ORBIT_R = 185
+const ORBIT_MIN = 290
+const ORBIT_ASPECT = 0.8
+const ORBITING = new Set<Step>(['held-1', 'held-2', 'held-3', 'woven', 'pulse', 'answered'])
+const HOLD_S = 2.5 // per held step (TIMERS)
 
 const PET: Record<Step, PetState> = { apart: 'curious', touch: 'curious', 'held-1': 'connected', 'held-2': 'connected', 'held-3': 'connected', woven: 'connected', pulse: 'connected', answered: 'excited', loose: 'curious', blackhole: 'neutral' }
 const OTHER: Record<Step, OtherState> = { apart: 'present', touch: 'present', 'held-1': 'present', 'held-2': 'turning-away', 'held-3': 'present', woven: 'present', pulse: 'present', answered: 'present', loose: 'turning-away', blackhole: 'turning-away' }
@@ -91,6 +103,8 @@ function Connection(_props: SceneProps) {
     api.transition('lensing', 500)
   }
   const woven = useRef(0)
+  /** angle of the Pet on the shared orbit (the Other sits opposite). */
+  const orbit = useRef({ th: Math.PI, w: 0 })
   const m = useStepMachine<Step>({ initial: 'apart', timers: TIMERS, onDone: finish, paused, gate: (s) => (s === 'held-1' || s === 'held-2' ? holding.current : true) })
   const { step, stepRef, go, touch, done } = m
   useStageSync(api, step, (s) => STAGE[s], meta.narrative)
@@ -115,7 +129,7 @@ function Connection(_props: SceneProps) {
     pet.damping = 6 * Math.sqrt(q)
     other.stiffness = 7 * q
     other.damping = 5.2 * Math.sqrt(q)
-    field.strength = step.startsWith('held') || step === 'woven' ? 6e5 : 0
+    field.strength = 0 // the shared orbit replaces the pull: a pull would press the two bodies into each other
     fieldState.energy = 0.25 + GLOW[step] * 0.6
     fieldState.dim = step === 'blackhole' ? 0.3 : 0
     fieldState.mood = step === 'blackhole' ? 'withdrawn' : step === 'loose' ? 'withdrawn' : step === 'held-3' || step === 'woven' || step === 'answered' ? 'warm' : step === 'apart' ? 'curious' : 'connected'
@@ -214,8 +228,56 @@ function Connection(_props: SceneProps) {
       other.vel.x += 240
       fieldRipple((pet.pos.x + other.pos.x) / 2, (pet.pos.y + other.pos.y) / 2, 0.9)
     }
-    if (other.target && s.startsWith('held')) other.target = { x: HOME[s].other[0] + w.tension * 34, y: other.target.y }
+    // the shared orbit: both targets on one circle, opposite each other; the turn quickens as the bond grows
+    const o = orbit.current
+    if (ORBITING.has(s)) {
+      // same clock as the physics (clamped), so the bodies can follow the turn on a slow device too
+      const dtc = Math.min(dt, 0.05)
+      const wTarget = reducedMotion ? 0.04 : 0.1 + 0.3 * GLOW[s] + Math.min(w.braid, 6) * 0.02
+      o.w += (wTarget - o.w) * (1 - Math.exp(-1.2 * dtc))
+      o.th += o.w * dtc
+      const r = ORBIT_R + w.tension * 22
+      const cx = Math.cos(o.th) * r
+      const cy = Math.sin(o.th) * r * ORBIT_ASPECT // seen slightly from above: an ellipse, like the loop asset
+      pet.target = { x: ORBIT_C.x + cx, y: ORBIT_C.y + cy }
+      other.target = { x: ORBIT_C.x - cx, y: ORBIT_C.y - cy }
+      // carried along the orbit (kinematic), easing in from wherever they stand
+      const k = 1 - Math.exp(-(reducedMotion ? 12 : 4) * dtc)
+      for (const [b, tx, ty] of [[pet, ORBIT_C.x + cx, ORBIT_C.y + cy], [other, ORBIT_C.x - cx, ORBIT_C.y - cy]] as const) {
+        b.pos.x += (tx - b.pos.x) * k
+        b.pos.y += (ty - b.pos.y) * k
+        b.vel.x *= 0.5
+        b.vel.y *= 0.5
+      }
+    } else {
+      o.w = 0
+      // re-enter the orbit from where the Pet stands (no jump)
+      o.th = Math.atan2((pet.pos.y - ORBIT_C.y) / ORBIT_ASPECT, pet.pos.x - ORBIT_C.x)
+    }
+    // never overlapping: a hard floor on the distance between the two centres
+    if (s !== 'blackhole') {
+      const dx = other.pos.x - pet.pos.x
+      const dy = other.pos.y - pet.pos.y
+      const d = Math.hypot(dx, dy) || 1
+      if (d < ORBIT_MIN) {
+        const push = (ORBIT_MIN - d) / 2
+        const ux = dx / d
+        const uy = dy / d
+        pet.pos.x -= ux * push
+        pet.pos.y -= uy * push
+        other.pos.x += ux * push
+        other.pos.y += uy * push
+        const vn = (other.vel.x - pet.vel.x) * ux + (other.vel.y - pet.vel.y) * uy
+        if (vn < 0) {
+          pet.vel.x += ux * vn * 0.5
+          pet.vel.y += uy * vn * 0.5
+          other.vel.x -= ux * vn * 0.5
+          other.vel.y -= uy * vn * 0.5
+        }
+      }
+    }
     fieldState.tension = w.tension * 0.85
+    dbgB('orbit', { step: s, th: orbit.current.th, gap: Math.hypot(other.pos.x - pet.pos.x, other.pos.y - pet.pos.y), pet: [pet.pos.x, pet.pos.y], other: [other.pos.x, other.pos.y] })
     if (weaving && w.tension > 0.62) fieldState.mood = 'tense'
     else if (fieldState.mood === 'tense') fieldState.mood = s === 'held-3' || s === 'woven' ? 'warm' : 'connected'
   })
@@ -223,6 +285,13 @@ function Connection(_props: SceneProps) {
   const idleHint = useHintDelay(m.idle, 9)
   const pulseOn = step === 'pulse' || step === 'answered'
   const glow = () => ({ x: (pet.pos.x + other.pos.x) / 2, y: (pet.pos.y + other.pos.y) / 2, size: 760, opacity: GLOW[stepRef.current] * 0.7, radius: 0.32, fill: 0.55, ring: 0 })
+  // hold progress along the shared orbit itself: held-1 fills the first half, held-2 the second, held-3 is complete
+  const holdP = () => {
+    const s = stepRef.current
+    if (s === 'held-1') return 0.5 * clamp01(m.time.current / HOLD_S)
+    if (s === 'held-2') return 0.5 + 0.5 * clamp01(m.time.current / HOLD_S)
+    return s === 'held-3' ? 1 : 0
+  }
   const ringUrl = pulseOn ? '/assets/components/ring-loop-pulse-b.svg' : '/assets/components/ring-loop-calm.svg'
   const ringW = pulseOn ? 384 * (667.6 / 642) : 384
 
@@ -234,6 +303,7 @@ function Connection(_props: SceneProps) {
       <Threads pet={pet} other={other} weave={weave} visible={() => GLOW[stepRef.current]} />
       <GrabHalo body={pet} grab={grab} size={380} />
       <SvgSprite url={ringUrl} x={760} y={410} w={ringW} h={204} opacity={0.25 + GLOW[step] * 0.45} renderOrder={6} ease={4} />
+      <HoldProgress at={() => ORBIT_C} progress={holdP} visible={() => (stepRef.current.startsWith('held') ? 0.9 : 0)} size={(ORBIT_R * 2) / 0.92} aspect={ORBIT_ASPECT} color="#bfe6e0" renderOrder={5} />
       <Pet body={pet} size={260} state={PET[step]} />
       <OtherFigure body={other} size={240} variant="other-rejects-pet" state={OTHER[step]} opacity={step === 'blackhole' ? 0 : 1} ease={step === 'blackhole' ? 1.1 : 5} />
       {step === 'apart' && idleHint && <HintChevron x={pet.pos.x + 190} y={pet.pos.y} size={44} />}
@@ -275,10 +345,10 @@ function Threads({ pet, other, weave, visible }: { pet: { pos: { x: number; y: n
     const d = Math.hypot(dx, dy) || 1
     const ux = dx / d
     const uy = dy / d
-    // the braid runs through both lights (behind them) and out past each side
-    const sx = ax - ux * 190
-    const sy = ay - uy * 190
-    const L = d + 380
+    // the braid runs from one light to the other (no loose tips trailing past them)
+    const sx = ax
+    const sy = ay
+    const L = d
     w.turns += (0.75 + Math.min(w.braid, 8) * 0.32 - w.turns) * (1 - Math.exp(-3.2 * dt))
     const amp = 34 + 40 * (1 - w.tension) + Math.min(24, w.braid * 3)
     const st = getStage()

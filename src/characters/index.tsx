@@ -99,6 +99,8 @@ export interface HoldProgressProps {
   color?: string
   /** Overall visibility 0..1 (fades the track in once the hold target is discovered). */
   visible?: () => number
+  /** Vertical squash (1 = circle), for a ring laid on an elliptical orbit. */
+  aspect?: number
   renderOrder?: number
 }
 
@@ -132,7 +134,7 @@ void main(){
  * that fills clockwise from 12 o'clock while the player holds, with a bright head at the leading edge and a soft bloom
  * when it completes. Continuous, immediate feedback for every hold; it keeps what was filled when released.
  */
-export function HoldProgress({ at, progress, size = 240, color = '#dbe6ff', visible, renderOrder = 12 }: HoldProgressProps) {
+export function HoldProgress({ at, progress, size = 240, color = '#dbe6ff', visible, aspect = 1, renderOrder = 12 }: HoldProgressProps) {
   const mat = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -155,7 +157,7 @@ export function HoldProgress({ at, progress, size = 240, color = '#dbe6ff', visi
     const c = at()
     const w = figmaToWorld(c.x, c.y, getStage())
     m.position.set(w.x, w.y, 0)
-    m.scale.set(size, size, 1)
+    m.scale.set(size, size * aspect, 1)
     const target = Math.max(0, Math.min(1, progress()))
     const s = sm.current
     const d = Math.min(dt, 0.1)
