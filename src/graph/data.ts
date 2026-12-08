@@ -63,6 +63,28 @@ export function fractionAlong(line: Pt[], p: Pt): number {
   return total > 0 ? cum[best] / total : 0
 }
 
+/** The point at an arc-length fraction (0..1) along a polyline. */
+export function pointAt(line: Pt[], f: number): Pt {
+  const cum = cumOf(line)
+  const total = cum[cum.length - 1]
+  const d = Math.min(1, Math.max(0, f)) * total
+  let i = 1
+  while (i < line.length - 1 && cum[i] < d) i++
+  const seg = cum[i] - cum[i - 1]
+  const u = seg > 0 ? (d - cum[i - 1]) / seg : 0
+  return { x: line[i - 1].x + (line[i].x - line[i - 1].x) * u, y: line[i - 1].y + (line[i].y - line[i - 1].y) * u }
+}
+const cums = new WeakMap<Pt[], number[]>()
+function cumOf(line: Pt[]): number[] {
+  let c = cums.get(line)
+  if (!c) {
+    c = [0]
+    for (let i = 1; i < line.length; i++) c.push(c[i - 1] + Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y))
+    cums.set(line, c)
+  }
+  return c
+}
+
 export const NODE0_FRACTION = fractionAlong(PET_LINE, GRAPH_NODES[0])
 
 export const REGION_FILES: Record<RegionName, string> = {

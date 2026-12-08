@@ -39,6 +39,8 @@ export interface GraphParams {
   ghost: number
   /** Scene ids that are still locked (their nodes are dimmed). */
   locked: number[]
+  /** The scene whose stretch is being drawn right now (its emotion lights up once the line has arrived). */
+  growing: number | null
 }
 
 export function defaultGraphParams(): GraphParams {
@@ -60,6 +62,7 @@ export function defaultGraphParams(): GraphParams {
     partnerEnd: 1,
     ghost: 0,
     locked: [],
+    growing: null,
   }
 }
 
@@ -262,7 +265,7 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
       m.uniforms.uStart.value = 0
     }
     for (const q of contribs) {
-      const on = pr.completed.includes(q.c.scene) ? 1 : 0
+      const on = pr.completed.includes(q.c.scene) && pr.growing !== q.c.scene ? 1 : 0
       q.alpha += (on - q.alpha) * (1 - Math.exp(-(reduced ? 20 : 2.4) * dt))
       const m = q.mat
       m.uniforms.uHalfWidth.value = half * q.c.width
