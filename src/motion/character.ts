@@ -15,6 +15,8 @@ import { createRng, type Rng } from './rng'
 import { nearestOther, stageEntries, type CharacterKind, type StageEntry } from './registry'
 import { signatureFor, type Signature } from './signatures'
 import { damp, Spring, Spring2, springFromHz, type SpringConfig } from './spring'
+import { connectionOf, couplingStrength, stepPhases, type PhaseSet } from './sync'
+import type { ProximitySource } from './contour'
 
 export interface MotionFlags {
   breath: boolean
@@ -44,6 +46,10 @@ export interface MotionFrame {
   flags: MotionFlags
   /** Optional breath multiplier from look.breath (1 default). */
   breathMul?: number
+  /** Extra Kuramoto coupling (rad/s) pushed by a scene (the soul flight's approach). */
+  syncBoost?: number
+  /** Overrides the emotional eye squint (0 shut .. 1 neutral .. 1.15 wide); null = from the state. */
+  squint?: number | null
 }
 
 export interface MotionOut {
@@ -71,9 +77,19 @@ export interface MotionOut {
   /** 0..1 breath amount and cycle phase. */
   breath: number
   phase: number
+  /** Eye emotion: eye height factor (1 neutral, < 1 squint / sad, > 1 wide) and the glow-pulse / eye-sway phases (cycles). */
+  squint: number
+  pulse: number
+  eyePhase: number
+  /** Follow-through lean: shear of the body along x per unit height (springs past the gaze direction and settles). */
+  shear: number
+  /** Kuramoto coupling currently acting on this body (rad/s) and the neighbour's phase offset (cycles, -.5..5). */
+  coupling: number
+  /** Proximity micro-deformation sources (bulge toward / dent away from nearby bodies and the pointer). */
+  prox: ProximitySource[]
 }
 
-export const newOut = (): MotionOut => ({ ox: 0, oy: 0, rot: 0, uni: 1, vsx: 1, vsy: 1, along: 1, perp: 1, angle: 0, glow: 1, gx: 0, gy: 0, lid: 0, breath: 0, phase: 0 })
+export const newOut = (): MotionOut => ({ ox: 0, oy: 0, rot: 0, uni: 1, vsx: 1, vsy: 1, along: 1, perp: 1, angle: 0, glow: 1, gx: 0, gy: 0, lid: 0, breath: 0, phase: 0, squint: 1, pulse: 0, eyePhase: 0, shear: 0, coupling: 0, prox: [] })
 
 /* ---------- breath ---------- */
 
@@ -204,6 +220,17 @@ export class CharacterMotion {
   private readonly leanDir = new Spring(0, springFromHz(1.5, 1))
   private noticeId: number | null = null
   private noticeUntil = 0
+  // eye emotion, lean, sigh (GlowLab: squint / lean / sigh springs)
+  private readonly squintS = new Spring(1, springFromHz(1.9, 0.6))
+  private readonly shearS = new Spring(0, springFromHz(1, 0.52))
+  private sighV = 0
+  private readonly ph: PhaseSet
+  private readonly proxOut: ProximitySource[] = [
+    { dx: 0, dy: 0, strength: 0, sign: 1 },
+    { dx: 0, dy: 0, strength: 0, sign: 1 },
+    { dx: 0, dy: 0, strength: 0, sign: 1 },
+    { dx: 0, dy: 0, strength: 0, sign: 1 },
+  ]
   // registry
   self: StageEntry | null = null
 
@@ -216,6 +243,7 @@ export class CharacterMotion {
     this.sig = signatureFor(kind, stateKey)
     this.key = stateKey
     this.phase = this.rng.next()
+    this.ph = { breath: this.phase, pulse: this.rng.next(), eye: this.rng.next() }
     this.agent = new AutonomyAgent({ seed: seed + 17 })
     this.blinkC = new BlinkController(this.rng, [2.8, 6])
     this.syncAmps(1e6)
@@ -227,6 +255,14 @@ export class CharacterMotion {
   }
   blink(): void {
     this.blinkC.trigger()
+  }
+  /** A sigh: the body sinks and widens, then settles (GlowLab "Really lonely..."). */
+  sigh(strength = 1): void {
+    this.sighV = Math.max(this.sighV, strength)
+  }
+  /** Current Kuramoto phases (cycles). */
+  get phases(): Readonly<PhaseSet> {
+    return this.ph
   }
 
   private syncAmps(dt: number): void {
@@ -327,28 +363,39 @@ export class CharacterMotion {
       partnerEntry = nearestOther(me, this.kind === 'pet' ? ['partner', 'other'] : ['pet'])
     }
 
-    // ----- breath
+    // ----- breath + pulse + eye sway: Kuramoto coupling to the nearest relevant body (rises with proximity and connection)
     const inFrac = sig.breathIn / (sig.breathIn + sig.breathOut)
+    let kCoupling = 0
     if (dt > 0) {
       const period = (sig.breathIn + sig.breathOut) * this.cycleScale
-      let dp = dt / period
-      // phase locking (connected): nudge toward the partner's phase
-      if (partnerEntry && sig.sync > 0 && (this.key === 'connected' || partnerEntry.stateKey === 'connected' || partnerEntry.stateKey === 'pulse') && partnerEntry.presence > 0.3) {
-        dp += (sig.sync * 0.55 * Math.sin(2 * Math.PI * (partnerEntry.phase - this.phase))) / (2 * Math.PI) * dt
+      let nb: PhaseSet | null = null
+      if (partnerEntry && partnerEntry.presence > 0.3) {
+        const dist = Math.hypot(partnerEntry.x - f.x, partnerEntry.y - f.y)
+        const conn = (connectionOf(this.key) + connectionOf(partnerEntry.stateKey)) / 2
+        const willing = sig.sync > 0 || this.kind === 'pet' || (partnerEntry.stateKey === 'connected' || partnerEntry.stateKey === 'pulse')
+        kCoupling = (willing ? couplingStrength(dist, f.size, conn) : 0) + (f.syncBoost ?? 0)
+        nb = { breath: partnerEntry.phase, pulse: partnerEntry.pulse, eye: partnerEntry.eye }
       }
-      const prev = this.phase
-      this.phase += dp
-      if (Math.floor(this.phase) > Math.floor(prev)) this.cycleScale = 1 + (this.rng.next() - 0.5) * 0.14
-      this.phase -= Math.floor(this.phase)
+      const prev = this.ph.breath
+      stepPhases(this.ph, 1 / period, nb, kCoupling, dt)
+      if (this.ph.breath < prev) this.cycleScale = 1 + (this.rng.next() - 0.5) * 0.14
+      this.phase = this.ph.breath
     }
+    out.coupling = kCoupling
+    out.pulse = this.ph.pulse
+    out.eyePhase = this.ph.eye
     const amount = breathCurve(this.phase, inFrac)
     out.breath = amount
     out.phase = this.phase
     const bAmp = f.flags.breath ? this.amp.breath * (f.breathMul ?? 1) : 0
     out.glow = f.flags.breath ? 1 - (reduced ? Math.max(0.15, this.amp.glow) : this.amp.glow) * (1 - amount) : 1
+    // the glow pulse rides its own (couplable) oscillator: two bodies that sync visibly shimmer together
+    if (f.flags.breath && !reduced) out.glow *= 1 + 0.035 * Math.sin(this.ph.pulse * Math.PI * 2) * Math.min(1, 0.4 + this.amp.glow * 4)
     if (me) {
       me.breath = amount
       me.phase = this.phase
+      me.pulse = this.ph.pulse
+      me.eye = this.ph.eye
     }
 
     // ----- pose springs (static signature pose)
@@ -379,6 +426,11 @@ export class CharacterMotion {
       out.along = out.perp = 1
       out.gx = out.gy = 0
       out.lid = 0
+      out.shear = 0
+      out.prox = []
+      this.squintS.x = this.squintS.target = f.squint ?? this.squintFromSignature(sig)
+      this.squintS.v = 0
+      out.squint = this.squintS.x
       this.agent.update(dt, { idle: 0, speed: 0, reduced: true, paused: f.paused, sig, homeX: f.x, homeY: f.y, size: f.size, neighbours })
       return out
     }
@@ -439,6 +491,47 @@ export class CharacterMotion {
     const closure = f.flags.blink ? this.blinkC.update(dt, this.blinkRange(), sig.blinkSpeed, sig.doubleBlink, true) : 0
     out.lid = Math.min(1, lidDroop + closure * (1 - lidDroop))
 
+    // ----- eye emotion (squint), follow-through lean (shear) and the sigh
+    this.squintS.to(f.squint ?? this.squintFromSignature(sig))
+    this.shearS.to(f.flags.gaze ? this.gaze.x.x : 0)
+    if (dt > 0) {
+      this.squintS.step(dt)
+      this.shearS.step(dt)
+      this.sighV *= Math.pow(0.25, dt)
+    }
+    out.squint = Math.max(0.05, this.squintS.x)
+    out.shear = Math.max(-0.4, Math.min(0.4, this.shearS.x)) * 0.16
+
+    // ----- proximity: which bodies / the pointer the outline should bulge toward (or dent away from)
+    {
+      const reach = f.size * 3.2
+      const near = neighbours.slice().sort((a, b) => Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy)).slice(0, 3)
+      const sign: 1 | -1 = sig.social >= 0 ? 1 : -1
+      let k = 0
+      for (const nb of near) {
+        const d = Math.hypot(nb.dx, nb.dy)
+        const st = smoothstep(1 - d / reach) * nb.presence
+        if (st < 0.01) continue
+        const o = this.proxOut[k++]
+        o.dx = nb.dx
+        o.dy = -nb.dy
+        o.strength = st
+        o.sign = sign
+      }
+      if (f.pointer.seen && !f.paused) {
+        const pr = 260 * S
+        const st = smoothstep(1 - pd / pr)
+        if (st > 0.01) {
+          const o = this.proxOut[k++]
+          o.dx = pointerDx
+          o.dy = -pointerDy
+          o.strength = st * (f.pointer.down ? 1 : 0.6)
+          o.sign = f.pointer.down ? -1 : sign
+        }
+      }
+      out.prox = this.proxOut.slice(0, k)
+    }
+
     // ----- autonomy (adds a small bounded offset when the player is idle)
     const bodySpeed = Math.hypot(f.vx, f.vy)
     if (f.flags.autonomy) {
@@ -494,8 +587,8 @@ export class CharacterMotion {
 
     // ----- vertical squash stack: kicks (impulse), anticipation / release, hop, static compression
     const Q = Math.max(-0.3, Math.min(0.3, (f.flags.squash ? this.vq.x : 0) + this.crush.x + hopQ + this.compress.x))
-    out.vsy = 1 - Q
-    out.vsx = 1 / (1 - Q)
+    out.vsy = (1 - Q) * (1 - 0.06 * this.sighV)
+    out.vsx = (1 / (1 - Q)) * (1 + 0.05 * this.sighV)
 
     // ----- drag lag: the body trails a little behind fast moves (not while the pointer holds it) and swings back
     if (dt > 0) this.lag.step(f.x, f.y, dt, f.pointer.down ? 0 : 1, this.lagOut)
@@ -515,6 +608,11 @@ export class CharacterMotion {
       me.ry = f.y + oy
     }
     return out
+  }
+
+  /** Resting eye height factor for a state: sad / sleepy states narrow the eyes, excited ones open them. */
+  private squintFromSignature(sig: Signature): number {
+    return 1 - sig.droop * 1.6 + (sig.release === 'pop' ? 0.08 : 0) - (sig.jitter > 1 ? 0.12 : 0)
   }
 
   private blinkRange(): [number, number] {

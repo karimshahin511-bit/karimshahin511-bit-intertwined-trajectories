@@ -1,4 +1,4 @@
-import { GENESIS_STEPS } from '../../data/journey'
+import { GENESIS_STEPS, type GenesisStepId } from '../../data/journey'
 
 /** Per-step targets for the genesis director (Figma px; scenes.json genesis-0a..0h, motion.json navigation). */
 export interface GenesisTarget {
@@ -39,15 +39,24 @@ const base: GenesisTarget = {
   other: { x: 344, y: 262 }, dots: 1, settle: 0.9, auto: null,
 }
 
-export const GENESIS_TARGETS: GenesisTarget[] = [
-  { ...base, petOpacity: 0.35, voidOpacity: 0.09, lightOpacity: 0.15, lightSize: 260, settle: 1, auto: null },
-  { ...base, petSize: 140, lightOpacity: 0.95, lightSize: 640, ringOpacity: 0.55, voidOpacity: 0.35, settle: 0.9, auto: 1.6 },
-  { ...base, voidOpacity: 0.245, lightOpacity: 0.3, lightSize: 600, settle: 1.2, auto: null },
-  { ...base, petY: 470, petSize: 112, voidOpacity: 0.22, lightOpacity: 0.13, lightSize: 560, lightY: 470, trail: true, scale: 1.6, settle: 0.6, auto: 1.2 },
-  { ...base, petY: 470, petSize: 100, voidOpacity: 0.2, lightOpacity: 0.1, lightSize: 520, lightY: 470, trail: true, scale: 2.0, settle: 1.2, auto: 1.2 },
-  { ...base, petY: 470, petSize: 92, voidOpacity: 0.175, lightOpacity: 0.06, lightSize: 500, lightY: 470, trail: true, scale: 2.4, settle: 1.2, auto: 1.0 },
-  { ...base, petY: 470, petSize: 92, petOpacity: 0, voidOpacity: 0.155, lightOpacity: 0.05, lightSize: 400, lightY: 470, trail: true, scale: 2.8, headOpacity: 1, otherOpacity: 0.9, dots: 0.4, settle: 1.6, auto: 2.6 },
-  { ...base, petX: 760, petY: 505, petSize: 92, petOpacity: 0, voidOpacity: 0.07, lightOpacity: 0.12, lightSize: 240, lightY: 505, trail: true, scale: 2.0, graphOpacity: 0.9, headOpacity: 1, otherOpacity: 1, other: { x: 299.5, y: 299.5 }, dots: 0, settle: 2.2, auto: 0.8 },
-]
+/** The 0a-0c awakening, the four new steps (the Pet is drawn by its own layers: SVG Pet hidden) and the 0e-0h graph reveal. */
+const hidden: Partial<GenesisTarget> = { petOpacity: 0, ringOpacity: 0, trail: false, graphOpacity: 0, headOpacity: 0, otherOpacity: 0 }
+
+export const GENESIS_TARGETS: Record<GenesisStepId, GenesisTarget> = {
+  '0a': { ...base, petOpacity: 0.35, voidOpacity: 0.09, lightOpacity: 0.15, lightSize: 260, settle: 1, auto: null },
+  '0b': { ...base, petSize: 140, lightOpacity: 0.95, lightSize: 640, ringOpacity: 0.55, voidOpacity: 0.35, settle: 0.9, auto: 1.6 },
+  '0c': { ...base, voidOpacity: 0.245, lightOpacity: 0.3, lightSize: 600, settle: 1.2, auto: null },
+  // the opening flight: the light leaves its body and travels the trajectory (FlightLayer owns the picture and the hand-over)
+  '0d': { ...base, ...hidden, voidOpacity: 0.2, lightOpacity: 0.12, lightSize: 500, settle: 0.8, auto: null },
+  shape: { ...base, ...hidden, voidOpacity: 0.16, lightOpacity: 0.34, lightSize: 680, settle: 1.4, auto: null },
+  look: { ...base, ...hidden, voidOpacity: 0.14, lightOpacity: 0.26, lightSize: 640, settle: 1.2, auto: null },
+  zoom: { ...base, ...hidden, voidOpacity: 0.1, lightOpacity: 0.12, lightSize: 520, settle: 1.6, auto: null },
+  crowd: { ...base, ...hidden, voidOpacity: 0.08, lightOpacity: 0.1, lightSize: 440, settle: 1.6, auto: null },
+  '0e': { ...base, petY: 470, petSize: 112, voidOpacity: 0.22, lightOpacity: 0.13, lightSize: 560, lightY: 470, trail: true, scale: 1.6, settle: 0.6, auto: 1.2 },
+  '0f': { ...base, petY: 470, petSize: 92, voidOpacity: 0.175, lightOpacity: 0.06, lightSize: 500, lightY: 470, trail: true, scale: 2.4, settle: 1.2, auto: 1.0 },
+  '0g': { ...base, petY: 470, petSize: 92, petOpacity: 0, voidOpacity: 0.155, lightOpacity: 0.05, lightSize: 400, lightY: 470, trail: true, scale: 2.8, headOpacity: 1, otherOpacity: 0.9, dots: 0.4, settle: 1.6, auto: 2.6 },
+  '0h': { ...base, petX: 760, petY: 505, petSize: 92, petOpacity: 0, voidOpacity: 0.07, lightOpacity: 0.12, lightSize: 240, lightY: 505, trail: true, scale: 2.0, graphOpacity: 0.9, headOpacity: 1, otherOpacity: 1, other: { x: 299.5, y: 299.5 }, dots: 0, settle: 2.2, auto: 0.8 },
+}
 
 export const STEP_COUNT = GENESIS_STEPS.length
+export const targetFor = (i: number): GenesisTarget => GENESIS_TARGETS[GENESIS_STEPS[Math.min(GENESIS_STEPS.length - 1, Math.max(0, i))]]

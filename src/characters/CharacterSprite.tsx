@@ -6,6 +6,8 @@ import { figmaToWorld } from '../engine/stage'
 import type { Body } from '../physics/world'
 import { CharacterMotion, newOut, registerCharacter, unregisterCharacter, userIdleSeconds, watchUserActivity, type CharacterKind, type MotionFrame } from '../motion'
 import { input } from '../engine/input'
+import { Contour, CONTOUR_LIMITS, proximityDeform } from '../motion/contour'
+import { ContourRenderer, defaultPaint } from './contourRender'
 import { useJourney } from '../state/store'
 import { createGlassOrbMaterial } from '../shaders'
 import { useLayers } from './useLayers'
@@ -23,6 +25,8 @@ export interface CharacterHandle {
   impulse(strength: number): void
   /** Blink now. */
   blink(): void
+  /** A sigh: the body sinks and widens, then settles. */
+  sigh(strength?: number): void
   /** Force a gaze target in Figma px (null returns to pointer-follow). */
   lookAt(target: { x: number; y: number } | null): void
   /** Root group for custom motion layers. */
@@ -60,7 +64,20 @@ export interface CharacterSpriteProps {
   stateKey?: string
   /** Idle wander / notice / approach-retreat. Default on; always off for director-driven (`drive`) sprites. */
   autonomy?: boolean
+  /**
+   * A live, editable outline (Pet only): the shape step passes the Contour it is deforming. Without it, a Pet draws the
+   * outline the player chose (store `petShape`) and the original SVG art when none was chosen.
+   */
+  contour?: Contour | null
+  /** Overrides the emotional eye squint (see MotionFrame.squint). */
+  squint?: number | null
+  /** Same, as a per-frame ref (no re-render): the genesis steps drive the eyes with it. */
+  squintRef?: { current: number | null }
+  /** Extra phase-coupling (rad/s) a scene pushes (the soul flight). */
+  syncBoost?: number
 }
+
+const PROX_TMP = new Float64Array(CONTOUR_LIMITS.n * 2)
 
 interface Slot {
   body: THREE.MeshBasicMaterial
@@ -84,6 +101,16 @@ export function CharacterSprite(props: CharacterSpriteProps) {
     [],
   )
   const orbMat = useMemo(() => createGlassOrbMaterial(), [])
+  const storeShape = useJourney((s) => (props.kind === 'pet' ? s.petShape : null))
+  const ownContour = useMemo(() => {
+    if (!storeShape) return null
+    const c = new Contour()
+    return c.load(storeShape) ? c : null
+  }, [storeShape])
+  const rend = useMemo(() => new ContourRenderer(CONTOUR_LIMITS.n, renderOrder), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const paint = useMemo(() => defaultPaint(), [])
+  const sqC = useRef<THREE.Group>(null)
+  const sqD = useRef<THREE.Group>(null)
   const orbRef = useRef<THREE.Mesh>(null)
   const state = useRef({ cur: 0, fade: 1, hasCur: false, url: '' })
   const p = useRef(props)
@@ -120,6 +147,7 @@ export function CharacterSprite(props: CharacterSpriteProps) {
       },
       impulse: (s: number) => motion.impulse(s),
       blink: () => motion.blink(),
+      sigh: (s?: number) => motion.sigh(s),
       lookAt: (t) => {
         forcedGaze.current = t
       },
@@ -156,8 +184,9 @@ export function CharacterSprite(props: CharacterSpriteProps) {
         s.eyes.dispose()
       })
       orbMat.dispose()
+      rend.dispose()
     },
-    [slots, orbMat, lightId],
+    [slots, orbMat, lightId, rend],
   )
 
   useFrame((_, dt) => {
@@ -208,6 +237,8 @@ export function CharacterSprite(props: CharacterSpriteProps) {
     fr.flags.blink = cp.blink !== false
     fr.flags.squash = cp.squash !== false
     fr.flags.autonomy = cp.autonomy !== false && !dr
+    fr.squint = cp.squintRef ? cp.squintRef.current : (cp.squint ?? null)
+    fr.syncBoost = cp.syncBoost ?? 0
     motion.blinkInterval = cp.look.blink
     const mo = motion.update(fr)
     motionOut.current = mo
@@ -257,12 +288,66 @@ export function CharacterSprite(props: CharacterSpriteProps) {
       }
     }
     if (orbRef.current) orbRef.current.scale.set(aw, ah, 1)
+
+    // ---- Pet with a chosen outline: the glass contour mesh replaces the SVG body + eyes (the motion above is shared)
+    const shape = cp.contour ?? ownContour
+    if (shape) {
+      for (const sl of slots) {
+        sl.body.opacity = 0
+        sl.eyes.opacity = 0
+      }
+      if (orbRef.current) orbRef.current.visible = false
+      rend.setVisible(true)
+      let pts: ArrayLike<number> = shape.disp
+      if (!reduced && mo.prox.length) {
+        proximityDeform(shape.disp, PROX_TMP, shape.n, shape.area0, mo.prox)
+        pts = PROX_TMP
+      }
+      const look = cp.look
+      paint.R = cp.size * 0.38 * f
+      paint.opacity = base
+      paint.tint = look.glow
+      paint.halo = look.glow
+      paint.rim = '#d6e6f8'
+      paint.haloAmount = 0.12 + 0.6 * look.energy
+      paint.time = frame.current.dt ? paint.time + dt : paint.time
+      paint.motion = reduced ? 0 : 1
+      paint.gx = mo.gx * Math.min(1.4, look.gaze / 5)
+      paint.gy = mo.gy * Math.min(1.4, look.gaze / 5) * 0.6
+      paint.lid = mo.lid
+      paint.squint = mo.squint
+      paint.shear = mo.shear
+      paint.eyeOpacity = 1
+      rend.update(pts, paint)
+    } else {
+      rend.setVisible(false)
+      // Partner / Other (and the round Pet): the affine counterpart of the contour micro-deformation, a small
+      // area-preserving stretch toward (or squash away from) the nearest body / pointer
+      if (sqC.current && sqD.current) {
+        let sx = 0
+        let sy = 0
+        for (const pr of mo.prox) {
+          const l = Math.hypot(pr.dx, pr.dy) || 1
+          sx += (pr.sign * pr.strength * pr.dx) / l
+          sy += (pr.sign * pr.strength * pr.dy) / l
+        }
+        const a = reduced ? 0 : Math.min(0.045, Math.hypot(sx, sy) * 0.045)
+        const ang = Math.atan2(sy, sx)
+        const k = 1 + a
+        sqC.current.rotation.z = ang
+        sqC.current.scale.set(k, 1 / k, 1)
+        sqD.current.rotation.z = -ang
+      }
+    }
   })
 
   return (
     <group ref={group} renderOrder={renderOrder}>
       <group ref={sqA}>
       <group ref={sqB}>
+      <group ref={sqC}>
+      <group ref={sqD}>
+      <primitive object={rend.group} />
       <mesh ref={orbRef} geometry={PLANE} renderOrder={renderOrder} visible={false}>
         <primitive object={orbMat} attach="material" />
       </mesh>
@@ -288,6 +373,8 @@ export function CharacterSprite(props: CharacterSpriteProps) {
           </mesh>
         </group>
       ))}
+      </group>
+      </group>
       </group>
       </group>
     </group>

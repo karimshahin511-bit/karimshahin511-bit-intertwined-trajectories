@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useJourney } from '../state/store'
 import { GENESIS_COPY, GENESIS_STEPS, SCENE_META } from '../data/journey'
-import { useGenesisHint } from '../scenes/00-genesis'
+import { shapeBus, useGenesisHint, useShape } from '../scenes/00-genesis'
 import { useReveal } from '../scenes/10-reveal'
 import { nextSceneId } from '../graph/GraphScreen'
 import { useStageMetrics } from '../engine/metrics'
@@ -82,23 +82,65 @@ function Landing() {
   )
 }
 
+/** Focusable proxy of the shape editor: Tab walks the 8 anchors of the outline (leaving after the last), arrows move one. */
+function ShapeEditor() {
+  const ref = useRef<HTMLDivElement>(null)
+  const anchor = useShape((s) => s.anchor)
+  useEffect(() => {
+    ref.current?.focus({ preventScroll: true })
+  }, [])
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Tab') return
+    const a = useShape.getState().anchor
+    const d = e.shiftKey ? -1 : 1
+    if (a + d < 0 || a + d > 7) return // leave the editor
+    e.preventDefault()
+    shapeBus.cycle(d)
+  }
+  return (
+    <div
+      ref={ref}
+      className="shape-editor"
+      role="group"
+      tabIndex={0}
+      aria-label="Shape editor. Tab selects an edge, arrow keys move it, Enter confirms."
+      data-testid="shape-editor"
+      data-anchor={anchor}
+      onKeyDown={onKeyDown}
+    >
+      <span className="sr-only" aria-live="polite">{`Edge ${anchor + 1} of 8`}</span>
+    </div>
+  )
+}
+
 function Genesis() {
   const step = useJourney((s) => s.genesisStep)
   const skip = useJourney((s) => s.skipIntro)
   const hint = useGenesisHint((s) => s.hint)
+  const line = useGenesisHint((s) => s.line)
   const y = useFigmaY()
   const id = GENESIS_STEPS[step]
   const copy = GENESIS_COPY[id]
   const showInstruction = !!copy.instruction && hint
+  const text = line ?? copy.narrative
   return (
     <div className="layer" data-testid="genesis-ui" data-step={id}>
-      <p className="narrative narrative--genesis" style={{ top: y(690) }} aria-live="polite" role="status" data-testid="narrative" key={id}>{copy.narrative}</p>
+      <p className="narrative narrative--genesis" style={{ top: y(690) }} aria-live="polite" role="status" data-testid="narrative" key={text || id}>{text}</p>
       {copy.instruction && (
-        <p className="instruction" style={{ top: y(781), opacity: showInstruction ? (step === 2 ? 0.75 : 0.9) : 0 }} aria-hidden={!showInstruction} data-testid="instruction">
+        <p className="instruction" style={{ top: y(781), opacity: showInstruction ? (id === '0c' ? 0.75 : 0.9) : 0 }} aria-hidden={!showInstruction} data-testid="instruction">
           {copy.instruction}
         </p>
       )}
-      <Button kind="ghost" className="corner corner--br" onClick={skip} data-testid="skip-intro" aria-label="Skip intro" style={{ opacity: 0.5 }}>Skip intro</Button>
+      {copy.sr && <p className="sr-only" data-testid="genesis-sr">{copy.sr}</p>}
+      {id === 'shape' && <ShapeEditor />}
+      {id === 'shape' ? (
+        <div className="corner corner--br" data-testid="shape-controls">
+          <Button kind="ghost" onClick={skip} data-testid="skip-intro" aria-label="Skip intro" style={{ opacity: 0.5 }}>Skip intro</Button>
+          <Button kind="primary" onClick={() => shapeBus.confirm()} data-testid="shape-done" aria-label="Done shaping">Done</Button>
+        </div>
+      ) : (
+        <Button kind="ghost" className="corner corner--br" onClick={skip} data-testid="skip-intro" aria-label="Skip intro" style={{ opacity: 0.5 }}>Skip intro</Button>
+      )}
       <span className="sr-only" data-testid="genesis-step">{id}</span>
     </div>
   )

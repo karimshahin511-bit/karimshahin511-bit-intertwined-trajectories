@@ -31,11 +31,15 @@ export interface JourneyState extends NavSnapshot {
   settings: Settings
   /** Back stack for reversible navigation. */
   history: NavSnapshot[]
+  /** The Pet's chosen outline (contour points, rest-radius units, y up) or null for the original round Pet. */
+  petShape: number[] | null
 }
 
 export interface JourneyActions {
   begin(): void
   setGenesisStep(i: number): void
+  /** Persist (or clear with null) the Pet's customised outline; used by the Pet in every later scene and the graph heads. */
+  setPetShape(shape: number[] | null): void
   advanceGenesis(): void
   skipIntro(): void
   enterGraph(): void
@@ -88,6 +92,7 @@ export function initialState(): JourneyState {
       graphLabels: false,
     },
     history: [],
+    petShape: null,
   }
 }
 
@@ -99,6 +104,7 @@ export const useJourney = create<JourneyStore>()((set, get) => ({
   ...initialState(),
 
   begin: () => set((s) => ({ phase: 'genesis', genesisStep: 0, history: pushed(s), paused: false })),
+  setPetShape: (shape) => set({ petShape: shape && shape.length ? shape.slice() : null }),
   setGenesisStep: (i) => set({ genesisStep: Math.min(LAST_GENESIS, Math.max(0, i)) }),
   advanceGenesis: () => {
     const s = get()
@@ -164,7 +170,8 @@ export const useJourney = create<JourneyStore>()((set, get) => ({
       epoch: s.epoch + 1,
       history: pushed(s),
     })),
-  exitToLanding: () => set((s) => ({ ...initialState(), settings: s.settings, epoch: s.epoch + 1 })),
+  // the shape is the player's own: it survives leaving to the landing page
+  exitToLanding: () => set((s) => ({ ...initialState(), settings: s.settings, petShape: s.petShape, epoch: s.epoch + 1 })),
   setPaused: (p) => set((s) => (s.phase === 'scene' || s.phase === 'graph' || s.phase === 'reveal' ? { paused: p, settingsOpen: p ? s.settingsOpen : false } : s)),
   togglePause: () => get().setPaused(!get().paused),
   setSettingsOpen: (o) => set((s) => ({ settingsOpen: o, paused: o ? true : s.paused && s.phase === 'scene' })),
@@ -190,6 +197,7 @@ export function snapshot(s: JourneyStore) {
     settingsOpen: s.settingsOpen,
     settings: { ...s.settings },
     historyDepth: s.history.length,
+    petShape: s.petShape ? s.petShape.length / 2 : 0,
     epoch: s.epoch,
   }
 }

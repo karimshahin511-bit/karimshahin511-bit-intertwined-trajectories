@@ -19,6 +19,9 @@ export interface StageEntry {
   breath: number
   /** 0..1 position within the breath cycle (inhale first). */
   phase: number
+  /** Glow-pulse and eye-sway phases (cycles) for Kuramoto coupling between bodies. */
+  pulse: number
+  eye: number
   stateKey: string
   /** 0..1 how alive/visible (opacity); hidden characters are ignored by others. */
   presence: number
@@ -28,7 +31,7 @@ const entries = new Map<number, StageEntry>()
 let nextId = 1
 
 export const registerCharacter = (kind: CharacterKind): StageEntry => {
-  const e: StageEntry = { id: nextId++, kind, x: 720, y: 450, rx: 720, ry: 450, size: 128, breath: 0, phase: 0, stateKey: '', presence: 0 }
+  const e: StageEntry = { id: nextId++, kind, x: 720, y: 450, rx: 720, ry: 450, size: 128, breath: 0, phase: 0, pulse: 0, eye: 0, stateKey: '', presence: 0 }
   entries.set(e.id, e)
   return e
 }

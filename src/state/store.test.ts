@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { initialState, useJourney, snapshot, graphHeadIndex } from './store'
+import { initialState, useJourney, snapshot, graphHeadIndex, LAST_GENESIS } from './store'
+import { GENESIS_STEPS, genesisIndex } from '../data/journey'
 
 const st = () => useJourney.getState()
 beforeEach(() => useJourney.setState({ ...initialState(), settings: { ...initialState().settings, reducedMotion: false } }))
@@ -14,10 +15,32 @@ describe('journey store', () => {
     st().begin()
     expect(st().phase).toBe('genesis')
     expect(st().genesisStep).toBe(0)
-    for (let i = 0; i < 7; i++) st().advanceGenesis()
-    expect(st().genesisStep).toBe(7)
+    for (let i = 0; i < LAST_GENESIS; i++) st().advanceGenesis()
+    expect(st().genesisStep).toBe(LAST_GENESIS)
     st().advanceGenesis()
     expect(st().phase).toBe('graph')
+  })
+
+  it('genesis order: awakening, flight, shape -> look -> zoom -> crowd, then the graph reveal', () => {
+    expect(GENESIS_STEPS.slice(0, 4)).toEqual(['0a', '0b', '0c', '0d'])
+    expect(GENESIS_STEPS.slice(4, 8)).toEqual(['shape', 'look', 'zoom', 'crowd'])
+    expect(GENESIS_STEPS.slice(8)).toEqual(['0e', '0f', '0g', '0h'])
+    expect(genesisIndex('crowd')).toBe(7)
+  })
+
+  it('the Pet shape persists through navigation and to the landing page; null = the original round Pet', () => {
+    expect(st().petShape).toBeNull()
+    st().setPetShape([1, 0, 0, 1, -1, 0, 0, -1])
+    st().begin()
+    st().skipIntro()
+    st().enterScene(1)
+    expect(st().petShape).toHaveLength(8)
+    st().exitToLanding()
+    expect(st().petShape).toHaveLength(8)
+    st().setPetShape(null)
+    expect(st().petShape).toBeNull()
+    st().setPetShape([])
+    expect(st().petShape).toBeNull()
   })
 
   it('skipIntro jumps to graph and back() restores genesis', () => {

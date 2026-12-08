@@ -41,6 +41,9 @@ export interface GenesisFieldParams {
   lightOpacity: number
   /** Diameter in Figma px. */
   lightSize: number
+  /** Optional colours (hex) of the void ink and the wake light; eased toward each frame (optical colour transitions). */
+  ink?: string
+  lightCol?: string
 }
 
 export interface LightFieldProps {
@@ -60,7 +63,7 @@ export function LightField({ mode, poster = null, genesis, opacity = 1 }: LightF
   const mat = useMemo(() => createOpticalFieldMaterial(), [])
   const mesh = useRef<THREE.Mesh>(null)
   const size = useThree((s) => s.size)
-  const smooth = useRef({ energy: 0, emotion: 0.4, dim: 0, pointer: new THREE.Vector2(), pStrength: 0, chars: Array.from({ length: MAX_FIELD_CHARS }, () => 0), t: 0, vel: Array.from({ length: MAX_FIELD_CHARS }, () => ({ x: 0, y: 0 })), prev: new Map<symbol, { x: number; y: number }>(), optics: { tint: [0, 0, 0], bend: 1, swirl: 0, ca: 0, glow: 1 } as MoodOptics, tension: 0, rewind: 0, pvel: 0 })
+  const smooth = useRef({ energy: 0, emotion: 0.4, dim: 0, pointer: new THREE.Vector2(), pStrength: 0, chars: Array.from({ length: MAX_FIELD_CHARS }, () => 0), t: 0, vel: Array.from({ length: MAX_FIELD_CHARS }, () => ({ x: 0, y: 0 })), prev: new Map<symbol, { x: number; y: number }>(), optics: { tint: [0, 0, 0], bend: 1, swirl: 0, ca: 0, glow: 1 } as MoodOptics, tension: 0, rewind: 0, pvel: 0, tmpInk: new THREE.Color(), tmpLight: new THREE.Color() })
   const propsRef = useRef({ mode, genesis, opacity })
   propsRef.current = { mode, genesis, opacity }
 
@@ -215,6 +218,9 @@ export function LightField({ mode, poster = null, genesis, opacity = 1 }: LightF
       u.uGenVoid.value = g.voidOpacity
       u.uGenLight.value = g.lightOpacity
       u.uGenLightSize.value = g.lightSize
+      const kc = 1 - Math.exp(-2.2 * dt)
+      if (g.ink) u.uGenInk.value.lerp(sm.tmpInk.set(g.ink), kc)
+      if (g.lightCol) u.uGenLightCol.value.lerp(sm.tmpLight.set(g.lightCol), kc)
     }
   })
 

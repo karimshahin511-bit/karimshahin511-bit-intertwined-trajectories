@@ -10,14 +10,21 @@ import { GraphWorld, defaultGraphParams, type GraphParams } from '../../graph/Gr
 import { GlowPoints } from '../../graph/GlowPoints'
 import { GRAPH_NODES, NODE0_FRACTION } from '../../graph/data'
 import { graphView } from '../../graph/view'
-import { LAST_GENESIS, useJourney } from '../../state/store'
-import { GENESIS_TARGETS, type GenesisTarget } from './steps'
-import { create } from 'zustand'
+import { useJourney } from '../../state/store'
+import { GENESIS_STEPS, type GenesisStepId } from '../../data/journey'
+import { targetFor, type GenesisTarget } from './steps'
 import { GlowLayer, Ripples, dbgB, segDist } from '../kit'
+import { FlightLayer, flightFx } from './flight'
+import { ShapeLayer, loadGenesisShape } from './shape'
+import { StoryLayer } from './story'
+import { publishHint } from './hint'
+
+export { useGenesisHint } from './hint'
+export { shapeBus, useShape } from './shape'
 
 const DOTS: Array<[number, number, number]> = [[325, 419, 5], [776, 712, 5.5], [730, 380, 5], [848, 612, 4], [1098, 634, 5], [1430, 691, 5.5], [318, 113, 5]]
-const IDLE_HINT_0A = 5
-const IDLE_HINT_0C = 9
+/** Seconds of stillness before a step shows its instruction (light and motion answer first; text is the last resort). */
+const IDLE_HINT: Partial<Record<GenesisStepId, number>> = { '0a': 5, '0c': 9, shape: 6, look: 7, zoom: 5, crowd: 5 }
 const DRAG_TO_ADVANCE = 56
 const TIP_MAX = 108
 /** The drawn thread is a spring chain: rest shape = straight line from the Pet, points are plucked by the pointer. */
@@ -65,8 +72,10 @@ export function GenesisWorld() {
   const step = useJourney((s) => s.genesisStep)
   const stepRef = useRef(step)
   stepRef.current = step
-  const live = useRef<Live>(liveFrom(GENESIS_TARGETS[0]))
-  const field = useRef<GenesisFieldParams>({ cx: 720, cy: 450, voidOpacity: 0.12, lightOpacity: 0.15, lightSize: 260 })
+  const sid = GENESIS_STEPS[step]
+  const idOf = () => GENESIS_STEPS[stepRef.current]
+  const live = useRef<Live>(liveFrom(targetFor(0)))
+  const field = useRef<GenesisFieldParams>({ cx: 720, cy: 450, voidOpacity: 0.12, lightOpacity: 0.15, lightSize: 260, ink: '#525cb8', lightCol: '#bdcccc' })
   const params = useRef<GraphParams>({ ...defaultGraphParams(), next: null, nextScene: null, completed: [], nodeOpacity: 0, pet: { pt: null, opacity: 0 } })
   const petDrive = useRef({ x: 720, y: 450, size: 128, opacity: 0.35 })
   const clock = useRef({ step: -1, t: 0, idle: 0, dragging: false, dragDy: 0 })
@@ -119,7 +128,6 @@ export function GenesisWorld() {
   // input
   useEffect(() => {
     const adv = () => useJourney.getState().advanceGenesis()
-    const s = () => stepRef.current
     const resetIdle = () => {
       clock.current.idle = 0
     }
@@ -128,16 +136,16 @@ export function GenesisWorld() {
       const c = clock.current
       if (e.type === 'down') {
         // the void answers every touch
-        ripples.spawn(e.x, e.y, s() === 0 ? 0.9 : 0.7, '#c8d0f0', 200)
+        ripples.spawn(e.x, e.y, idOf() === '0a' ? 0.9 : 0.7, '#c8d0f0', 200)
         rope.current.lastTrail = { x: e.x, y: e.y }
       } else if (e.type === 'move' && Math.hypot(e.x - rope.current.lastTrail.x, e.y - rope.current.lastTrail.y) > 150) {
         ripples.spawn(e.x, e.y, 0.35, '#c8d0f0', 120, 1.1)
         rope.current.lastTrail = { x: e.x, y: e.y }
       }
       if (e.type === 'down') {
-        if (s() === 0 && Math.hypot(e.x - 720, e.y - 450) < 190) adv()
-        else if (s() === 2) c.dragging = true
-        else if (s() === 3 || s() === 4) adv()
+        if (idOf() === '0a' && Math.hypot(e.x - 720, e.y - 450) < 190) adv()
+        else if (idOf() === '0c') c.dragging = true
+        else if (idOf() === '0e' || idOf() === '0f') adv()
       } else if (e.type === 'move' && c.dragging) {
         c.dragDy = Math.max(0, e.dy)
         if (c.dragDy > DRAG_TO_ADVANCE) {
@@ -146,7 +154,7 @@ export function GenesisWorld() {
         }
       } else if (e.type === 'up') {
         // a plain click in the draw hit area also advances 0c (Figma: click/Enter/Space/Down)
-        if (c.dragging && s() === 2 && !e.moved) adv()
+        if (c.dragging && idOf() === '0c' && !e.moved) adv()
         c.dragging = false
         c.dragDy = 0
       }
@@ -155,7 +163,7 @@ export function GenesisWorld() {
       if (e.type !== 'down') return
       resetIdle()
       const k = e.key
-      const st = s()
+      const st = idOf()
       // keyboard twin of the pluck: Left / Right strum the thread, Enter / Space ripple the void from the Pet
       if (k === 'ArrowLeft' || k === 'ArrowRight') {
         const R = rope.current
@@ -165,10 +173,9 @@ export function GenesisWorld() {
         R.touchT = 0.9
       }
       if (k === 'Enter' || k === 'Space') ripples.spawn(live.current.petX, live.current.petY, 0.8, '#c8d0f0', 200)
-      if (st === 0 && (k === 'Enter' || k === 'Space')) adv()
-      else if ((st === 2 || st === 3 || st === 4) && (k === 'Enter' || k === 'Space' || k === 'ArrowDown')) adv()
-      else if (st === 6 && k === 'Enter') adv()
-      else if (st === 7 && k === 'Enter') adv()
+      if (st === '0a' && (k === 'Enter' || k === 'Space')) adv()
+      else if ((st === '0c' || st === '0e' || st === '0f') && (k === 'Enter' || k === 'Space' || k === 'ArrowDown')) adv()
+      else if ((st === '0g' || st === '0h') && k === 'Enter') adv()
     })
     return () => {
       offG()
@@ -180,12 +187,14 @@ export function GenesisWorld() {
     const st = getStage()
     const reduced = useJourney.getState().settings.reducedMotion
     const c = clock.current
-    const tgt = GENESIS_TARGETS[Math.min(stepRef.current, LAST_GENESIS)]
+    const tgt = targetFor(stepRef.current)
+    const id = idOf()
     if (c.step !== stepRef.current) {
       c.step = stepRef.current
       c.t = 0
       c.idle = 0
-      if (c.step === 3 && !reduced) live.current.trailStart = NODE0_FRACTION // trail grows out of the pet
+      if (id === '0e' && !reduced) live.current.trailStart = NODE0_FRACTION // trail grows out of the pet
+      if (id === '0d') loadGenesisShape() // the flight starts: the shape layers share one contour, loaded from the store
     }
     c.t += dt
     c.idle += dt
@@ -199,14 +208,14 @@ export function GenesisWorld() {
       c.t = -1e6
       useJourney.getState().advanceGenesis()
     }
-    const idleLimit = stepRef.current === 0 ? IDLE_HINT_0A : stepRef.current === 2 ? IDLE_HINT_0C : Infinity
+    const idleLimit = IDLE_HINT[id] ?? Infinity
     hint.current = c.idle > idleLimit
     publishHint(hint.current)
 
     ease('petX', tgt.petX)
     ease('petY', tgt.petY)
     ease('petSize', tgt.petSize)
-    ease('petOpacity', tgt.petOpacity + (stepRef.current === 0 && hint.current ? 0.07 : 0))
+    ease('petOpacity', tgt.petOpacity + (id === '0a' && hint.current ? 0.07 : 0))
     ease('voidOpacity', tgt.voidOpacity)
     ease('lightOpacity', tgt.lightOpacity)
     ease('lightSize', tgt.lightSize)
@@ -218,16 +227,16 @@ export function GenesisWorld() {
     ease('otherX', tgt.other.x)
     ease('otherY', tgt.other.y)
     ease('dots', tgt.dots)
-    ease('ringOpacity', tgt.ringOpacity + (stepRef.current === 0 && hint.current ? 0.35 : 0))
+    ease('ringOpacity', tgt.ringOpacity + (id === '0a' && hint.current ? 0.35 : 0))
     ease('trailStart', tgt.trail ? 0 : NODE0_FRACTION)
     ease('trailEnd', tgt.graphOpacity > 0.5 ? 1 : NODE0_FRACTION)
     ease('trailOp', tgt.trail ? 1 : 0)
 
     // tip thread (0c): a spring chain you can pluck
-    const wantTip = stepRef.current === 2 ? Math.min(1, c.dragDy / TIP_MAX) : 0
-    const idleTip = stepRef.current === 2 && !c.dragging ? 0.12 : 0
+    const wantTip = id === '0c' ? Math.min(1, c.dragDy / TIP_MAX) : 0
+    const idleTip = id === '0c' && !c.dragging ? 0.12 : 0
     L.tip += (Math.max(wantTip, idleTip) - L.tip) * (1 - Math.exp(-14 * dt))
-    L.tipOpacity += ((stepRef.current === 2 ? 0.9 : 0) - L.tipOpacity) * k
+    L.tipOpacity += ((id === '0c' ? 0.9 : 0) - L.tipOpacity) * k
 
     const R = rope.current
     const sdt = Math.min(dt, 0.25)
@@ -312,7 +321,7 @@ export function GenesisWorld() {
     R.glow = Math.max(0, R.glow - dt * 1.2)
     R.nudge = Math.max(0, R.nudge - dt * 2)
     ripples.update(reduced ? dt * 2 : dt)
-    dbgB('genesis', { ropeAmp: R.amp, ropeMaxAmp: R.maxAmp, plucks: R.plucks, ripples: ripples.total, step: stepRef.current })
+    dbgB('genesis', { ropeAmp: R.amp, ropeMaxAmp: R.maxAmp, plucks: R.plucks, ripples: ripples.total, step: stepRef.current, id })
 
     const pd = petDrive.current
     pd.x = L.petX
@@ -326,6 +335,18 @@ export function GenesisWorld() {
     f.voidOpacity = L.voidOpacity
     f.lightOpacity = L.lightOpacity
     f.lightSize = L.lightSize
+    // the flight (0d, and the Pet's birth in `shape`) paints the field itself: indigo planet -> the Pet's pale blue -> the moon's amber
+    if (flightFx.active && (id === '0d' || id === 'shape')) {
+      f.voidOpacity = flightFx.voidOp
+      f.lightOpacity = flightFx.lightOp
+      f.lightSize = flightFx.lightSize
+      f.cy = flightFx.cy
+      f.ink = flightFx.ink
+      f.lightCol = flightFx.lightCol
+    } else {
+      f.ink = '#525cb8'
+      f.lightCol = '#bdcccc'
+    }
     // the wider light breathes with touches and plucks
     const re = Math.min(1, ripples.energy)
     f.lightOpacity += 0.2 * re + 0.12 * R.glow
@@ -375,6 +396,10 @@ export function GenesisWorld() {
   return (
     <>
       <LightField mode="genesis" genesis={field} />
+      {sid === '0d' && <FlightLayer phase="flight" />}
+      {sid === 'shape' && <FlightLayer phase="birth" />}
+      {sid === 'shape' && <ShapeLayer />}
+      {(sid === 'look' || sid === 'zoom' || sid === 'crowd') && <StoryLayer id={sid} />}
       <primitive object={dots.points} renderOrder={2} />
       <GraphWorld params={params} />
       <SvgSprite url="/assets/components/touch-ring-visible.svg" x={720} y={450} w={step === 0 ? 163.8 : 300} h={step === 0 ? 163.8 : 300} opacity={ringOn ? (step === 0 ? 0 : 0.55) : 0} ease={3} renderOrder={11} raster={3} />
@@ -388,8 +413,3 @@ export function GenesisWorld() {
   )
 }
 
-/** Idle-hint visibility for the DOM (instruction text), written from the frame loop only on change. */
-export const useGenesisHint = create<{ hint: boolean }>()(() => ({ hint: false }))
-const publishHint = (v: boolean) => {
-  if (useGenesisHint.getState().hint !== v) useGenesisHint.setState({ hint: v })
-}

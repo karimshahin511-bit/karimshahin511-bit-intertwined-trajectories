@@ -7,6 +7,7 @@ export class RibbonGeometry extends THREE.BufferGeometry {
   private nrm: Float32Array
   private side: Float32Array
   private tt: Float32Array
+  private ww: Float32Array
   private count = 0
 
   constructor(capacity: number) {
@@ -16,6 +17,7 @@ export class RibbonGeometry extends THREE.BufferGeometry {
     this.nrm = new Float32Array(capacity * 2 * 2)
     this.side = new Float32Array(capacity * 2)
     this.tt = new Float32Array(capacity * 2)
+    this.ww = new Float32Array(capacity * 2).fill(1)
     const idx: number[] = []
     for (let i = 0; i < capacity - 1; i++) {
       const a = i * 2
@@ -30,13 +32,17 @@ export class RibbonGeometry extends THREE.BufferGeometry {
     this.setAttribute('aNormal', new THREE.BufferAttribute(this.nrm, 2).setUsage(THREE.DynamicDrawUsage))
     this.setAttribute('aSide', new THREE.BufferAttribute(this.side, 1))
     this.setAttribute('aT', new THREE.BufferAttribute(this.tt, 1).setUsage(THREE.DynamicDrawUsage))
+    this.setAttribute('aW', new THREE.BufferAttribute(this.ww, 1).setUsage(THREE.DynamicDrawUsage))
     this.setIndex(idx)
     this.setDrawRange(0, 0)
   }
 
-  /** Update the centreline; pts are world-space xy. Extra capacity is ignored. */
-  setPoints(pts: ReadonlyArray<{ x: number; y: number }>): void {
-    const n = Math.min(pts.length, this.capacity)
+  /**
+   * Update the centreline; pts are world-space xy. Extra capacity is ignored. `widths` (optional, one multiplier per
+   * point) lets a ribbon swell and taper along its length (the comet); omitted = constant width.
+   */
+  setPoints(pts: ReadonlyArray<{ x: number; y: number }>, widths?: ArrayLike<number>, count = pts.length): void {
+    const n = Math.min(count, pts.length, this.capacity)
     this.count = n
     let total = 0
     const cum: number[] = [0]
@@ -60,11 +66,13 @@ export class RibbonGeometry extends THREE.BufferGeometry {
         this.nrm[k * 2] = -ty
         this.nrm[k * 2 + 1] = tx
         this.tt[k] = t
+        this.ww[k] = widths ? widths[i] : 1
       }
     }
     this.attributes.aCenter.needsUpdate = true
     this.attributes.aNormal.needsUpdate = true
     this.attributes.aT.needsUpdate = true
+    this.attributes.aW.needsUpdate = true
     this.setDrawRange(0, Math.max(0, (n - 1) * 6))
     this.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 1e5)
   }
@@ -75,12 +83,12 @@ export class RibbonGeometry extends THREE.BufferGeometry {
 }
 
 const vert = /* glsl */ `
-attribute vec2 aCenter; attribute vec2 aNormal; attribute float aSide; attribute float aT;
+attribute vec2 aCenter; attribute vec2 aNormal; attribute float aSide; attribute float aT; attribute float aW;
 uniform float uHalfWidth; uniform float uTaper;
 varying float vSide; varying float vT;
 void main(){
   float taper = mix(1.0, smoothstep(0.0, 0.12, aT) * 0.85 + 0.15, uTaper);
-  vec2 p = aCenter + aNormal * aSide * uHalfWidth * taper;
+  vec2 p = aCenter + aNormal * aSide * uHalfWidth * taper * aW;
   vSide = aSide; vT = aT;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 0.0, 1.0);
 }

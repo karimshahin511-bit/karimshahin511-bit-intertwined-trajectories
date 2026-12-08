@@ -5,7 +5,12 @@
 import scenesJson from './figma/scenes.json'
 
 export const SCENE_COUNT = 9
-export const GENESIS_STEPS = ['0a', '0b', '0c', '0d', '0e', '0f', '0g', '0h'] as const
+/**
+ * Genesis (pre-graph) steps. 0a-0c: awakening (touch to wake, drawn thread). 0d: the opening flight along the continuous
+ * trajectory (stars ignite, camera follows). shape / look / zoom / crowd: the Pet is shaped, looks around, zooms out and
+ * stands among many. 0e-0h: the Graph World reveal (the trajectory draws itself, bends, meets another, widens).
+ */
+export const GENESIS_STEPS = ['0a', '0b', '0c', '0d', 'shape', 'look', 'zoom', 'crowd', '0e', '0f', '0g', '0h'] as const
 export type GenesisStepId = (typeof GENESIS_STEPS)[number]
 
 /** Prototype order (scene ids 1..9). `node` indexes GRAPH_NODES. */
@@ -60,11 +65,18 @@ export const SCENE_META: SceneMeta[] = slugs.map((slug, i) => {
 
 export const ENDING_COPY: string[] = (raw.find((s) => s.id === 'scene-9-ending')?.copy as string[]) ?? []
 
-export const GENESIS_COPY: Record<GenesisStepId, { instruction?: string; narrative: string }> = {
+/** Index of a genesis step id (the store keeps the index). */
+export const genesisIndex = (id: GenesisStepId): number => GENESIS_STEPS.indexOf(id)
+
+export const GENESIS_COPY: Record<GenesisStepId, { instruction?: string; narrative: string; /** Screen-reader description of the interaction (not shown). */ sr?: string }> = {
   '0a': { instruction: 'Touch to wake', narrative: 'Before anything: a small light, asleep.' },
   '0b': { narrative: 'It wakes. Its light opens outward.' },
   '0c': { instruction: 'Drag down', narrative: 'A thread of light slips out beneath it.' },
   '0d': { narrative: 'Where it moves, the light stays.' },
+  shape: { instruction: 'Shape it', narrative: 'A point where it can shape itself.', sr: 'Drag an edge to reshape the light. Keyboard: Tab selects an edge, arrow keys move it, Enter confirms.' },
+  look: { instruction: 'Look around', narrative: 'It seems kind of lonely.', sr: 'Move the pointer and the light follows it with its eyes. Arrow keys look left and right.' },
+  zoom: { instruction: 'Scroll to zoom out', narrative: '', sr: 'Scroll, pinch, drag up and down, or press minus to zoom out.' },
+  crowd: { instruction: 'Hold to slow time', narrative: '', sr: 'Press and hold anywhere, or hold Space, to slow time.' },
   '0e': { narrative: 'A path, drawn by moving.' },
   '0f': { narrative: 'The path bends toward something.' },
   '0g': { narrative: 'Another light, faint and violet, on its own course.' },

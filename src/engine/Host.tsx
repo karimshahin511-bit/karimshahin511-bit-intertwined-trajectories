@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Canvas, useThree } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { PerformanceMonitor } from '@react-three/drei'
 import { EffectComposer, Bloom, Noise, Vignette } from '@react-three/postprocessing'
 import { BlendFunction } from 'postprocessing'
@@ -8,6 +8,7 @@ import { attachKeys, attachPointer } from './input'
 import { computeStage } from './stage'
 import { useStageMetrics } from './metrics'
 import { useJourney } from '../state/store'
+import { postFx } from './postfx'
 
 /**
  * Display-referred colour: Figma composites in sRGB space, so the Canvas runs `legacy` + `linear`
@@ -33,9 +34,15 @@ function StageRig() {
 
 function Post({ low }: { low: boolean }) {
   const reduced = useJourney((s) => s.settings.reducedMotion)
+  const bloom = useRef<{ intensity: number } | null>(null)
+  const base = low ? 0.18 : 0.3
+  // scenes ease the bloom through `postFx.bloom` (the opening flight swells it, the moon dims it)
+  useFrame(() => {
+    if (bloom.current) bloom.current.intensity = base * Math.max(0.2, Math.min(2.2, postFx.bloom))
+  })
   return (
     <EffectComposer multisampling={0} enableNormalPass={false}>
-      <Bloom mipmapBlur intensity={low ? 0.18 : 0.3} luminanceThreshold={0.9} luminanceSmoothing={0.2} radius={0.6} />
+      <Bloom ref={bloom as never} mipmapBlur intensity={base} luminanceThreshold={0.9} luminanceSmoothing={0.2} radius={0.6} />
       <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={reduced ? 0 : 0.025} />
       <Vignette offset={0.45} darkness={0.2} />
     </EffectComposer>
