@@ -1,0 +1,2526 @@
+[
+ {
+  "n": 1,
+  "frame": "G0a \u2014 Origin",
+  "nodeId": "295:108",
+  "panelNodeId": "295:7",
+  "screenshot": "storyboard/01-g0a-origin.png",
+  "beat": "prologue",
+  "pet": {
+   "component": "neutral (genesis clone)",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "295:58",
+   "x": 164.0,
+   "y": 164.5,
+   "size": 32.0,
+   "frame1440": {
+    "x": 720.0,
+    "y": 452.0,
+    "size": 128.0
+   }
+  },
+  "background": {
+   "videoNode": null,
+   "videoNodeName": null,
+   "poster": null,
+   "file": null,
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "gradient",
+    "meaning": "void-blue haze = the Pet has not woken; faint core only"
+   }
+  ],
+  "note": "Existing genesis frame cloned from main-file frame; Pet is the small neutral instance; Light / Pet and Light / Other are FX instances."
+ },
+ {
+  "n": 2,
+  "frame": "G0b \u2014 Awakening",
+  "nodeId": "295:212",
+  "panelNodeId": "295:112",
+  "screenshot": "storyboard/02-g0b-awakening.png",
+  "beat": "prologue",
+  "pet": {
+   "component": "neutral (genesis clone)",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "295:163",
+   "x": 162.5,
+   "y": 163.0,
+   "size": 35.0,
+   "frame1440": {
+    "x": 720.0,
+    "y": 452.0,
+    "size": 140.0
+   }
+  },
+  "background": {
+   "videoNode": null,
+   "videoNodeName": null,
+   "poster": null,
+   "file": null,
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "ring",
+    "meaning": "thin ring around the Pet = awakening, expands from the Pet"
+   }
+  ],
+  "note": "Existing genesis frame cloned from main-file frame; Pet is the small neutral instance; Light / Pet and Light / Other are FX instances."
+ },
+ {
+  "n": 3,
+  "frame": "G0c \u2014 Emergence",
+  "nodeId": "295:317",
+  "panelNodeId": "295:216",
+  "screenshot": "storyboard/03-g0c-emergence.png",
+  "beat": "prologue",
+  "pet": {
+   "component": "neutral (genesis clone)",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "295:267",
+   "x": 164.0,
+   "y": 164.5,
+   "size": 32.0,
+   "frame1440": {
+    "x": 720.0,
+    "y": 452.0,
+    "size": 128.0
+   }
+  },
+  "background": {
+   "videoNode": null,
+   "videoNodeName": null,
+   "poster": null,
+   "file": null,
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "line+bead",
+    "meaning": "white thread with a bead under the Pet = the first trajectory starting to be drawn"
+   }
+  ],
+  "note": "Existing genesis frame cloned from main-file frame; Pet is the small neutral instance; Light / Pet and Light / Other are FX instances."
+ },
+ {
+  "n": 4,
+  "frame": "G0d \u2014 Trajectory 1",
+  "nodeId": "295:422",
+  "panelNodeId": "295:321",
+  "screenshot": "storyboard/04-g0d-trajectory-1.png",
+  "beat": "prologue",
+  "pet": {
+   "component": "neutral (genesis clone)",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "295:372",
+   "x": 166.0,
+   "y": 171.5,
+   "size": 28.0,
+   "frame1440": {
+    "x": 720.0,
+    "y": 472.0,
+    "size": 112.0
+   }
+  },
+  "background": {
+   "videoNode": null,
+   "videoNodeName": null,
+   "poster": null,
+   "file": null,
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "line",
+    "meaning": "white Pet Line from the top reaching the Pet = trajectory drawn so far (original Graph World Pet Line)"
+   }
+  ],
+  "note": "Existing genesis frame cloned from main-file frame; Pet is the small neutral instance; Light / Pet and Light / Other are FX instances."
+ },
+ {
+  "n": 5,
+  "frame": "G0e \u2014 Trajectory 2",
+  "nodeId": "295:527",
+  "panelNodeId": "295:426",
+  "screenshot": "storyboard/05-g0e-trajectory-2.png",
+  "beat": "prologue",
+  "pet": {
+   "component": "neutral (genesis clone)",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "295:477",
+   "x": 167.5,
+   "y": 173.0,
+   "size": 25.0,
+   "frame1440": {
+    "x": 720.0,
+    "y": 472.0,
+    "size": 100.0
+   }
+  },
+  "background": {
+   "videoNode": null,
+   "videoNodeName": null,
+   "poster": null,
+   "file": null,
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "line",
+    "meaning": "Pet Line longer: trajectory keeps being drawn behind the Pet"
+   }
+  ],
+  "note": "Existing genesis frame cloned from main-file frame; Pet is the small neutral instance; Light / Pet and Light / Other are FX instances."
+ },
+ {
+  "n": 6,
+  "frame": "G0f \u2014 Trajectory 3",
+  "nodeId": "295:631",
+  "panelNodeId": "295:531",
+  "screenshot": "storyboard/06-g0f-trajectory-3.png",
+  "beat": "prologue",
+  "pet": {
+   "component": "neutral (genesis clone)",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "295:582",
+   "x": 168.5,
+   "y": 174.0,
+   "size": 23.0,
+   "frame1440": {
+    "x": 720.0,
+    "y": 472.0,
+    "size": 92.0
+   }
+  },
+  "background": {
+   "videoNode": null,
+   "videoNodeName": null,
+   "poster": null,
+   "file": null,
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "line",
+    "meaning": "Pet Line longest, Pet smaller/farther: camera pulls back as the line is drawn"
+   }
+  ],
+  "note": "Existing genesis frame cloned from main-file frame; Pet is the small neutral instance; Light / Pet and Light / Other are FX instances."
+ },
+ {
+  "n": 7,
+  "frame": "G0g \u2014 Presence",
+  "nodeId": "295:944",
+  "panelNodeId": "295:636",
+  "screenshot": "storyboard/07-g0g-presence.png",
+  "beat": "crowd",
+  "pet": {
+   "component": "neutral (genesis clone)",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "295:695",
+   "x": 169.1,
+   "y": 174.6,
+   "size": 21.0,
+   "frame1440": {
+    "x": 718.4,
+    "y": 470.4,
+    "size": 84.0
+   }
+  },
+  "background": {
+   "videoNode": "59:8733",
+   "videoNodeName": "encounter",
+   "poster": "backgrounds/scene-1-encounter-video-poster.png",
+   "file": "backgrounds/crowd.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "violet dot",
+    "meaning": "violet glow top right = another entity with a distinct light"
+   },
+   {
+    "kind": "line",
+    "meaning": "Pet Line passing the Pet"
+   }
+  ],
+  "note": "Existing genesis frame cloned from main-file frame; Pet is the small neutral instance; Light / Pet and Light / Other are FX instances.",
+  "other": {
+   "component": "Light / Other (FX instance)",
+   "mainComponentNodeId": null,
+   "file": "components/light-field/light-field-other-*.svg",
+   "instanceNodeId": "295:680",
+   "x": 198.1,
+   "y": 100.0,
+   "size": 75,
+   "frame1440": {
+    "x": 942.4,
+    "y": 280.0,
+    "size": 300
+   }
+  }
+ },
+ {
+  "n": 8,
+  "frame": "CROWD \u2014 Crowd slot (reserved)",
+  "nodeId": "295:949",
+  "panelNodeId": "295:948",
+  "screenshot": "storyboard/08-crowd-crowd-slot-reserved.png",
+  "beat": "crowd",
+  "pet": null,
+  "background": {
+   "videoNode": "59:8733",
+   "videoNodeName": "encounter",
+   "poster": "backgrounds/scene-1-encounter-video-poster.png",
+   "file": "backgrounds/crowd.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "slot",
+    "meaning": "reserved slot: crowd sequence; source frames absent from the file"
+   }
+  ],
+  "note": "Reserved empty slot for the crowd sequence; source frames are not in the file (open question F1)."
+ },
+ {
+  "n": 9,
+  "frame": "G0h \u2014 Pullback",
+  "nodeId": "295:1261",
+  "panelNodeId": "295:953",
+  "screenshot": "storyboard/09-g0h-pullback.png",
+  "beat": "crowd",
+  "pet": {
+   "component": "neutral (genesis clone)",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "295:1012",
+   "x": 182.8,
+   "y": 187.0,
+   "size": 14.0,
+   "frame1440": {
+    "x": 759.2,
+    "y": 506.0,
+    "size": 56.0
+   }
+  },
+  "background": {
+   "videoNode": "59:8733",
+   "videoNodeName": "encounter",
+   "poster": "backgrounds/scene-1-encounter-video-poster.png",
+   "file": "backgrounds/crowd.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "lines",
+    "meaning": "white Pet Line and orange Partner Line crossing at the Pet = future crossing of paths (Graph World pullback)"
+   },
+   {
+    "kind": "violet dot",
+    "meaning": "the other entity beside the crossing"
+   }
+  ],
+  "note": "Existing genesis frame cloned from main-file frame; Pet is the small neutral instance; Light / Pet and Light / Other are FX instances.",
+  "other": {
+   "component": "Light / Other (FX instance)",
+   "mainComponentNodeId": null,
+   "file": "components/light-field/light-field-other-*.svg",
+   "instanceNodeId": "295:997",
+   "x": 178.8,
+   "y": 149.0,
+   "size": 60,
+   "frame1440": {
+    "x": 835.2,
+    "y": 446.0,
+    "size": 240
+   }
+  }
+ },
+ {
+  "n": 10,
+  "frame": "REF13>S01 i1 \u2014 Waves settle into calm Pet",
+  "nodeId": "296:415",
+  "panelNodeId": "296:381",
+  "screenshot": "storyboard/10-ref13tos01-i1-waves-settle-into-calm-pet.png",
+  "beat": "crowd",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "296:394",
+   "x": 108.0,
+   "y": 108.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 720.0,
+    "y": 450.0,
+    "size": 576.0
+   }
+  },
+  "background": {
+   "videoNode": "59:8733",
+   "videoNodeName": "encounter",
+   "poster": "backgrounds/scene-1-encounter-video-poster.png",
+   "file": "backgrounds/crowd.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "sine pair",
+    "meaning": "two intertwined sine waves (blue/orange) across the Pet = waves of the crowd settling into calm, dissolve"
+   }
+  ]
+ },
+ {
+  "n": 11,
+  "frame": "S01 \u2014 Pet alone, crowd at the edge",
+  "nodeId": "296:449",
+  "panelNodeId": "296:418",
+  "screenshot": "storyboard/11-s01-pet-alone-crowd-at-the-edge.png",
+  "beat": "crowd",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "296:431",
+   "x": 108.0,
+   "y": 108.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 720.0,
+    "y": 450.0,
+    "size": 576.0
+   }
+  },
+  "background": {
+   "videoNode": "59:8733",
+   "videoNodeName": "encounter",
+   "poster": "backgrounds/scene-1-encounter-video-poster.png",
+   "file": "backgrounds/crowd.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "capsules",
+    "meaning": "grey tilted ellipses at the frame edge = the crowd, still, at the periphery"
+   }
+  ]
+ },
+ {
+  "n": 12,
+  "frame": "S01>S02 i1 \u2014 Eyes lean toward the upper right",
+  "nodeId": "296:488",
+  "panelNodeId": "296:453",
+  "screenshot": "storyboard/12-s01tos02-i1-eyes-lean-toward-the-upper-right.png",
+  "beat": "crowd",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "296:470",
+   "x": 98.8,
+   "y": 117.6,
+   "size": 153.7,
+   "frame1440": {
+    "x": 702.6,
+    "y": 507.8,
+    "size": 614.8
+   }
+  },
+  "background": {
+   "videoNode": "59:8733",
+   "videoNodeName": "encounter",
+   "poster": "backgrounds/scene-1-encounter-video-poster.png",
+   "file": "backgrounds/crowd.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "gradient",
+    "meaning": "faint violet glow upper right = presence the Pet leans toward; eyes shift up/right"
+   }
+  ],
+  "interaction": {
+   "kind": "auto",
+   "target": "Pet eyes",
+   "x": null,
+   "y": null,
+   "note": "eyes lean toward the upper right (spring 180/22 on lean)"
+  }
+ },
+ {
+  "n": 13,
+  "frame": "S02 \u2014 Out-of-focus presence senses back",
+  "nodeId": "296:547",
+  "panelNodeId": "296:491",
+  "screenshot": "storyboard/13-s02-out-of-focus-presence-senses-back.png",
+  "beat": "crowd",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "296:529",
+   "x": 59.2,
+   "y": 139.2,
+   "size": 153.7,
+   "frame1440": {
+    "x": 544.2,
+    "y": 594.2,
+    "size": 614.8
+   }
+  },
+  "other": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "296:503",
+   "x": 234.0,
+   "y": 72.0,
+   "size": 72.0,
+   "frame1440": {
+    "x": 1080.0,
+    "y": 162.0,
+    "size": 288.0
+   }
+  },
+  "background": {
+   "videoNode": "59:8733",
+   "videoNodeName": "encounter",
+   "poster": "backgrounds/scene-1-encounter-video-poster.png",
+   "file": "backgrounds/crowd.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "dashed arcs",
+    "meaning": "dashed arcs next to the out-of-focus other = pulses that sense back, 600 ms ease-out, stagger 80 ms"
+   }
+  ]
+ },
+ {
+  "n": 14,
+  "frame": "S02>S03 i1 \u2014 Focus pull: blur resolves",
+  "nodeId": "296:600",
+  "panelNodeId": "296:551",
+  "screenshot": "storyboard/14-s02tos03-i1-focus-pull-blur-resolves.png",
+  "beat": "curiosity",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "296:582",
+   "x": 59.2,
+   "y": 139.2,
+   "size": 153.7,
+   "frame1440": {
+    "x": 544.2,
+    "y": 594.2,
+    "size": 614.8
+   }
+  },
+  "other": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "296:558",
+   "x": 230.4,
+   "y": 68.4,
+   "size": 79.2,
+   "frame1440": {
+    "x": 1080.0,
+    "y": 162.0,
+    "size": 316.8
+   }
+  },
+  "background": {
+   "videoNode": "59:8732",
+   "videoNodeName": "connection [mis-named; holds the Curiosity video]",
+   "poster": "backgrounds/scene-2-curiosity-video-poster.png",
+   "file": "backgrounds/curiosity.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "blur",
+    "meaning": "other is blurred and resolves = focus pull, blur 48 to 2 in 500 ms"
+   }
+  ]
+ },
+ {
+  "n": 15,
+  "frame": "S02>S03 i2 \u2014 Zoom in: Pet cluster swells",
+  "nodeId": "296:678",
+  "panelNodeId": "296:603",
+  "screenshot": "storyboard/15-s02tos03-i2-zoom-in-pet-cluster-swells.png",
+  "beat": "curiosity",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "296:622",
+   "x": 25.2,
+   "y": 205.2,
+   "size": 115.2,
+   "frame1440": {
+    "x": 331.2,
+    "y": 781.2,
+    "size": 460.8
+   }
+  },
+  "others": [
+   {
+    "component": "neutral",
+    "mainComponentNodeId": "3:2",
+    "file": "characters/pet-neutral.svg",
+    "instanceNodeId": "296:604",
+    "x": 226.8,
+    "y": 64.8,
+    "size": 86.4,
+    "frame1440": {
+     "x": 1080.0,
+     "y": 162.0,
+     "size": 345.6
+    }
+   },
+   {
+    "component": "neutral",
+    "mainComponentNodeId": "3:2",
+    "file": "characters/pet-neutral.svg",
+    "instanceNodeId": "296:640",
+    "x": 75.6,
+    "y": 201.6,
+    "size": 115.2,
+    "frame1440": {
+     "x": 532.8,
+     "y": 766.8,
+     "size": 460.8
+    }
+   },
+   {
+    "component": "neutral",
+    "mainComponentNodeId": "3:2",
+    "file": "characters/pet-neutral.svg",
+    "instanceNodeId": "296:658",
+    "x": 50.4,
+    "y": 172.8,
+    "size": 115.2,
+    "frame1440": {
+     "x": 432.0,
+     "y": 651.6,
+     "size": 460.8
+    }
+   }
+  ],
+  "background": {
+   "videoNode": "59:8732",
+   "videoNodeName": "connection [mis-named; holds the Curiosity video]",
+   "poster": "backgrounds/scene-2-curiosity-video-poster.png",
+   "file": "backgrounds/curiosity.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "red outline",
+    "meaning": "red scalloped outline around three overlapping Pets = a cluster of Pets swelling with zoom in (scale 1 to 1.4)"
+   }
+  ],
+  "interaction": {
+   "kind": "drag",
+   "target": "pinch or drag zoom",
+   "x": null,
+   "y": null,
+   "note": "zoom in 1 to 1.4, 420 ms; interactive zoom (assumption: zoom is a hold/drag gesture)"
+  }
+ },
+ {
+  "n": 16,
+  "frame": "S02>S03 i3 \u2014 Zoom out: target enters frame",
+  "nodeId": "296:760",
+  "panelNodeId": "296:683",
+  "screenshot": "storyboard/16-s02tos03-i3-zoom-out-target-enters-frame.png",
+  "beat": "curiosity",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "296:702",
+   "x": 10.8,
+   "y": 216.0,
+   "size": 100.8,
+   "frame1440": {
+    "x": 244.8,
+    "y": 795.6,
+    "size": 403.2
+   }
+  },
+  "others": [
+   {
+    "component": "neutral",
+    "mainComponentNodeId": "3:2",
+    "file": "characters/pet-neutral.svg",
+    "instanceNodeId": "296:684",
+    "x": 216.0,
+    "y": 72.0,
+    "size": 86.4,
+    "frame1440": {
+     "x": 1036.8,
+     "y": 190.8,
+     "size": 345.6
+    }
+   },
+   {
+    "component": "neutral",
+    "mainComponentNodeId": "3:2",
+    "file": "characters/pet-neutral.svg",
+    "instanceNodeId": "296:720",
+    "x": 46.8,
+    "y": 214.2,
+    "size": 100.8,
+    "frame1440": {
+     "x": 388.8,
+     "y": 788.4,
+     "size": 403.2
+    }
+   },
+   {
+    "component": "neutral",
+    "mainComponentNodeId": "3:2",
+    "file": "characters/pet-neutral.svg",
+    "instanceNodeId": "296:738",
+    "x": 28.8,
+    "y": 192.6,
+    "size": 100.8,
+    "frame1440": {
+     "x": 316.8,
+     "y": 702.0,
+     "size": 403.2
+    }
+   }
+  ],
+  "background": {
+   "videoNode": "59:8732",
+   "videoNodeName": "connection [mis-named; holds the Curiosity video]",
+   "poster": "backgrounds/scene-2-curiosity-video-poster.png",
+   "file": "backgrounds/curiosity.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "curve",
+    "meaning": "grey thin curve between the cluster and the target = link the zoom-out reveals, target enters the frame (scale 1.4 to 0.8)"
+   },
+   {
+    "kind": "red outline",
+    "meaning": "cluster outline"
+   }
+  ],
+  "interaction": {
+   "kind": "drag",
+   "target": "zoom out",
+   "x": null,
+   "y": null,
+   "note": "zoom out 1.4 to 0.8, 360 ms, interruptible"
+  }
+ },
+ {
+  "n": 17,
+  "frame": "S03 \u2014 Reaching toward the focused Pet",
+  "nodeId": "296:842",
+  "panelNodeId": "296:764",
+  "screenshot": "storyboard/17-s03-reaching-toward-the-focused-pet.png",
+  "beat": "curiosity",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "296:765",
+   "x": 3.6,
+   "y": 208.8,
+   "size": 100.8,
+   "frame1440": {
+    "x": 216.0,
+    "y": 766.8,
+    "size": 403.2
+   }
+  },
+  "others": [
+   {
+    "component": "neutral",
+    "mainComponentNodeId": "3:2",
+    "file": "characters/pet-neutral.svg",
+    "instanceNodeId": "296:783",
+    "x": 39.6,
+    "y": 207.0,
+    "size": 100.8,
+    "frame1440": {
+     "x": 360.0,
+     "y": 759.6,
+     "size": 403.2
+    }
+   },
+   {
+    "component": "neutral",
+    "mainComponentNodeId": "3:2",
+    "file": "characters/pet-neutral.svg",
+    "instanceNodeId": "296:801",
+    "x": 21.6,
+    "y": 185.4,
+    "size": 100.8,
+    "frame1440": {
+     "x": 288.0,
+     "y": 673.2,
+     "size": 403.2
+    }
+   },
+   {
+    "component": "neutral",
+    "mainComponentNodeId": "3:2",
+    "file": "characters/pet-neutral.svg",
+    "instanceNodeId": "296:822",
+    "x": 230.4,
+    "y": 86.4,
+    "size": 79.2,
+    "frame1440": {
+     "x": 1080.0,
+     "y": 234.0,
+     "size": 316.8
+    }
+   }
+  ],
+  "background": {
+   "videoNode": "59:8732",
+   "videoNodeName": "connection [mis-named; holds the Curiosity video]",
+   "poster": "backgrounds/scene-2-curiosity-video-poster.png",
+   "file": "backgrounds/curiosity.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "ring",
+    "meaning": "thick violet ring around the target = focus target after zoom; violet token because no pink token exists (F2)"
+   },
+   {
+    "kind": "curve",
+    "meaning": "grey curve from the cluster to the target = reaching toward it"
+   }
+  ],
+  "interaction": {
+   "kind": "tap",
+   "target": "ringed Pet (focus target)",
+   "x": 266.4,
+   "y": 126.0,
+   "note": "interactive: zoom in/zoom out to focus; target of the A1 unreadable note"
+  }
+ },
+ {
+  "n": 18,
+  "frame": "S03>S04 i1 \u2014 Ring unwinds into a thread",
+  "nodeId": "296:869",
+  "panelNodeId": "296:847",
+  "screenshot": "storyboard/18-s03tos04-i1-ring-unwinds-into-a-thread.png",
+  "beat": "following",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "296:849",
+   "x": 234.0,
+   "y": 90.0,
+   "size": 72.0,
+   "frame1440": {
+    "x": 1080.0,
+    "y": 234.0,
+    "size": 288.0
+   }
+  },
+  "background": {
+   "videoNode": "59:8732",
+   "videoNodeName": "connection [mis-named; holds the Curiosity video]",
+   "poster": "backgrounds/scene-2-curiosity-video-poster.png",
+   "file": "backgrounds/curiosity.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "dashed ring",
+    "meaning": "segmented violet ring around the other = ring unwinding"
+   },
+   {
+    "kind": "curve",
+    "meaning": "white curve leaving the ring = a thread unwinding from the ring: path draw 500 ms"
+   }
+  ]
+ },
+ {
+  "n": 19,
+  "frame": "S04 \u2014 Two Pets joined by a path",
+  "nodeId": "297:821",
+  "panelNodeId": "297:766",
+  "screenshot": "storyboard/19-s04-two-pets-joined-by-a-path.png",
+  "beat": "following",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "297:803",
+   "x": 25.2,
+   "y": 277.2,
+   "size": 57.6,
+   "frame1440": {
+    "x": 216.0,
+    "y": 954.0,
+    "size": 230.4
+   }
+  },
+  "other": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "297:779",
+   "x": 28.8,
+   "y": 82.8,
+   "size": 50.4,
+   "frame1440": {
+    "x": 216.0,
+    "y": 162.0,
+    "size": 201.6
+   }
+  },
+  "background": {
+   "videoNode": "59:8732",
+   "videoNodeName": "connection [mis-named; holds the Curiosity video]",
+   "poster": "backgrounds/scene-2-curiosity-video-poster.png",
+   "file": "backgrounds/curiosity.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "path",
+    "meaning": "two lines meeting at a leaf shaped node = the path that forms between two Pets, drawn in 600 ms; leaf = Graph World node"
+   }
+  ]
+ },
+ {
+  "n": 20,
+  "frame": "S04>S05 i1 \u2014 Path retracts, bodies draw closer",
+  "nodeId": "297:870",
+  "panelNodeId": "297:825",
+  "screenshot": "storyboard/20-s04tos05-i1-path-retracts-bodies-draw-closer.png",
+  "beat": "connection",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "297:834",
+   "x": 43.2,
+   "y": 115.2,
+   "size": 129.6,
+   "frame1440": {
+    "x": 432.0,
+    "y": 450.0,
+    "size": 518.4
+   }
+  },
+  "other": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "297:852",
+   "x": 226.8,
+   "y": 140.4,
+   "size": 50.4,
+   "frame1440": {
+    "x": 1008.0,
+    "y": 392.4,
+    "size": 201.6
+   }
+  },
+  "background": {
+   "videoNode": "59:8730",
+   "videoNodeName": "connection-rej [mis-named; holds the Connection video]",
+   "poster": "backgrounds/scene-3-connection-video-poster.png",
+   "file": "backgrounds/connection.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "thread",
+    "meaning": "short wavy thread between the Pets = path retracting while bodies draw closer"
+   }
+  ]
+ },
+ {
+  "n": 21,
+  "frame": "S05 \u2014 Membrane ripples toward the small Pet",
+  "nodeId": "297:918",
+  "panelNodeId": "297:873",
+  "screenshot": "storyboard/21-s05-membrane-ripples-toward-the-small-pet.png",
+  "beat": "connection",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "297:880",
+   "x": 36.0,
+   "y": 108.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 432.0,
+    "y": 450.0,
+    "size": 576.0
+   }
+  },
+  "other": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "297:900",
+   "x": 208.8,
+   "y": 136.8,
+   "size": 50.4,
+   "frame1440": {
+    "x": 936.0,
+    "y": 378.0,
+    "size": 201.6
+   }
+  },
+  "background": {
+   "videoNode": "59:8730",
+   "videoNodeName": "connection-rej [mis-named; holds the Connection video]",
+   "poster": "backgrounds/scene-3-connection-video-poster.png",
+   "file": "backgrounds/connection.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "red scallops",
+    "meaning": "red scalloped rim on the large Pet = membrane ripple (0 to 5 percent amplitude) travelling toward the small Pet"
+   }
+  ]
+ },
+ {
+  "n": 22,
+  "frame": "S05>S06 i1 \u2014 Wobble travels, small Pet leans in",
+  "nodeId": "297:967",
+  "panelNodeId": "297:922",
+  "screenshot": "storyboard/22-s05tos06-i1-wobble-travels-small-pet-leans-in.png",
+  "beat": "connection",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "297:929",
+   "x": 50.4,
+   "y": 108.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 489.6,
+    "y": 450.0,
+    "size": 576.0
+   }
+  },
+  "other": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "297:949",
+   "x": 184.3,
+   "y": 143.6,
+   "size": 63.3,
+   "frame1440": {
+    "x": 863.8,
+    "y": 431.0,
+    "size": 253.2
+   }
+  },
+  "background": {
+   "videoNode": "59:8730",
+   "videoNodeName": "connection-rej [mis-named; holds the Connection video]",
+   "poster": "backgrounds/scene-3-connection-video-poster.png",
+   "file": "backgrounds/connection.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "red scallops",
+    "meaning": "rim wobble travels toward the small Pet, which leans in"
+   }
+  ]
+ },
+ {
+  "n": 23,
+  "frame": "S05>S06 i2 \u2014 Outlines touch (overlap 0%)",
+  "nodeId": "297:1007",
+  "panelNodeId": "297:970",
+  "screenshot": "storyboard/23-s05tos06-i2-outlines-touch-overlap-0.png",
+  "beat": "connection",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "297:971",
+   "x": 61.2,
+   "y": 115.2,
+   "size": 129.6,
+   "frame1440": {
+    "x": 504.0,
+    "y": 450.0,
+    "size": 518.4
+   }
+  },
+  "other": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "297:989",
+   "x": 169.2,
+   "y": 115.2,
+   "size": 129.6,
+   "frame1440": {
+    "x": 936.0,
+    "y": 450.0,
+    "size": 518.4
+   }
+  },
+  "background": {
+   "videoNode": "59:8730",
+   "videoNodeName": "connection-rej [mis-named; holds the Connection video]",
+   "poster": "backgrounds/scene-3-connection-video-poster.png",
+   "file": "backgrounds/connection.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "sine pair",
+    "meaning": "blue and orange sine waves through both Pets = phases out of sync (tap/drag to align)"
+   }
+  ],
+  "interaction": {
+   "kind": "drag",
+   "target": "either Pet",
+   "x": null,
+   "y": null,
+   "note": "tap/drag interactive: align phases"
+  }
+ },
+ {
+  "n": 24,
+  "frame": "S05>S06 i3 \u2014 Half overlap, phases converge",
+  "nodeId": "297:1066",
+  "panelNodeId": "297:1017",
+  "screenshot": "storyboard/24-s05tos06-i3-half-overlap-phases-converge.png",
+  "beat": "connection",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "297:1030",
+   "x": 82.8,
+   "y": 108.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 619.2,
+    "y": 450.0,
+    "size": 576.0
+   }
+  },
+  "other": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "297:1048",
+   "x": 136.8,
+   "y": 111.6,
+   "size": 136.8,
+   "frame1440": {
+    "x": 820.8,
+    "y": 450.0,
+    "size": 547.2
+   }
+  },
+  "background": {
+   "videoNode": "59:8730",
+   "videoNodeName": "connection-rej [mis-named; holds the Connection video]",
+   "poster": "backgrounds/scene-3-connection-video-poster.png",
+   "file": "backgrounds/connection.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "sine pair",
+    "meaning": "waves flatten and converge = phases converge, snap when |delta| < 15 deg"
+   }
+  ],
+  "interaction": {
+   "kind": "drag",
+   "target": "Pet",
+   "x": null,
+   "y": null,
+   "note": "snap when |delta| < 15 deg"
+  }
+ },
+ {
+  "n": 25,
+  "frame": "S06 \u2014 Overlapped Pets, phase locked",
+  "nodeId": "297:1114",
+  "panelNodeId": "297:1071",
+  "screenshot": "storyboard/25-s06-overlapped-pets-phase-locked.png",
+  "beat": "connection",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "297:1078",
+   "x": 95.4,
+   "y": 108.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 669.6,
+    "y": 450.0,
+    "size": 576.0
+   }
+  },
+  "other": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "297:1096",
+   "x": 120.6,
+   "y": 108.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 770.4,
+    "y": 450.0,
+    "size": 576.0
+   }
+  },
+  "background": {
+   "videoNode": "59:8730",
+   "videoNodeName": "connection-rej [mis-named; holds the Connection video]",
+   "poster": "backgrounds/scene-3-connection-video-poster.png",
+   "file": "backgrounds/connection.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "glow",
+    "meaning": "soft white glow rising 0.6 to 0.9 = shared light spreading when phase locked"
+   }
+  ]
+ },
+ {
+  "n": 26,
+  "frame": "S06>S07 i1 \u2014 Lock wavers, grey spiral begins",
+  "nodeId": "298:1094",
+  "panelNodeId": "298:1049",
+  "screenshot": "storyboard/26-s06tos07-i1-lock-wavers-grey-spiral-begins.png",
+  "beat": "blackhole",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "298:1058",
+   "x": 93.6,
+   "y": 108.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 662.4,
+    "y": 450.0,
+    "size": 576.0
+   }
+  },
+  "other": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "298:1076",
+   "x": 122.4,
+   "y": 108.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 777.6,
+    "y": 450.0,
+    "size": 576.0
+   }
+  },
+  "background": {
+   "videoNode": "59:8730",
+   "videoNodeName": "connection-rej [mis-named; holds the Connection video]",
+   "poster": "backgrounds/scene-3-connection-video-poster.png",
+   "file": "backgrounds/blackhole.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "spiral",
+    "meaning": "faint grey spiral begins around the overlap = black hole emerging, rotates 0 to 30 deg in 500 ms"
+   }
+  ]
+ },
+ {
+  "n": 27,
+  "frame": "S07 \u2014 Overlap wrapped in a thick spiral",
+  "nodeId": "298:1136",
+  "panelNodeId": "298:1097",
+  "screenshot": "storyboard/27-s07-overlap-wrapped-in-a-thick-spiral.png",
+  "beat": "blackhole",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "298:1100",
+   "x": 79.2,
+   "y": 126.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 604.8,
+    "y": 522.0,
+    "size": 576.0
+   }
+  },
+  "other": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "298:1118",
+   "x": 136.8,
+   "y": 126.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 835.2,
+    "y": 522.0,
+    "size": 576.0
+   }
+  },
+  "background": {
+   "videoNode": "59:8730",
+   "videoNodeName": "connection-rej [mis-named; holds the Connection video]",
+   "poster": "backgrounds/scene-3-connection-video-poster.png",
+   "file": "backgrounds/blackhole.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "spiral",
+    "meaning": "thick grey spiral around the overlap = black hole, rotation 20 deg/s loop (clockwise assumed)"
+   }
+  ]
+ },
+ {
+  "n": 28,
+  "frame": "S07>S08 i1 \u2014 Spiral tightens, Pets separate",
+  "nodeId": "298:1182",
+  "panelNodeId": "298:1141",
+  "screenshot": "storyboard/28-s07tos08-i1-spiral-tightens-pets-separate.png",
+  "beat": "blackhole",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "298:1146",
+   "x": 72.0,
+   "y": 90.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 576.0,
+    "y": 378.0,
+    "size": 576.0
+   }
+  },
+  "other": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "298:1164",
+   "x": 151.2,
+   "y": 129.6,
+   "size": 144.0,
+   "frame1440": {
+    "x": 892.8,
+    "y": 536.4,
+    "size": 576.0
+   }
+  },
+  "background": {
+   "videoNode": "59:8730",
+   "videoNodeName": "connection-rej [mis-named; holds the Connection video]",
+   "poster": "backgrounds/scene-3-connection-video-poster.png",
+   "file": "backgrounds/blackhole.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "spiral",
+    "meaning": "spiral tightens"
+   },
+   {
+    "kind": "band",
+    "meaning": "diagonal grey band = noise/distance opening between the Pets"
+   }
+  ]
+ },
+ {
+  "n": 29,
+  "frame": "S07>S08 i2 \u2014 Band darkens between them",
+  "nodeId": "298:1232",
+  "panelNodeId": "298:1185",
+  "screenshot": "storyboard/29-s07tos08-i2-band-darkens-between-them.png",
+  "beat": "blackhole",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "298:1214",
+   "x": 72.0,
+   "y": 72.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 576.0,
+    "y": 306.0,
+    "size": 576.0
+   }
+  },
+  "other": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "298:1186",
+   "x": 244.8,
+   "y": 234.0,
+   "size": 72.0,
+   "frame1440": {
+    "x": 1123.2,
+    "y": 810.0,
+    "size": 288.0
+   }
+  },
+  "background": {
+   "videoNode": "59:8730",
+   "videoNodeName": "connection-rej [mis-named; holds the Connection video]",
+   "poster": "backgrounds/scene-3-connection-video-poster.png",
+   "file": "backgrounds/blackhole.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "band",
+    "meaning": "band darkens between the Pets = separation, drift 6 px/s"
+   }
+  ]
+ },
+ {
+  "n": 30,
+  "frame": "S08 \u2014 Separated by a grey band",
+  "nodeId": "298:1278",
+  "panelNodeId": "298:1235",
+  "screenshot": "storyboard/30-s08-separated-by-a-grey-band.png",
+  "beat": "blackhole",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "298:1238",
+   "x": 72.0,
+   "y": 72.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 576.0,
+    "y": 306.0,
+    "size": 576.0
+   }
+  },
+  "other": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "298:1256",
+   "x": 252.0,
+   "y": 234.0,
+   "size": 72.0,
+   "frame1440": {
+    "x": 1152.0,
+    "y": 810.0,
+    "size": 288.0
+   }
+  },
+  "background": {
+   "videoNode": "59:8730",
+   "videoNodeName": "connection-rej [mis-named; holds the Connection video]",
+   "poster": "backgrounds/scene-3-connection-video-poster.png",
+   "file": "backgrounds/blackhole.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "spiral",
+    "meaning": "spiral around the big Pet"
+   },
+   {
+    "kind": "band",
+    "meaning": "grey band separating the two Pets"
+   }
+  ]
+ },
+ {
+  "n": 31,
+  "frame": "S08>S09 i1 \u2014 Band fades, small Pet leaves",
+  "nodeId": "298:1322",
+  "panelNodeId": "298:1283",
+  "screenshot": "storyboard/31-s08tos09-i1-band-fades-small-pet-leaves.png",
+  "beat": "blackhole",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "298:1304",
+   "x": 90.0,
+   "y": 72.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 648.0,
+    "y": 306.0,
+    "size": 576.0
+   }
+  },
+  "other": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "298:1286",
+   "x": 295.2,
+   "y": 277.2,
+   "size": 57.6,
+   "frame1440": {
+    "x": 1296.0,
+    "y": 954.0,
+    "size": 230.4
+   }
+  },
+  "background": {
+   "videoNode": "59:8730",
+   "videoNodeName": "connection-rej [mis-named; holds the Connection video]",
+   "poster": "backgrounds/scene-3-connection-video-poster.png",
+   "file": "backgrounds/blackhole.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "spiral",
+    "meaning": "spiral fading, thin"
+   },
+   {
+    "kind": "fade",
+    "meaning": "small Pet drifts out of frame faster than it entered"
+   }
+  ]
+ },
+ {
+  "n": 32,
+  "frame": "S09 \u2014 Pet alone",
+  "nodeId": "298:1353",
+  "panelNodeId": "298:1326",
+  "screenshot": "storyboard/32-s09-pet-alone.png",
+  "beat": "overthinking",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "298:1335",
+   "x": 90.0,
+   "y": 72.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 648.0,
+    "y": 306.0,
+    "size": 576.0
+   }
+  },
+  "background": {
+   "videoNode": "59:8729",
+   "videoNodeName": "unceartantity",
+   "poster": "backgrounds/scene-4-uncertainty-video-poster.png",
+   "file": "backgrounds/overthinking.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "curve",
+    "meaning": "short grey residual curve bottom left = trace left by the departed other"
+   }
+  ]
+ },
+ {
+  "n": 33,
+  "frame": "S09>S10 i1 \u2014 Light edge begins to scatter",
+  "nodeId": "298:1390",
+  "panelNodeId": "298:1357",
+  "screenshot": "storyboard/33-s09tos10-i1-light-edge-begins-to-scatter.png",
+  "beat": "overthinking",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "298:1370",
+   "x": 108.0,
+   "y": 108.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 720.0,
+    "y": 450.0,
+    "size": 576.0
+   }
+  },
+  "background": {
+   "videoNode": "59:8729",
+   "videoNodeName": "unceartantity",
+   "poster": "backgrounds/scene-4-uncertainty-video-poster.png",
+   "file": "backgrounds/overthinking.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "polygon",
+    "meaning": "faint white octagon around the Pet = light edge beginning to scatter"
+   },
+   {
+    "kind": "gradient",
+    "meaning": "faint violet bokeh in the corners"
+   }
+  ]
+ },
+ {
+  "n": 34,
+  "frame": "S09>S10 i2 \u2014 Spikes emerge, bokeh multiplies",
+  "nodeId": "298:1433",
+  "panelNodeId": "298:1394",
+  "screenshot": "storyboard/34-s09tos10-i2-spikes-emerge-bokeh-multiplies.png",
+  "beat": "overthinking",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "298:1413",
+   "x": 108.0,
+   "y": 108.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 720.0,
+    "y": 450.0,
+    "size": 576.0
+   }
+  },
+  "background": {
+   "videoNode": "59:8729",
+   "videoNodeName": "unceartantity",
+   "poster": "backgrounds/scene-4-uncertainty-video-poster.png",
+   "file": "backgrounds/overthinking.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "polygon",
+    "meaning": "octagon sharpens into a diamond/star seed = spikes emerging, stagger 30 ms"
+   },
+   {
+    "kind": "gradient",
+    "meaning": "bokeh multiplies"
+   }
+  ]
+ },
+ {
+  "n": 35,
+  "frame": "S09>S10 i3 \u2014 Full star, light fully fragmented",
+  "nodeId": "298:1492",
+  "panelNodeId": "298:1436",
+  "screenshot": "storyboard/35-s09tos10-i3-full-star-light-fully-fragmented.png",
+  "beat": "overthinking",
+  "pet": {
+   "component": "agitated",
+   "mainComponentNodeId": "3:87",
+   "file": "characters/pet-agitated.svg",
+   "instanceNodeId": "298:1473",
+   "x": 108.0,
+   "y": 108.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 720.0,
+    "y": 450.0,
+    "size": 576.0
+   }
+  },
+  "other": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "298:1449",
+   "x": 284.4,
+   "y": 32.4,
+   "size": 43.2,
+   "frame1440": {
+    "x": 1224.0,
+    "y": -54.0,
+    "size": 172.8
+   }
+  },
+  "background": {
+   "videoNode": "59:8729",
+   "videoNodeName": "unceartantity",
+   "poster": "backgrounds/scene-4-uncertainty-video-poster.png",
+   "file": "backgrounds/overthinking.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "star",
+    "meaning": "red star Pet with orange rim = full star (agitated), light fully fragmented"
+   },
+   {
+    "kind": "gradient",
+    "meaning": "violet bokeh lights with small faces = light disturbances/other lights"
+   }
+  ]
+ },
+ {
+  "n": 36,
+  "frame": "S10 \u2014 Light crisis: star-spike Pet",
+  "nodeId": "298:1593",
+  "panelNodeId": "298:1495",
+  "screenshot": "storyboard/36-s10-light-crisis-star-spike-pet.png",
+  "beat": "overthinking",
+  "pet": {
+   "component": "agitated",
+   "mainComponentNodeId": "3:87",
+   "file": "characters/pet-agitated.svg",
+   "instanceNodeId": "298:1574",
+   "x": 108.0,
+   "y": 126.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 720.0,
+    "y": 522.0,
+    "size": 576.0
+   }
+  },
+  "others": [
+   {
+    "component": "neutral",
+    "mainComponentNodeId": "3:2",
+    "file": "characters/pet-neutral.svg",
+    "instanceNodeId": "298:1502",
+    "x": 14.4,
+    "y": 259.2,
+    "size": 57.6,
+    "frame1440": {
+     "x": 172.8,
+     "y": 882.0,
+     "size": 230.4
+    }
+   },
+   {
+    "component": "neutral",
+    "mainComponentNodeId": "3:2",
+    "file": "characters/pet-neutral.svg",
+    "instanceNodeId": "298:1526",
+    "x": 277.2,
+    "y": 43.2,
+    "size": 57.6,
+    "frame1440": {
+     "x": 1224.0,
+     "y": 18.0,
+     "size": 230.4
+    }
+   },
+   {
+    "component": "neutral",
+    "mainComponentNodeId": "3:2",
+    "file": "characters/pet-neutral.svg",
+    "instanceNodeId": "298:1550",
+    "x": 226.8,
+    "y": 280.8,
+    "size": 50.4,
+    "frame1440": {
+     "x": 1008.0,
+     "y": 954.0,
+     "size": 201.6
+    }
+   }
+  ],
+  "background": {
+   "videoNode": "59:8729",
+   "videoNodeName": "unceartantity",
+   "poster": "backgrounds/scene-4-uncertainty-video-poster.png",
+   "file": "backgrounds/overthinking.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "gradient",
+    "meaning": "several violet bokeh lights with faces around the star = light crisis and disorder; star shimmers 2 s loop under 1 Hz"
+   }
+  ],
+  "interaction": {
+   "kind": "drag",
+   "target": "disturbance lights around the star",
+   "x": null,
+   "y": null,
+   "note": "GlowLab brief: user tries to reorganise them (storyboard shows hold, shimmer only)"
+  }
+ },
+ {
+  "n": 37,
+  "frame": "S10>R01 i1 \u2014 Star recoils, swoosh forms",
+  "nodeId": "299:1523",
+  "panelNodeId": "299:1483",
+  "screenshot": "storyboard/37-s10tor01-i1-star-recoils-swoosh-forms.png",
+  "beat": "rejection",
+  "pet": {
+   "component": "agitated",
+   "mainComponentNodeId": "3:87",
+   "file": "characters/pet-agitated.svg",
+   "instanceNodeId": "299:1486",
+   "x": 21.6,
+   "y": 129.6,
+   "size": 136.8,
+   "frame1440": {
+    "x": 360.0,
+    "y": 522.0,
+    "size": 547.2
+   }
+  },
+  "other": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "299:1505",
+   "x": 208.8,
+   "y": 136.8,
+   "size": 86.4,
+   "frame1440": {
+    "x": 1008.0,
+    "y": 450.0,
+    "size": 345.6
+   }
+  },
+  "background": {
+   "videoNode": "59:8735",
+   "videoNodeName": "rejection",
+   "poster": "backgrounds/scene-5-rejection-video-poster.png",
+   "file": "backgrounds/rejection.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "arc",
+    "meaning": "grey thick arc from the star toward the Pet = swoosh forms as the star recoils"
+   }
+  ]
+ },
+ {
+  "n": 38,
+  "frame": "R01 \u2014 Rejection: swoosh between Pets",
+  "nodeId": "299:1566",
+  "panelNodeId": "299:1526",
+  "screenshot": "storyboard/38-r01-rejection-swoosh-between-pets.png",
+  "beat": "rejection",
+  "pet": {
+   "component": "agitated",
+   "mainComponentNodeId": "3:87",
+   "file": "characters/pet-agitated.svg",
+   "instanceNodeId": "299:1529",
+   "x": 0.0,
+   "y": 126.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 288.0,
+    "y": 522.0,
+    "size": 576.0
+   }
+  },
+  "other": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "299:1548",
+   "x": 190.8,
+   "y": 136.8,
+   "size": 86.4,
+   "frame1440": {
+    "x": 936.0,
+    "y": 450.0,
+    "size": 345.6
+   }
+  },
+  "background": {
+   "videoNode": "59:8735",
+   "videoNodeName": "rejection",
+   "poster": "backgrounds/scene-5-rejection-video-poster.png",
+   "file": "backgrounds/rejection.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "arc",
+    "meaning": "grey arc between the Pets = rejection: removes the shared light"
+   }
+  ]
+ },
+ {
+  "n": 39,
+  "frame": "R01 i1 \u2014 Swoosh draws light from the Pet",
+  "nodeId": "299:1611",
+  "panelNodeId": "299:1571",
+  "screenshot": "storyboard/39-r01-i1-swoosh-draws-light-from-the-pet.png",
+  "beat": "rejection",
+  "pet": {
+   "component": "agitated",
+   "mainComponentNodeId": "3:87",
+   "file": "characters/pet-agitated.svg",
+   "instanceNodeId": "299:1574",
+   "x": 0.0,
+   "y": 126.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 288.0,
+    "y": 522.0,
+    "size": 576.0
+   }
+  },
+  "other": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "299:1593",
+   "x": 190.8,
+   "y": 136.8,
+   "size": 86.4,
+   "frame1440": {
+    "x": 936.0,
+    "y": 450.0,
+    "size": 345.6
+   }
+  },
+  "background": {
+   "videoNode": "59:8735",
+   "videoNodeName": "rejection",
+   "poster": "backgrounds/scene-5-rejection-video-poster.png",
+   "file": "backgrounds/rejection.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "arc",
+    "meaning": "arc brighter and longer = swoosh draws light from the Pet"
+   }
+  ]
+ },
+ {
+  "n": 40,
+  "frame": "R01 i2 \u2014 Light mostly gone",
+  "nodeId": "299:1659",
+  "panelNodeId": "299:1615",
+  "screenshot": "storyboard/40-r01-i2-light-mostly-gone.png",
+  "beat": "rejection",
+  "pet": {
+   "component": "agitated",
+   "mainComponentNodeId": "3:87",
+   "file": "characters/pet-agitated.svg",
+   "instanceNodeId": "299:1622",
+   "x": 0.0,
+   "y": 126.0,
+   "size": 144.0,
+   "frame1440": {
+    "x": 288.0,
+    "y": 522.0,
+    "size": 576.0
+   }
+  },
+  "other": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "299:1641",
+   "x": 190.8,
+   "y": 144.0,
+   "size": 86.4,
+   "frame1440": {
+    "x": 936.0,
+    "y": 478.8,
+    "size": 345.6
+   }
+  },
+  "background": {
+   "videoNode": "59:8735",
+   "videoNodeName": "rejection",
+   "poster": "backgrounds/scene-5-rejection-video-poster.png",
+   "file": "backgrounds/rejection.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "glow",
+    "meaning": "red glow on the star, other Pet dimmer = the light is mostly gone from the other"
+   }
+  ]
+ },
+ {
+  "n": 41,
+  "frame": "R01>R02 i1 \u2014 First cracks at the frame edge",
+  "nodeId": "299:1683",
+  "panelNodeId": "299:1662",
+  "screenshot": "storyboard/41-r01tor02-i1-first-cracks-at-the-frame-edge.png",
+  "beat": "rejection",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "299:1665",
+   "x": 144.0,
+   "y": 126.0,
+   "size": 72.0,
+   "frame1440": {
+    "x": 720.0,
+    "y": 378.0,
+    "size": 288.0
+   }
+  },
+  "background": {
+   "videoNode": "59:8735",
+   "videoNodeName": "rejection",
+   "poster": "backgrounds/scene-5-rejection-video-poster.png",
+   "file": "backgrounds/rejection.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "cracks",
+    "meaning": "thin white cracks at the upper right frame edge = first cracks, drawn in 240 ms with no flash"
+   }
+  ]
+ },
+ {
+  "n": 42,
+  "frame": "R02 \u2014 Screen cracking",
+  "nodeId": "299:1708",
+  "panelNodeId": "299:1687",
+  "screenshot": "storyboard/42-r02-screen-cracking.png",
+  "beat": "rejection",
+  "pet": {
+   "component": "rejected",
+   "mainComponentNodeId": "3:131",
+   "file": "characters/pet-rejected.svg",
+   "instanceNodeId": "299:1690",
+   "x": 126.0,
+   "y": 108.0,
+   "size": 72.0,
+   "frame1440": {
+    "x": 648.0,
+    "y": 306.0,
+    "size": 288.0
+   }
+  },
+  "background": {
+   "videoNode": "59:8735",
+   "videoNodeName": "rejection",
+   "poster": "backgrounds/scene-5-rejection-video-poster.png",
+   "file": "backgrounds/rejection.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "cracks",
+    "meaning": "12 white crack lines radiating from the triangle = screen cracking, propagate 400 ms stagger 40 ms"
+   }
+  ]
+ },
+ {
+  "n": 43,
+  "frame": "R02 i1 \u2014 Shards lift and refract",
+  "nodeId": "299:1735",
+  "panelNodeId": "299:1714",
+  "screenshot": "storyboard/43-r02-i1-shards-lift-and-refract.png",
+  "beat": "rejection",
+  "pet": {
+   "component": "rejected",
+   "mainComponentNodeId": "3:131",
+   "file": "characters/pet-rejected.svg",
+   "instanceNodeId": "299:1717",
+   "x": 129.6,
+   "y": 118.8,
+   "size": 64.8,
+   "frame1440": {
+    "x": 648.0,
+    "y": 334.8,
+    "size": 259.2
+   }
+  },
+  "background": {
+   "videoNode": "59:8735",
+   "videoNodeName": "rejection",
+   "poster": "backgrounds/scene-5-rejection-video-poster.png",
+   "file": "backgrounds/rejection.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "cracks",
+    "meaning": "16 crack lines, shards lift and refract"
+   }
+  ]
+ },
+ {
+  "n": 44,
+  "frame": "R02>R03 i1 \u2014 Shards fall away",
+  "nodeId": "299:1759",
+  "panelNodeId": "299:1738",
+  "screenshot": "storyboard/44-r02tor03-i1-shards-fall-away.png",
+  "beat": "darkness",
+  "pet": {
+   "component": "rejected",
+   "mainComponentNodeId": "3:131",
+   "file": "characters/pet-rejected.svg",
+   "instanceNodeId": "299:1741",
+   "x": 162.0,
+   "y": 162.0,
+   "size": 36.0,
+   "frame1440": {
+    "x": 720.0,
+    "y": 450.0,
+    "size": 144.0
+   }
+  },
+  "background": {
+   "videoNode": null,
+   "videoNodeName": null,
+   "poster": null,
+   "file": null,
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "cracks",
+    "meaning": "grey cracks drooping downward = shards fall away"
+   }
+  ]
+ },
+ {
+  "n": 45,
+  "frame": "R02>R03 i2 \u2014 Only a point of light remains",
+  "nodeId": "299:1771",
+  "panelNodeId": "299:1762",
+  "screenshot": "storyboard/45-r02tor03-i2-only-a-point-of-light-remains.png",
+  "beat": "darkness",
+  "pet": null,
+  "background": {
+   "videoNode": null,
+   "videoNodeName": null,
+   "poster": null,
+   "file": null,
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "point",
+    "meaning": "white teardrop point of light with soft halo = only a point of light remains"
+   }
+  ]
+ },
+ {
+  "n": 46,
+  "frame": "R03 \u2014 Everything turns off",
+  "nodeId": "299:1783",
+  "panelNodeId": "299:1774",
+  "screenshot": "storyboard/46-r03-everything-turns-off.png",
+  "beat": "darkness",
+  "pet": null,
+  "background": {
+   "videoNode": null,
+   "videoNodeName": null,
+   "poster": null,
+   "file": null,
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "point",
+    "meaning": "smaller teardrop = everything turns off, hold 1200 ms"
+   }
+  ]
+ },
+ {
+  "n": 47,
+  "frame": "R03>R04 i1 \u2014 Point of light pulses once, halo hints",
+  "nodeId": "300:1717",
+  "panelNodeId": "300:1706",
+  "screenshot": "storyboard/47-r03tor04-i1-point-of-light-pulses-once-halo-hints.png",
+  "beat": "darkness",
+  "pet": null,
+  "background": {
+   "videoNode": null,
+   "videoNodeName": null,
+   "poster": null,
+   "file": null,
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "ring",
+    "meaning": "thin circle around the point = halo hint, point pulses once (<= 1 Hz)"
+   }
+  ]
+ },
+ {
+  "n": 48,
+  "frame": "R04 \u2014 Withdrawal: small angular Pet in a halo",
+  "nodeId": "300:1743",
+  "panelNodeId": "300:1720",
+  "screenshot": "storyboard/48-r04-withdrawal-small-angular-pet-in-a-halo.png",
+  "beat": "withdrawal",
+  "pet": {
+   "component": "withdrawn",
+   "mainComponentNodeId": "3:150",
+   "file": "characters/pet-withdrawn.svg",
+   "instanceNodeId": "300:1723",
+   "x": 140.4,
+   "y": 140.4,
+   "size": 79.2,
+   "frame1440": {
+    "x": 720.0,
+    "y": 450.0,
+    "size": 316.8
+   }
+  },
+  "background": {
+   "videoNode": "59:8734",
+   "videoNodeName": "withdrawn",
+   "poster": "backgrounds/scene-6-withdrawal-video-poster.png",
+   "file": "backgrounds/withdrawal.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "circle",
+    "meaning": "large thin circle with radial dim gradient = halo of the withdrawn Pet; bars beside eyes (A5)"
+   }
+  ]
+ },
+ {
+  "n": 49,
+  "frame": "R04 i1 \u2014 Slow hold, narrowest",
+  "nodeId": "300:1771",
+  "panelNodeId": "300:1748",
+  "screenshot": "storyboard/49-r04-i1-slow-hold-narrowest.png",
+  "beat": "withdrawal",
+  "pet": {
+   "component": "withdrawn",
+   "mainComponentNodeId": "3:150",
+   "file": "characters/pet-withdrawn.svg",
+   "instanceNodeId": "300:1751",
+   "x": 144.0,
+   "y": 144.0,
+   "size": 72.0,
+   "frame1440": {
+    "x": 720.0,
+    "y": 450.0,
+    "size": 288.0
+   }
+  },
+  "background": {
+   "videoNode": "59:8734",
+   "videoNodeName": "withdrawn",
+   "poster": "backgrounds/scene-6-withdrawal-video-poster.png",
+   "file": "backgrounds/withdrawal.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "circle",
+    "meaning": "halo narrowest = slow hold, 2400 ms"
+   }
+  ],
+  "interaction": {
+   "kind": "hold",
+   "target": "withdrawn Pet",
+   "x": 180.0,
+   "y": 180.0,
+   "note": "slow hold, halo narrowest"
+  }
+ },
+ {
+  "n": 50,
+  "frame": "R04>P01 i1 \u2014 Halo rekindles from inside",
+  "nodeId": "300:1806",
+  "panelNodeId": "300:1777",
+  "screenshot": "storyboard/50-r04top01-i1-halo-rekindles-from-inside.png",
+  "beat": "withdrawal",
+  "pet": {
+   "component": "withdrawn",
+   "mainComponentNodeId": "3:150",
+   "file": "characters/pet-withdrawn.svg",
+   "instanceNodeId": "300:1786",
+   "x": 140.4,
+   "y": 140.4,
+   "size": 79.2,
+   "frame1440": {
+    "x": 720.0,
+    "y": 450.0,
+    "size": 316.8
+   }
+  },
+  "background": {
+   "videoNode": "59:8734",
+   "videoNodeName": "withdrawn",
+   "poster": "backgrounds/scene-6-withdrawal-video-poster.png",
+   "file": "backgrounds/withdrawal.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "gradient",
+    "meaning": "halo brightens from the inside = light rekindles from inside (900 ms, slower than rejection)"
+   }
+  ]
+ },
+ {
+  "n": 51,
+  "frame": "R04>P01 i2 \u2014 Outer organic ring forms",
+  "nodeId": "300:1832",
+  "panelNodeId": "300:1809",
+  "screenshot": "storyboard/51-r04top01-i2-outer-organic-ring-forms.png",
+  "beat": "withdrawal",
+  "pet": {
+   "component": "withdrawn",
+   "mainComponentNodeId": "3:150",
+   "file": "characters/pet-withdrawn.svg",
+   "instanceNodeId": "300:1814",
+   "x": 136.8,
+   "y": 136.8,
+   "size": 86.4,
+   "frame1440": {
+    "x": 720.0,
+    "y": 450.0,
+    "size": 345.6
+   }
+  },
+  "background": {
+   "videoNode": "59:8734",
+   "videoNodeName": "withdrawn",
+   "poster": "backgrounds/scene-6-withdrawal-video-poster.png",
+   "file": "backgrounds/withdrawal.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "ring",
+    "meaning": "organic irregular ring being drawn outside the halo = outer ring forms, path draw 800 ms"
+   }
+  ]
+ },
+ {
+  "n": 52,
+  "frame": "P01 \u2014 Help refind your light",
+  "nodeId": "300:1864",
+  "panelNodeId": "300:1835",
+  "screenshot": "storyboard/52-p01-help-refind-your-light.png",
+  "beat": "withdrawal",
+  "pet": {
+   "component": "withdrawn",
+   "mainComponentNodeId": "3:150",
+   "file": "characters/pet-withdrawn.svg",
+   "instanceNodeId": "300:1846",
+   "x": 136.8,
+   "y": 136.8,
+   "size": 86.4,
+   "frame1440": {
+    "x": 720.0,
+    "y": 450.0,
+    "size": 345.6
+   }
+  },
+  "background": {
+   "videoNode": "59:8734",
+   "videoNodeName": "withdrawn",
+   "poster": "backgrounds/scene-6-withdrawal-video-poster.png",
+   "file": "backgrounds/withdrawal.mp4",
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "ring",
+    "meaning": "complete irregular outer ring + inner circle = own light refound; hold, glow 0.7"
+   }
+  ],
+  "interaction": {
+   "kind": "hold",
+   "target": "withdrawn Pet",
+   "x": 180.0,
+   "y": 180.0,
+   "note": "hold, glow 0.7: help to refind your light"
+  }
+ },
+ {
+  "n": 53,
+  "frame": "P01>P02 i1 \u2014 Light gathers upward",
+  "nodeId": "300:1891",
+  "panelNodeId": "300:1868",
+  "screenshot": "storyboard/53-p01top02-i1-light-gathers-upward.png",
+  "beat": "reflection",
+  "pet": {
+   "component": "neutral",
+   "mainComponentNodeId": "3:2",
+   "file": "characters/pet-neutral.svg",
+   "instanceNodeId": "300:1873",
+   "x": 151.2,
+   "y": 115.2,
+   "size": 57.6,
+   "frame1440": {
+    "x": 720.0,
+    "y": 306.0,
+    "size": 230.4
+   }
+  },
+  "background": {
+   "videoNode": null,
+   "videoNodeName": null,
+   "poster": null,
+   "file": null,
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "line",
+    "meaning": "vertical line from the top edge = light gathers upward"
+   },
+   {
+    "kind": "circle",
+    "meaning": "small Pet in a ring at the lower middle"
+   }
+  ]
+ },
+ {
+  "n": 54,
+  "frame": "P01>P02 i2 \u2014 Ray descends",
+  "nodeId": "300:1899",
+  "panelNodeId": "300:1894",
+  "screenshot": "storyboard/54-p01top02-i2-ray-descends.png",
+  "beat": "reflection",
+  "pet": null,
+  "background": {
+   "videoNode": null,
+   "videoNodeName": null,
+   "poster": null,
+   "file": null,
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "line",
+    "meaning": "ray descends from the top edge, tick on the left edge = ray draws in 700 ms"
+   }
+  ]
+ },
+ {
+  "n": 55,
+  "frame": "P02 \u2014 Ray and a choice",
+  "nodeId": "300:1907",
+  "panelNodeId": "300:1902",
+  "screenshot": "storyboard/55-p02-ray-and-a-choice.png",
+  "beat": "reflection",
+  "pet": null,
+  "background": {
+   "videoNode": null,
+   "videoNodeName": null,
+   "poster": null,
+   "file": null,
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "ray",
+    "meaning": "ray with a hook at its tip = ray leading to a choice; two 44 px targets"
+   }
+  ],
+  "interaction": {
+   "kind": "tap",
+   "target": "choice targets 44 px each",
+   "x": null,
+   "y": null,
+   "note": "yes right, no left (assumed, A6)"
+  }
+ },
+ {
+  "n": 56,
+  "frame": "P02 i1 \u2014 Choice: yes (preview)",
+  "nodeId": "300:1922",
+  "panelNodeId": "300:1913",
+  "screenshot": "storyboard/56-p02-i1-choice-yes-preview.png",
+  "beat": "reflection",
+  "pet": null,
+  "background": {
+   "videoNode": null,
+   "videoNodeName": null,
+   "poster": null,
+   "file": null,
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "ray",
+    "meaning": "full-length vertical ray"
+   },
+   {
+    "kind": "targets",
+    "meaning": "yes target (right, bright) and no target (left, dim)"
+   }
+  ],
+  "interaction": {
+   "kind": "tap",
+   "target": "yes target",
+   "x": 266.0,
+   "y": 288.0,
+   "note": "Tip cue / on=yes; 44 px"
+  }
+ },
+ {
+  "n": 57,
+  "frame": "P02 i2 \u2014 Choice: no (preview)",
+  "nodeId": "300:1935",
+  "panelNodeId": "300:1926",
+  "screenshot": "storyboard/57-p02-i2-choice-no-preview.png",
+  "beat": "reflection",
+  "pet": null,
+  "background": {
+   "videoNode": null,
+   "videoNodeName": null,
+   "poster": null,
+   "file": null,
+   "videoAvailable": false
+  },
+  "schematic": [
+   {
+    "kind": "ray",
+    "meaning": "shorter dimmer ray"
+   },
+   {
+    "kind": "targets",
+    "meaning": "no target (left, bright) and yes target (right, dim)"
+   }
+  ],
+  "interaction": {
+   "kind": "tap",
+   "target": "no target",
+   "x": 108.0,
+   "y": 288.0,
+   "note": "Tip cue / on=no; 44 px; assumed: loop to S01 (storyboard) -- narrative brief says peaceful ending"
+  }
+ }
+]
