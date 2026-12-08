@@ -45,7 +45,8 @@ describe('relational light per beat', () => {
   })
   it('individual fades in Darkness and returns in Withdrawal', () => {
     expect(endState('darkness').individual).toBeLessThanOrEqual(0.05)
-    expect(endState('withdrawal').individual).toBe(1)
+    expect(startState('withdrawal').individual).toBeLessThanOrEqual(0.05)
+    expect(endState('reflection').individual).toBe(1)
   })
   it('the NO branch never inherits the YES branch light', () => {
     expect(startState('ending-peaceful').shared).toBe(0)

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { HintChevron, OtherFigure, Pet, RopeTrail, TouchRing, useDraggableBody, type CharacterHandle, type OtherState, type PetState } from '../../characters'
 import { SCENE_META } from '../../data/journey'
@@ -8,6 +8,11 @@ import { subscribeKeys } from '../../engine/input'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
+import { useSceneBeats } from '../../narrative/useBeat'
+import { emitNarrative } from '../../narrative/events'
+import { RelationalAura } from '../kit'
+import { subscribeGesture } from '../../engine/input'
+import { relational } from '../../engine/relational'
 import { GlowDot, clamp01, damp, smooth, useHintDelay, useIntents, useRewindRef, useRewindState, useStageSync, useStepMachine, GlowLayer, Ripples, Thread, dbgB, type Intent, type QuadState, type Timer, type ThreadState } from '../kit'
 
 const meta = SCENE_META[4]
@@ -22,17 +27,26 @@ const meta = SCENE_META[4]
  * frays as they part) and a warm light on the Pet. Letting go makes the Pet recoil and a cool ring answers;
  * the warm light cools as the distance grows. Releasing early (or letting go before the pull) is "you stop reaching".
  */
-type Step = 'start' | 'acting' | 'alt' | 'consequence'
+type Step = 'start' | 'acting' | 'alt' | 'consequence' | 'dark'
+/**
+ * Storyboard beats: REJECTION (the steps above: one last approach, the other withdraws on its own, the shared accent
+ * disappears, the environment fractures, the Pet becomes the sad triangle) then DARKNESS (`dark`): the light fades, only a
+ * faint gradient inside the triangle stays, and a hold on the triangle (discoverable, 1.2 s, an accumulating ring) lights the
+ * way into Withdrawal. Nothing here implies that persistence could force reciprocity: the other leaves by itself.
+ * INTEGRATE(optics): fracture (cracks, shards) and fade-to-dark; until then the field dims and the dissolve carries the hand-over.
+ */
+const HOLD_S = 1.2
+const HOLD_R = 150
 
-const STAGE: Record<Step, StageVariant> = { start: 'start', acting: 'acting', alt: 'alt', consequence: 'consequence' }
-const TIMERS: Partial<Record<Step, Timer<Step>>> = { start: [8, 'alt'], acting: [1.2, 'consequence'], alt: [1.5, 'consequence'], consequence: [2.5, 'done'] }
+const STAGE: Record<Step, StageVariant> = { start: 'start', acting: 'acting', alt: 'alt', consequence: 'consequence', dark: 'consequence' }
+const TIMERS: Partial<Record<Step, Timer<Step>>> = { start: [8, 'alt'], acting: [1.2, 'consequence'], alt: [1.5, 'consequence'], consequence: [3, 'dark'] }
 
 /** Figma px centres (frame top-left + half size from scenes.json). */
-const PET_AT: Record<Step, [number, number]> = { start: [504, 359], acting: [648, 319], alt: [504, 359], consequence: [648, 350] }
-const OTHER_AT: Record<Step, [number, number]> = { start: [864, 313], acting: [979, 239], alt: [945, 285], consequence: [1040, 215] }
-const PET: Record<Step, PetState> = { start: 'neutral', acting: 'curious', alt: 'neutral', consequence: 'rejected' }
-const OTHER: Record<Step, OtherState> = { start: 'present', acting: 'turning-away', alt: 'turning-away', consequence: 'turning-away' }
-const OTHER_OPACITY: Record<Step, number> = { start: 1, acting: 0.75, alt: 0.8, consequence: 0 }
+const PET_AT: Record<Step, [number, number]> = { start: [504, 359], acting: [648, 319], alt: [504, 359], consequence: [648, 350], dark: [720, 450] }
+const OTHER_AT: Record<Step, [number, number]> = { start: [864, 313], acting: [979, 239], alt: [945, 285], consequence: [1040, 215], dark: [1040, 215] }
+const PET: Record<Step, PetState> = { start: 'agitated', acting: 'agitated', alt: 'agitated', consequence: 'rejected', dark: 'rejected' }
+const OTHER: Record<Step, OtherState> = { start: 'present', acting: 'turning-away', alt: 'turning-away', consequence: 'turning-away', dark: 'turning-away' }
+const OTHER_OPACITY: Record<Step, number> = { start: 1, acting: 0.75, alt: 0.8, consequence: 0, dark: 0 }
 
 function Rejection(_props: SceneProps) {
   const api = useScene(5)
@@ -56,8 +70,18 @@ function Rejection(_props: SceneProps) {
     () => pulse.current,
     (v) => (pulse.current = v),
   )
-  const m = useStepMachine<Step>({ initial: 'start', timers: TIMERS, onDone: complete, paused, gate: (s) => (s === 'start' ? !world.isDragging : s === 'acting' ? !((world.isDragging || tug.current.keyHeld) && tug.current.holdT < 6) : true) })
+  const fin = useRef(false)
+  const finish = () => {
+    if (fin.current) return
+    fin.current = true
+    complete()
+    api.transition('hold-bloom', 600)
+  }
+  const dark = useRef({ p: 0, holding: false, started: false, idle: 0, cue: false })
+  const [cue, setCue] = useState(false)
+  const m = useStepMachine<Step>({ initial: 'start', timers: TIMERS, onDone: finish, paused, gate: (s) => (s === 'start' ? !world.isDragging : s === 'acting' ? !((world.isDragging || tug.current.keyHeld) && tug.current.holdT < 6) : true) })
   const { step, stepRef, go, touch, done, time } = m
+  useSceneBeats(5, step === 'dark' ? 'darkness' : 'rejection')
   useStageSync(api, step, (s) => STAGE[s], meta.narrative)
 
   // the violet figure keeps its distance: repulsion that grows as the Pet closes in
@@ -119,7 +143,63 @@ function Rejection(_props: SceneProps) {
     }
   })
 
-  useDraggableBody(world, pet, { radius: 130, onGrab: touch })
+  // DARKNESS: hold the triangle (pointer, touch or Space). The ring fills as you hold, keeps most of it if you let go.
+  useEffect(() => {
+    const D = dark.current
+    const press = () => {
+      if (stepRef.current !== 'dark' || D.holding || api.paused) return
+      D.holding = true
+      D.idle = 0
+      if (!D.started) {
+        D.started = true
+        emitNarrative({ type: 'hold-start', beat: 'darkness', target: 'darkness-triangle' })
+      }
+    }
+    const release = () => {
+      D.holding = false
+    }
+    const offG = subscribeGesture((e) => {
+      if (e.type === 'down' && Math.hypot(e.x - pet.pos.x, e.y - pet.pos.y) <= HOLD_R) press()
+      else if (e.type === 'up') release()
+    })
+    const offK = subscribeKeys((e) => {
+      if (e.key !== 'Space') return
+      if (e.type === 'down' && !e.repeat) press()
+      else if (e.type === 'up') release()
+    })
+    return () => {
+      offG()
+      offK()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pet])
+  useFrame((_, dt) => {
+    if (paused || world.rewinding || stepRef.current !== 'dark') return
+    const D = dark.current
+    // the environment and the Pet's light fade out; only a faint inner gradient stays
+    fieldState.dim = damp(fieldState.dim, 0.92, 1.4, dt)
+    fieldState.energy = damp(fieldState.energy, 0.04, 1.4, dt)
+    D.idle += dt
+    if (D.holding) {
+      D.p = Math.min(1, D.p + dt / HOLD_S)
+      emitNarrative({ type: 'hold-progress', beat: 'darkness', target: 'darkness-triangle', progress: D.p })
+      if (D.p >= 1 && !fin.current) {
+        emitNarrative({ type: 'hold-complete', beat: 'darkness', target: 'darkness-triangle' })
+        finish()
+      }
+    } else D.p = Math.max(0, D.p - dt * 0.25)
+    // the target is discoverable: after a quiet while a faint ring appears on the triangle; it vanishes once it has been used
+    const want = !D.started && D.idle > 3.5
+    if (want !== D.cue) {
+      D.cue = want
+      setCue(want)
+    }
+    // nobody holds for a long time: it goes on by itself (the dark does not trap anyone)
+    if (D.idle > 40 && !fin.current) finish()
+    dbgB('darkness', { p: D.p, holding: D.holding, idle: D.idle })
+  })
+
+  useDraggableBody(world, pet, { radius: 130, onGrab: touch, enabled: step !== 'dark' })
   useFrame((_, dt) => {
     if (paused || world.rewinding) return
     const T = tug.current
@@ -208,11 +288,30 @@ function Rejection(_props: SceneProps) {
     <>
       <GlowDot state={warm} renderOrder={3} />
       <GlowDot state={cool} color="#a9c7e8" renderOrder={3} />
-      <GlowLayer count={Ripples.CAPACITY} fill={(put) => ripples.draw(put)} renderOrder={4} />
+      <RelationalAura pet={() => pet.pos} other={() => other.pos} size={240} />
+      <GlowLayer
+        count={Ripples.CAPACITY + 40}
+        fill={(put) => {
+          ripples.draw(put)
+          if (stepRef.current === 'dark') {
+            const D = dark.current
+            // a faint inner gradient in the triangle, and the hold ring filling as the hold goes on
+            put(pet.pos.x, pet.pos.y + 6, 120, 0.1 + 0.25 * D.p + 0.2 * relational.individual, '#9fb4d6')
+            const n = 32
+            for (let i = 0; i < n; i++) {
+              const th = (i / n) * Math.PI * 2 - Math.PI / 2
+              const lit = i / n < D.p
+              put(pet.pos.x + Math.cos(th) * 120, pet.pos.y + Math.sin(th) * 120, lit ? 12 : 6, lit ? 0.85 : D.p > 0 ? 0.18 : 0, '#dbe6ff')
+            }
+          }
+        }}
+        renderOrder={4}
+      />
       <RopeTrail body={pet} />
       <Thread get={() => tether.current} capacity={10} color="#fff2d6" glow="#ffd9a0" renderOrder={7} />
       <Pet body={pet} size={192} state={PET[step]} handleRef={petRef} />
       <OtherFigure body={other} size={210} variant="other-rejects-pet" state={OTHER[step]} opacity={OTHER_OPACITY[step]} ease={step === 'consequence' ? 2.4 : 5} />
+      {cue && step === 'dark' && <TouchRing x={pet.pos.x} y={pet.pos.y} size={250} opacity={0.45} pulse faded />}
       {hint && <HintChevron x={pet.pos.x + 150} y={pet.pos.y} size={44} />}
       {hint && <TouchRing x={pet.pos.x} y={pet.pos.y} size={190} />}
     </>

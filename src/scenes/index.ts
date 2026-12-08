@@ -6,7 +6,8 @@ import type { SceneModule, SceneProps } from './types'
  * metadata needed by the DOM UI lives in data/journey.ts (SCENE_META), so nothing here is imported eagerly.
  */
 export const SCENE_LOADERS: Array<() => Promise<{ default: SceneModule }>> = [
-  () => import('./01-encounter'),
+  // Scene 1 (Encounter) is the crowd beat of the prologue (genesis world, node 1 replays it): no scene module of its own.
+  () => Promise.resolve({ default: { id: 1, title: 'Encounter', figmaScene: 0, minDwellMs: 0, Component: () => null } satisfies SceneModule }),
   () => import('./02-curiosity'),
   () => import('./03-connection'),
   () => import('./04-uncertainty'),
