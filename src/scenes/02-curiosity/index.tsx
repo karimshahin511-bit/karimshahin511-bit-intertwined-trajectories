@@ -49,7 +49,7 @@ const TIMERS: Partial<Record<Step, Timer<Step>>> = {
 /** The Other's first place in the storyboard (upper right of the frame), data-driven from storyboard.json. */
 const SB_OTHER = storyboardPlacement('curiosity', 'other')
 const HOME: Record<Step, { pet: [number, number]; other: [number, number] }> = {
-  rest: { pet: [440, 418], other: SB_OTHER ? [SB_OTHER.x + 20, SB_OTHER.y + 33] : [1100, 195] },
+  rest: { pet: [440, 418], other: SB_OTHER ? [SB_OTHER.x, SB_OTHER.y] : [1100, 195] },
   noticed: { pet: [440, 418], other: [1075, 210] },
   stay: { pet: [440, 418], other: [900, 270] },
   near: { pet: [640, 380], other: [1050, 215] },
