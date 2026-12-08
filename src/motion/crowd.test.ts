@@ -23,10 +23,12 @@ describe('Crowd simulation', () => {
     fast.start()
     slow.start()
     const a0 = fast.walkers.map((w) => w.a)
-    run(fast, 2, 1)
-    run(slow, 2, 0.07)
-    const df = fast.walkers.reduce((s, w, i) => s + (w.a - a0[i]), 0)
-    const ds = slow.walkers.reduce((s, w, i) => s + (w.a - a0[i]), 0)
+    run(fast, 0.4, 1)
+    run(slow, 0.4, 0.07)
+    // walkers near the end of the flow recycle; compare the ones that did not
+    const keep = (i: number) => a0[i] < 700
+    const df = fast.walkers.reduce((s, w, i) => s + (keep(i) ? w.a - a0[i] : 0), 0)
+    const ds = slow.walkers.reduce((s, w, i) => s + (keep(i) ? w.a - a0[i] : 0), 0)
     expect(ds / df).toBeCloseTo(0.07, 1)
   })
 
