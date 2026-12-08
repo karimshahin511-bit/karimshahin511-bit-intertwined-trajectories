@@ -71,6 +71,7 @@ Shared layers only; scenes untouched (they call the same `Pet` / `Partner` / `Ot
 - CharacterMotion: Kuramoto breath / pulse / eye phases (coupling rises with proximity and connection state), squint, sigh, shear, area-preserving proximity deformation.
 - Reduced motion: flight is two held frames and a cut, no elastic overshoot; shape contour does not spring.
 - e2e: new `e2e/glowlab.spec.ts`; smoke genesis ends at 0d + Skip intro; scenes-06-10 checks the soul flight.
+- e2e result: 48 tests, 45 passed in the full run; the 3 failures (glowlab timeout, stale interaction-b genesis expectation, reveal flight slow under SwiftShader) were fixed and re-run green individually.
 
 ## Known issues
 - Scene 8 poster shows small pure-black blocks in the top corners under SwiftShader (software GL) only; present since the

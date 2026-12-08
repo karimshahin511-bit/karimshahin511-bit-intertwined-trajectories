@@ -188,7 +188,7 @@ test.describe('scenes 6-9 and the final reveal', () => {
     await expect.poll(async () => ((await flight())?.dist ?? 0) > 150, { timeout: 8_000 }).toBe(true)
     await page.mouse.move(720, 450)
     await page.mouse.down() // leaning in quickens the approach
-    await expect.poll(async () => (await flight())?.phase, { timeout: 12_000 }).toBe('dance')
+    await expect.poll(async () => (await flight())?.phase, { timeout: 40_000 }).toBe('dance')
     await page.mouse.up()
     expect((await flight())!.r).toBeGreaterThan(0.9)
     await page.waitForTimeout(2_500)

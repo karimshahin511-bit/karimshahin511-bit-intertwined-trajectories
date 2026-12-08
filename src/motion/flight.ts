@@ -65,7 +65,7 @@ export class SoulFlight {
       this.place()
       return this.state
     }
-    const h = Math.min(dt, 0.05)
+    const h = Math.min(dt, 0.25)
     this.elapsed += h
     this.u = Math.min(1, this.u + (h / this.o.duration) * (1 + 1.8 * Math.min(1, Math.max(0, reach))))
     // coupling rises as the souls come close (and a little more once they are in the approach)

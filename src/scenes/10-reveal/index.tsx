@@ -187,7 +187,7 @@ export function RevealWorld() {
       L.t = 0
     }
     if (!useJourney.getState().paused) L.t += dt
-    if (T.auto != null && L.t > T.auto && stepRef.current < 2) useReveal.getState().set(stepRef.current + 1)
+    if (T.auto != null && L.t > T.auto && stepRef.current < 2 && (stepRef.current > 0 || flight.u >= 1 || L.t > T.auto + 20)) useReveal.getState().set(stepRef.current + 1)
     const reduced = useJourney.getState().settings.reducedMotion
     let k = reduced ? 1 : 1 - Math.exp(-1.3 * dt)
     if (stepRef.current === 2 && L.t > 1.5) {

@@ -94,6 +94,8 @@ test.describe('interaction B: genesis and scenes 5-10', () => {
     await page.mouse.down()
     await page.mouse.move(720, 560, { steps: 8 })
     await page.mouse.up()
+    await expect.poll(async () => (await dbg(page)).genesisStep, { timeout: 15_000 }).not.toBe('0c')
+    await page.keyboard.press('Escape') // skip intro
     await expect.poll(async () => (await dbg(page)).phase, { timeout: 30_000 }).toBe('graph')
     expect(errors, errors.join('\n')).toEqual([])
   })
