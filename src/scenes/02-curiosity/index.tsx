@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { HintChevron, OtherFigure, Pet, TouchRing, type OtherState, type PetState } from '../../characters'
+import { HintChevron, OtherFigure, Pet, RopeTrail, TouchRing, type OtherState, type PetState } from '../../characters'
 import { SCENE_META } from '../../data/journey'
 import { fieldState } from '../../engine/field'
 import { input } from '../../engine/input'
@@ -8,7 +8,12 @@ import { useBody, useField, usePhysics } from '../../physics'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
-import { GrabHalo, LiveAura, clamp01, useGrab, useHintDelay, useIntents, useRewindState, useStageSync, useStepMachine, type Intent, type Timer } from '../kit'
+import { PARTNER_LINE, GRAPH_NODES, fractionAlong } from '../../graph/data'
+import { fitToRect, followLag, leaderProgress, makeSampler, slicePolyline } from '../../narrative/trajectory'
+import { useSceneBeats } from '../../narrative/useBeat'
+import { compose } from '../../narrative/compose'
+import { relational } from '../../engine/relational'
+import { RelationalAura, GrabHalo, LiveAura, clamp01, useGrab, useHintDelay, useIntents, useRewindState, useStageSync, useStepMachine, type Intent, type Timer } from '../kit'
 
 const meta = SCENE_META[1]
 
@@ -16,21 +21,28 @@ const meta = SCENE_META[1]
  * Scene 2 · Curiosity (Figma "Scene 3"). Approach, stay, or step back.
  * Steps (scenes.json): rest -> noticed -> stay | near -> met | (near + approach again) rushed -> wary | back -> followed.
  * Slow approach is met by the Other; rushing makes it draw back to keep its own light.
+ * Storyboard beats: CURIOSITY (every step above; the accent of the other's colour appears around the Pet's aura and stays)
+ * then FOLLOWING (`follow`): the Other moves off along an irregular authored line and the Pet follows it; after ~5.5 s they
+ * catch up and the story moves on to Connection. Every route through Curiosity ends in `follow`.
  */
-type Step = 'rest' | 'noticed' | 'stay' | 'near' | 'met' | 'rushed' | 'wary' | 'back' | 'followed'
+type Step = 'rest' | 'noticed' | 'stay' | 'near' | 'met' | 'rushed' | 'wary' | 'back' | 'followed' | 'follow'
+/** Seconds the Pet takes to catch the Other (the storyboard says ~5-6 s) and the whole follow step. */
+const CATCH_UP_S = 5.5
+const FOLLOW_S = 6.4
 
-const STAGE: Record<Step, StageVariant> = { rest: 'start', noticed: 'start', stay: 'consequence', near: 'acting', met: 'consequence', rushed: 'acting', wary: 'consequence', back: 'alt', followed: 'consequence' }
+const STAGE: Record<Step, StageVariant> = { rest: 'start', noticed: 'start', stay: 'consequence', near: 'acting', met: 'consequence', rushed: 'acting', wary: 'consequence', back: 'alt', followed: 'consequence', follow: 'acting' }
 
 const TIMERS: Partial<Record<Step, Timer<Step>>> = {
   rest: [4, 'noticed'],
   noticed: [5, 'stay'],
-  stay: [6, 'done'],
+  stay: [6, 'follow'],
   near: [2.5, 'met'],
-  met: [3, 'done'],
+  met: [3, 'follow'],
   rushed: [2, 'wary'],
-  wary: [3, 'done'],
+  wary: [3, 'follow'],
   back: [1.5, 'followed'],
-  followed: [3, 'done'],
+  followed: [3, 'follow'],
+  follow: [FOLLOW_S, 'done'],
 }
 
 /** Figma-px centres per step. */
@@ -44,10 +56,11 @@ const HOME: Record<Step, { pet: [number, number]; other: [number, number] }> = {
   wary: { pet: [690, 385], other: [1300, 105] },
   back: { pet: [300, 440], other: [1100, 195] },
   followed: { pet: [300, 440], other: [830, 300] },
+  follow: { pet: [440, 418], other: [900, 270] },
 }
 
-const PET: Record<Step, PetState> = { rest: 'neutral', noticed: 'curious', stay: 'curious', near: 'curious', met: 'connected', rushed: 'uncertain', wary: 'uncertain', back: 'uncertain', followed: 'curious' }
-const OTHER: Record<Step, OtherState> = { rest: 'present', noticed: 'present', stay: 'present', near: 'present', met: 'present', rushed: 'turning-away', wary: 'turning-away', back: 'present', followed: 'present' }
+const PET: Record<Step, PetState> = { rest: 'neutral', noticed: 'curious', stay: 'curious', near: 'curious', met: 'connected', rushed: 'uncertain', wary: 'uncertain', back: 'uncertain', followed: 'curious', follow: 'curious' }
+const OTHER: Record<Step, OtherState> = { rest: 'present', noticed: 'present', stay: 'present', near: 'present', met: 'present', rushed: 'turning-away', wary: 'turning-away', back: 'present', followed: 'present', follow: 'present' }
 
 function Curiosity(_props: SceneProps) {
   const api = useScene(2)
