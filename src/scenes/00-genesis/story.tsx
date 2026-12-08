@@ -90,7 +90,7 @@ export function StoryLayer({ id }: { id: StoryId }) {
     lastP: { x: 0, y: 0 },
     advanceIn: -1,
     // time: each press is one day (the light cycles warm -> cool, the crowd runs faster, the Pet's orbit leaves a trail)
-    tm: { days: 0, ph: 0, phT: 0, phV: 0, dur: 1.3, lastDay: 0, auto: false, autoT: 0, blur: 0, speed: 1, amp: 0, fade: 1, trailN: 0, trailHead: 0, lx: 0, ly: 0, ended: false },
+    tm: { days: 0, ph: 0, phT: 0, phV: 0, dur: 1.3, lastDay: 0, auto: false, autoT: 0, blur: 0, speed: 1, amp: 0, fade: 1, trailN: 0, trailHead: 0, lx: 0, ly: 0, ended: false, enterAt: 0 },
   })
   const trail = useMemo(() => new GlowPoints(TRAIL_N, 0.5), [])
   const trailPts = useMemo(() => new Float32Array(TRAIL_N * 2), [])
@@ -126,7 +126,7 @@ export function StoryLayer({ id }: { id: StoryId }) {
     const day = () => {
       const c = S.current
       const T = c.tm
-      if (idRef.current !== 'time' || c.entered !== 'time' || c.t < 0.4 || T.blur > 0 || T.ended || useJourney.getState().paused) return
+      if (idRef.current !== 'time' || c.entered !== 'time' || performance.now() - T.enterAt < 400 || T.blur > 0 || T.ended || useJourney.getState().paused) return
       const now = performance.now()
       if (now - T.lastDay < 160) return
       T.lastDay = now
@@ -211,7 +211,7 @@ export function StoryLayer({ id }: { id: StoryId }) {
       if (cur === 'time') {
         c.ZlT = lnCrowd
         if (!crowd.spawnOn) crowd.start()
-        Object.assign(c.tm, { days: 0, ph: 0, phT: 0, phV: 0, dur: 1.3, lastDay: 0, auto: false, autoT: 0, blur: 0, speed: 1, amp: 0, fade: 1, trailN: 0, trailHead: 0, ended: false })
+        Object.assign(c.tm, { days: 0, ph: 0, phT: 0, phV: 0, dur: 1.3, lastDay: 0, auto: false, autoT: 0, blur: 0, speed: 1, amp: 0, fade: 1, trailN: 0, trailHead: 0, ended: false, enterAt: performance.now() })
         c.idle = 0
       }
     }

@@ -24,7 +24,7 @@ const R_BIG = 0.38 * BIG_PET
 export const useShape = create<{ shaped: boolean; anchor: number; grabbed: boolean }>()(() => ({ shaped: false, anchor: 0, grabbed: false }))
 
 /** Keyboard / DOM entry points (the Done button and the focusable editor call these). Set by the mounted ShapeLayer. */
-export const shapeBus: { confirm: () => void; cycle: (d: number) => void; nudge: (dx: number, dy: number) => void } = {
+export const shapeBus: { confirm: (at?: number) => void; cycle: (d: number) => void; nudge: (dx: number, dy: number) => void } = {
   confirm: () => undefined,
   cycle: () => undefined,
   nudge: () => undefined,
@@ -40,6 +40,9 @@ const SHAPED_AT = 0.5
  * (src/motion/contour.ts: area, stretch, bending, self-intersection, eyes inside) and springs back elastically when
  * released. The chosen outline is saved to the store and drawn by every later Pet.
  */
+/** Event timestamps from synthetic input may use another clock: fall back to now when it is not on the performance clock. */
+const sane = (t?: number) => (t != null && t > 0 && t <= performance.now() + 50 ? t : performance.now())
+
 export function ShapeLayer() {
   const contour = genesisShape.contour
   const handle = useRef<CharacterHandle>(null)
@@ -57,9 +60,9 @@ export function ShapeLayer() {
   useEffect(() => {
     const R = () => R_BIG * (drive.current.size / BIG_PET) / 0.38 * 0.38
     const toUnit = (x: number, y: number): [number, number] => [(x - drive.current.x) / R(), -(y - drive.current.y) / R()]
-    const confirm = () => {
+    const confirm = (at?: number) => {
       const c = s.current
-      if (c.confirmed || performance.now() - c.born < 700) return // the Enter that ended the flight must not confirm the shape
+      if (c.confirmed || sane(at) - c.born < 700) return // the Enter that ended the flight must not confirm the shape
       c.confirmed = true
       contour.release()
       contour.recenter()
@@ -117,7 +120,7 @@ export function ShapeLayer() {
           useShape.setState({ grabbed: false })
         } else if (!e.moved && contour.pulled > SHAPED_AT) {
           c.taps++
-          confirm()
+          confirm(e.t)
         }
       }
     })
@@ -129,7 +132,7 @@ export function ShapeLayer() {
       else if (k === 'ArrowRight') shapeBus.nudge(NUDGE, 0)
       else if (k === 'ArrowUp') shapeBus.nudge(0, NUDGE)
       else if (k === 'ArrowDown') shapeBus.nudge(0, -NUDGE)
-      else if (k === 'Enter' && !e.repeat) confirm()
+      else if (k === 'Enter' && !e.repeat) confirm(e.t)
       else if (k === 'Space' && !e.repeat) shapeBus.cycle(1) // Space also walks the anchors for one-handed players
     })
     return () => {

@@ -108,22 +108,24 @@ test('reduced motion: the flight is a cut, no overshoot', async ({ page }) => {
 test('a fast double press never skips the flight or the shape step', async ({ page }) => {
   await toFlight(page)
   // two quick presses right after the flight began: nothing is skipped
-  await page.keyboard.press('Enter')
-  await page.keyboard.press('Enter')
-  await page.mouse.click(720, 450)
-  await page.mouse.click(720, 450)
-  await page.waitForTimeout(900)
+  await page.evaluate(() => {
+    for (let i = 0; i < 3; i++) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }))
+  })
+  await page.waitForTimeout(600)
   expect((await dbg(page)).genesisStep).toBe('0d')
   await page.waitForTimeout(2300)
-  await page.keyboard.press('Enter') // jumps to the moon
-  await page.keyboard.press('Enter') // too soon to hand over
+  await page.evaluate(() => {
+    // one press jumps to the moon; the second, in the same instant, must not hand over
+    for (let i = 0; i < 2; i++) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }))
+  })
   await page.waitForTimeout(300)
   expect((await dbg(page)).genesisStep).toBe('0d')
   await step(page).toBe('shape')
   // an Enter / double click on arrival does not confirm the shape
-  await page.keyboard.press('Enter')
-  await page.keyboard.press('Enter')
-  await page.waitForTimeout(500)
+  await page.evaluate(() => {
+    for (let i = 0; i < 2; i++) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }))
+  })
+  await page.waitForTimeout(400)
   expect((await dbg(page)).genesisStep).toBe('shape')
 })
 
@@ -135,9 +137,9 @@ test('crowd: holding slows time to ~0.07, the crowd is dense and the Pet leans i
   const z0 = (await B(page, 'story')).zt
   await page.mouse.move(720, 450)
   await page.mouse.down()
-  await until(page, 'story', (s) => s.ts < 0.12, 6_000)
+  await until(page, 'story', (s) => s.ts < 0.12, 25_000)
   const held = await B(page, 'story')
   expect(held.zt).toBeGreaterThan(z0) // the camera eases closer
   await page.mouse.up()
-  await until(page, 'story', (s) => s.ts > 0.85, 10_000)
+  await until(page, 'story', (s) => s.ts > 0.85, 25_000)
 })

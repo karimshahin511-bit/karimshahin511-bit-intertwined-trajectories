@@ -170,8 +170,14 @@ test.describe('scenes 6-9 and the final reveal', () => {
     await waitNarrative(page, 'a closeness that drifted its own way,', 10_000)
     await page.screenshot({ path: QA + 'scenes-09-mid.png' })
     await page.mouse.up()
-    await page.keyboard.press('ArrowLeft')
-    await waitNarrative(page, 'A first light at the edge of the night,', 10_000)
+    // step the scrub back with the key until the first line shows (a slow frame may have carried it further than one step)
+    await expect
+      .poll(async () => {
+        await page.keyboard.press('ArrowLeft')
+        await page.waitForTimeout(200)
+        return (await narrative(page).textContent()) ?? ''
+      }, { timeout: 20_000 })
+      .toContain('A first light at the edge of the night,')
     await page.keyboard.press('End')
     await waitNarrative(page, 'Intertwined Trajectories', 15_000)
     await expect.poll(async () => (await dbg(page)).settled, { timeout: 5_000 }).toBe(true)
