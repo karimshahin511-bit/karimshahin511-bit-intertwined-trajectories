@@ -37,6 +37,8 @@ export function GraphScreen() {
   const target = useRef({ fx: 262, fy: 330, s: 1.5 })
   const headIdx = useRef(0)
   const sxView = useRef(0)
+  const grown = useRef(false)
+  const endTo = useRef({ pet: 1, partner: 1 })
 
   useEffect(() => {
     const next = nextSceneId(completed, choice)
@@ -54,8 +56,20 @@ export function GraphScreen() {
     p.ghost = 0.13
     // progressive reveal: the lines are drawn as far as the story has gone (chronological); the rest is a faint roadmap
     const done = completed.includes(9)
-    p.petEnd = done ? 1 : Math.min(1, fractionAlong(PET_LINE, head) + 0.004)
-    p.partnerEnd = done ? 1 : Math.min(1, fractionAlong(PARTNER_LINE, head) + 0.004)
+    // the trajectory GROWS to the new head: it starts from where the Pet stood before the scene just lived
+    const petTo = done ? 1 : Math.min(1, fractionAlong(PET_LINE, head) + 0.004)
+    const partnerTo = done ? 1 : Math.min(1, fractionAlong(PARTNER_LINE, head) + 0.004)
+    const last = completed[completed.length - 1]
+    if (!grown.current && last != null && last >= 1 && last <= 9) {
+      const from = GRAPH_NODES[last - 1]
+      p.petEnd = Math.min(petTo, fractionAlong(PET_LINE, from) + 0.004)
+      p.partnerEnd = Math.min(partnerTo, fractionAlong(PARTNER_LINE, from) + 0.004)
+    } else if (!grown.current) {
+      p.petEnd = petTo
+      p.partnerEnd = partnerTo
+    }
+    grown.current = true
+    endTo.current = { pet: petTo, partner: partnerTo }
     p.pet = { pt: { x: head.x, y: head.y }, opacity: 1 }
     if (n < 5) p.other = { pt: { x: head.x + 0.8, y: head.y }, opacity: 1, color: '#7a70d6', core: '#e5e0ff' }
     else if (n === 5) p.other = { pt: { x: head.x + 60, y: head.y + 27 }, opacity: 0.35, color: '#ffb559', core: '#fff2d6' }
@@ -171,6 +185,15 @@ export function GraphScreen() {
 
   useFrame((_, dt) => {
     const reduced = useJourney.getState().settings.reducedMotion
+    {
+      // the newly lived stretch is drawn along the line (about 2.5 s), never backwards
+      const p = params.current
+      const k = reduced ? 1 : 1 - Math.exp(-1.6 * Math.min(dt, 0.1))
+      p.petEnd += Math.max(0, endTo.current.pet - p.petEnd) * k
+      p.partnerEnd += Math.max(0, endTo.current.partner - p.partnerEnd) * k
+      if (p.petEnd > endTo.current.pet) p.petEnd = endTo.current.pet
+      if (p.partnerEnd > endTo.current.partner) p.partnerEnd = endTo.current.partner
+    }
     const focus = graphUi.focus
     const s = FRAME_SCALE * graphNav.zoom
     const headFy = GRAPH_NODES[headIdx.current].y

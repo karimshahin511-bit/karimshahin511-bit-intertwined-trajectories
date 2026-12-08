@@ -6,7 +6,7 @@ import { subscribeGesture, subscribeKeys, input } from '../engine/input'
 import { fieldState } from '../engine/field'
 import { emitNarrative, type TransitionKind } from '../narrative/events'
 import { currentBeat } from '../narrative/useBeat'
-import { afterScene } from '../narrative/flow'
+import { afterScene, LAST_ARC_SCENE } from '../narrative/flow'
 import { firstBeatOfScene } from '../narrative/storyboard'
 import { wallDt } from './kit/machine'
 
@@ -62,7 +62,7 @@ export function useScene(id: number): SceneApi {
           return
         }
         const after = afterScene(id)
-        emitNarrative({ type: 'transition', from: currentBeat(), to: typeof after === 'number' ? firstBeatOfScene(after) : after === 'graph' ? 'reflection' : null, kind })
+        emitNarrative({ type: 'transition', from: currentBeat(), to: typeof after === 'number' ? firstBeatOfScene(after) : after === 'graph' && id === LAST_ARC_SCENE ? 'reflection' : null, kind })
         j.nextScene()
       }
       timer.current = window.setTimeout(fire, reduced ? Math.min(delayMs, 400) : delayMs)

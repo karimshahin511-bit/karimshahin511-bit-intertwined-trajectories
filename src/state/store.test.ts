@@ -83,10 +83,11 @@ describe('journey store', () => {
     expect(st().settled).toBe(true)
   })
 
-  it('nextScene advances; Withdrawal leads to the Reflection (graph), the Ending to the reveal', () => {
+  it('nextScene returns to Graph World (the trajectory grows there); Withdrawal leads to the Reflection, the Ending to the reveal', () => {
     st().enterScene(2)
     st().nextScene()
-    expect(st().sceneId).toBe(3)
+    expect(st().phase).toBe('graph')
+    expect(st().sceneId).toBe(null)
     expect(st().completed).toContain(2)
     st().enterScene(6)
     st().nextScene()

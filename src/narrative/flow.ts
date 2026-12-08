@@ -12,11 +12,14 @@ export const LAST_ARC_SCENE = 6
 
 export type After = number | 'graph' | 'reveal'
 
-/** What follows scene `id` when it is finished. */
+/**
+ * What follows scene `id` when it is finished. Owner review (2026-12-08): after every scene the story returns to Graph
+ * World, where the Pet's trajectory grows by the stretch just lived; the next node (or the Reflection after Withdrawal)
+ * continues it. The last scene opens the reveal.
+ */
 export function afterScene(id: number): After {
-  if (id === LAST_ARC_SCENE) return 'graph'
   if (id >= 9) return 'reveal'
-  return id + 1
+  return 'graph'
 }
 
 export function nodeState(scene: number, completed: number[], choice: Choice): NodeState {

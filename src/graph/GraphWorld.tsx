@@ -10,6 +10,7 @@ import { DUST, GRAPH_NODES, NODE0_FRACTION, PARTNER_LINE, PET_LINE, REGIONS, REG
 import { GlowPoints } from './GlowPoints'
 import { graphView } from './view'
 import { CONTRIBUTIONS } from '../narrative/graphContrib'
+import { SCENE_AFFECT, arcFractions, displaceLine, type AffectStretch } from './affectLine'
 import { fractionAlong, GRAPH_NODES as NODES } from './data'
 
 export interface GraphParams {
@@ -186,6 +187,16 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
       }),
     [],
   )
+  // the lived stretches move with the emotion of their scene (affectLine.ts); buffers reused every frame
+  const moving = useMemo(() => {
+    const mk = (line: Pt[]) => {
+      const frac = arcFractions(line)
+      let len = 0
+      for (let i = 1; i < line.length; i++) len += Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y)
+      return { line, frac, len, out: line.map((p) => ({ ...p })), flipped: line.map((p) => ({ x: p.x, y: -p.y })), stretches: [] as AffectStretch[] }
+    }
+    return { pet: mk(PET_LINE), partner: mk(PARTNER_LINE) }
+  }, [])
   const dust = useMemo(() => new GlowPoints(DUST.length, 0.5), [])
   const halos = useMemo(() => new GlowPoints(GRAPH_NODES.length + 2 + SHAPE_PTS, 1), [])
   const cores = useMemo(() => new GlowPoints(GRAPH_NODES.length + 2 + SHAPE_PTS, 0.18), [])
@@ -261,6 +272,20 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
       m.uniforms.uStart.value = q.a
       // revealed progressively along the stretch as it fades in (chronological: the line fills as the beat is remembered)
       m.uniforms.uProgress.value = q.a + (q.b - q.a) * Math.min(1, q.alpha * 1.05)
+    }
+
+    // affective motion of the lived stretches (wave = joy, jump-shake-return = fear, still = neutral)
+    for (const [key, geo] of [['pet', petGeo], ['partner', partnerGeo]] as const) {
+      const M = moving[key]
+      M.stretches.length = 0
+      for (const q of contribs) if (q.c.line === key && q.alpha > 0.001) M.stretches.push({ a: q.a, b: q.b, affect: SCENE_AFFECT[q.c.scene] ?? 'neutral', amount: q.alpha, seed: q.c.scene * 0.37 })
+      if (!M.stretches.length && !reduced) continue
+      displaceLine(M.line, M.frac, M.len, M.stretches, t, reduced, M.out)
+      for (let i = 0; i < M.out.length; i++) {
+        M.flipped[i].x = M.out[i].x
+        M.flipped[i].y = -M.out[i].y
+      }
+      geo.setPoints(M.flipped)
     }
 
     // dust

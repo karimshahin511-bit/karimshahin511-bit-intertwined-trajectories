@@ -61,8 +61,8 @@ describe('relational light per beat', () => {
 })
 
 describe('flow', () => {
-  it('orders the scenes and sends Withdrawal to the Reflection', () => {
-    expect([2, 3, 4, 5, 6, 7, 8, 9].map(afterScene)).toEqual([3, 4, 5, 6, 'graph', 8, 9, 'reveal'])
+  it('returns to Graph World after every scene (the Reflection after Withdrawal) and the Ending to the reveal', () => {
+    expect([2, 3, 4, 5, 6, 7, 8, 9].map(afterScene)).toEqual(['graph', 'graph', 'graph', 'graph', 'graph', 'graph', 'graph', 'reveal'])
   })
   it('locks, offers and completes nodes', () => {
     expect(nodeState(1, [], null)).toBe('available')
