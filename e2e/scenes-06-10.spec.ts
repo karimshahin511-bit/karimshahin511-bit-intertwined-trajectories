@@ -174,7 +174,8 @@ test.describe('scenes 6-9 and the final reveal', () => {
     for (let i = 0; i < 9; i++) {
       const now = (await narrative(page).textContent()) ?? ''
       if (now.includes('A first light at the edge of the night,')) break
-      await page.keyboard.press('ArrowLeft')
+      // past the first moment back to the intro line: one step forward again (Right), otherwise step back (Left)
+      await page.keyboard.press(now.includes('Look back along the path.') ? 'ArrowRight' : 'ArrowLeft')
       await page.waitForFunction((t) => (document.querySelector('[data-testid=narrative]')?.textContent ?? '') !== t, now, { polling: 50, timeout: 20_000 })
     }
     await waitNarrative(page, 'A first light at the edge of the night,', 1_000)

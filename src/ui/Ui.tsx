@@ -154,10 +154,36 @@ function Reflection() {
   const reduced = useJourney((s) => s.settings.reducedMotion)
   const yes = useRef<HTMLButtonElement>(null)
   const no = useRef<HTMLButtonElement>(null)
+  // A key held from the scene before (Space held to restore the light in Withdrawal) must not answer the question: focus
+  // lands on Yes, and releasing that Space (or Enter auto-repeating) would click it. A click caused by a key that went
+  // down before the question appeared is ignored; fresh presses, pointer clicks and assistive-technology clicks count.
+  const carried = useRef(false)
   useEffect(() => {
     yes.current?.focus({ preventScroll: true })
+    const downSince = new Set<string>()
+    const flag = () => {
+      carried.current = true
+      window.setTimeout(() => (carried.current = false), 0) // the click it causes is dispatched right after this event
+    }
+    const onDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return
+      if (!e.repeat) downSince.add(e.key)
+      else if (!downSince.has(e.key)) flag()
+    }
+    const onUp = (e: KeyboardEvent) => {
+      if ((e.key === 'Enter' || e.key === ' ') && !downSince.has(e.key)) flag()
+      downSince.delete(e.key)
+    }
+    window.addEventListener('keydown', onDown, true)
+    window.addEventListener('keyup', onUp, true)
+    return () => {
+      window.removeEventListener('keydown', onDown, true)
+      window.removeEventListener('keyup', onUp, true)
+    }
   }, [])
-  const onYes = () => {
+  const fresh = (e: React.MouseEvent) => e.detail > 0 || !carried.current
+  const onYes = (e: React.MouseEvent) => {
+    if (!fresh(e)) return
     choose('yes')
     // the partner trajectory opens on the graph; a beat later the first partner scene begins
     window.setTimeout(() => {
@@ -185,7 +211,7 @@ function Reflection() {
         </Button>
         <Button
           ref={no}
-          onClick={() => choose('no')}
+          onClick={(e) => fresh(e) && choose('no')}
           data-testid="choice-no"
           onKeyDown={(e) => {
             if (e.key === 'ArrowLeft') {

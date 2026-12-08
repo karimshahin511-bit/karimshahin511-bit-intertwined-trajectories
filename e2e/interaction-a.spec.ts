@@ -146,7 +146,16 @@ test.describe('Graph World: direct manipulation', () => {
   test('a tap near a node (not exactly on it) still chooses it (sticky target)', async ({ page }) => {
     const errors: string[] = []
     await toGraph(page, errors)
-    const n = await centre(page, 'node-1')
+    // the camera glides to its resting place first (slowly on a slow machine): aim only once the node has stopped moving
+    let n = await centre(page, 'node-1')
+    await expect
+      .poll(async () => {
+        const m = await centre(page, 'node-1')
+        const still = Math.hypot(m.x - n.x, m.y - n.y) < 1
+        n = m
+        return still
+      }, { timeout: 30_000, intervals: [800] })
+      .toBe(true)
     // 52 px off the node centre: outside its 44 px button, inside its magnetic reach
     await page.mouse.move(n.x + 50, n.y + 18, { steps: 5 })
     await page.waitForTimeout(250)
@@ -177,8 +186,8 @@ test.describe('Rewind', () => {
     await shot(page, 'rewind-active')
     await page.keyboard.up('z')
     await expect(page.getByTestId('ui')).toHaveAttribute('data-rewinding', 'false')
-    // the future was discarded: still at rest, the other path can be tried
-    await page.waitForTimeout(400)
+    // the future was discarded: back at rest, the other path can be tried (rewind restores the rest step's own timer
+    // too, so on a slow machine its next step can follow within a frame: read it at release)
     expect(await nowSaying(page)).toMatch(/Something draws the Pet closer/)
     await page.keyboard.press('ArrowLeft')
     await said(page, /You step away/)

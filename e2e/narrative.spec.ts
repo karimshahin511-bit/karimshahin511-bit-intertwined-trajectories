@@ -107,7 +107,9 @@ test('Curiosity then Following: the accent appears, the Pet follows an irregular
   await page.keyboard.press('ArrowRight') // a slow approach
   await hasEvent(page, (e) => e.type === 'beat-enter' && e.beat === 'following', 60_000)
   expect((await dbg(page)).relational.accent).toBeGreaterThan(0.15) // the other's colour is around the Pet's aura
-  await until(page, 'following', (f) => f.caught > 0, 90_000)
+  // the follow runs on frame time (~6 s at full frame rate); under software GL that is minutes of wall time
+  test.setTimeout(420_000)
+  await until(page, 'following', (f) => f.caught > 0, 240_000)
   await sceneIs(page, 3)
   const ev = await events(page)
   expect(ev.some((e) => e.type === 'transition' && e.kind === 'catch-up')).toBe(true)
