@@ -10,6 +10,8 @@ import { GraphWorld, defaultGraphParams, type GraphParams } from '../../graph/Gr
 import { GRAPH_NODES, REGIONS } from '../../graph/data'
 import { graphView } from '../../graph/view'
 import { useJourney } from '../../state/store'
+import { beginBeat, endBeat } from '../../narrative/useBeat'
+import { RelationalAura } from '../kit'
 
 /** Final Reveal (Figma 9b Close, 9c Pullback, 9d Whole graph). */
 const smoothstep01 = (v: number) => {
@@ -41,6 +43,10 @@ const NODE_COLORS = ['#dbe6ff', '#dbe6ff', '#dbe6ff', '#dbe6ff', '#c9bdf2', '#a9
  */
 export function RevealWorld() {
   const step = useReveal((s) => s.step)
+  // the NO ending: the Pet alone with its recovered own light, no partner
+  const peaceful = useJourney((s) => s.choice) === 'no'
+  const peacefulRef = useRef(peaceful)
+  peacefulRef.current = peaceful
   const stepRef = useRef(step)
   stepRef.current = step
   const params = useRef<GraphParams>({ ...defaultGraphParams(), reached: [...REGIONS], next: null, completed: [1, 2, 3, 4, 5, 6, 7, 8, 9], nextScene: null })
@@ -63,6 +69,10 @@ export function RevealWorld() {
     pos: GRAPH_NODES.map(() => ({ x: 0, y: 0 })),
     flights: 0,
   })
+  useEffect(() => {
+    beginBeat(peaceful ? 'ending-peaceful' : 'ending-positive', false)
+    return () => endBeat(peaceful ? 'ending-peaceful' : 'ending-positive', true)
+  }, [peaceful])
   const flight = useMemo(() => new SoulFlight({ a: { x: 627, y: 454 }, b: { x: 811, y: 451 } }), [])
   const reach = useRef(0)
   const dPet = useRef({ x: 627, y: 760, size: 150, opacity: 1 })
@@ -187,7 +197,7 @@ export function RevealWorld() {
       L.t = 0
     }
     if (!useJourney.getState().paused) L.t += dt
-    if (T.auto != null && L.t > T.auto && stepRef.current < 2 && (stepRef.current > 0 || flight.u >= 1 || L.t > T.auto + 20)) useReveal.getState().set(stepRef.current + 1)
+    if (T.auto != null && L.t > T.auto && stepRef.current < 2 && (stepRef.current > 0 || peacefulRef.current || flight.u >= 1 || L.t > T.auto + 20)) useReveal.getState().set(stepRef.current + 1)
     const reduced = useJourney.getState().settings.reducedMotion
     let k = reduced ? 1 : 1 - Math.exp(-1.3 * dt)
     if (stepRef.current === 2 && L.t > 1.5) {
@@ -228,7 +238,8 @@ export function RevealWorld() {
     Object.assign(graphView, { s: L.s, fx: L.fx, fy: L.fy, ax: L.ax, ay: L.ay, opacity: 1 })
     const p = params.current
     p.pet = { pt: { x: END.x, y: END.y }, opacity: L.heads }
-    p.other = { pt: { x: END.x + 0.8, y: END.y }, opacity: L.heads, color: '#ffb559', core: '#fff2d6' }
+    p.other = { pt: { x: END.x + 0.8, y: END.y }, opacity: peacefulRef.current ? 0 : L.heads, color: '#ffb559', core: '#fff2d6' }
+    p.partnerOpacity = peacefulRef.current ? 0 : 1
     p.nodeOpacity = L.heads
     p.lineOpacity = L.ink
     p.regionOpacity = L.region
@@ -250,7 +261,7 @@ export function RevealWorld() {
       }
     })
     ripples.update(dt)
-    if (stepRef.current === 0 && !useJourney.getState().paused) {
+    if (stepRef.current === 0 && !useJourney.getState().paused && !peacefulRef.current) {
       const st = flight.update(dt, reach.current, reduced)
       dPet.current.x = st.a.x
       dPet.current.y = st.a.y
@@ -264,7 +275,7 @@ export function RevealWorld() {
   const fillNodes = (put: (x: number, y: number, size: number, alpha: number, color?: string) => void) => {
     const E = ex.current
     ripples.draw(put)
-    if (stepRef.current === 0) {
+    if (stepRef.current === 0 && !peacefulRef.current) {
       const fl = flight
       const n = fl.trailA.length
       for (let i = 0; i < n; i += 2) {
@@ -295,10 +306,16 @@ export function RevealWorld() {
       <Atmosphere light={0.05} size={560} voidOpacity={0.14} />
       <GraphWorld params={params} />
       <GlowLayer count={Ripples.CAPACITY + 9 + 64} fill={fillNodes} renderOrder={6} />
-      {step === 0 && (
+      {step === 0 && !peaceful && (
         <>
           <Pet state="neutral" drive={dPet} size={150} />
           <Partner state="default" drive={dPartner} size={150} />
+        </>
+      )}
+      {step === 0 && peaceful && (
+        <>
+          <RelationalAura pet={() => ({ x: 720, y: 450 })} size={220} />
+          <Pet state="neutral" x={720} y={450} size={170} />
         </>
       )}
     </>

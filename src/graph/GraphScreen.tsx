@@ -2,20 +2,14 @@ import { Atmosphere } from '../engine/Atmosphere'
 import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useJourney } from '../state/store'
-import { GRAPH_NODES, FRAME_ORIGIN, FRAME_SCALE, SYMBOL, regionsAfter } from './data'
+import { GRAPH_NODES, FRAME_ORIGIN, FRAME_SCALE, SYMBOL, PET_LINE, PARTNER_LINE, fractionAlong, regionsAfter } from './data'
+import { nextSceneId, nodeState } from '../narrative/flow'
 import { graphUi, hotNode } from './GraphWorld'
 import { GraphWorld, defaultGraphParams, type GraphParams } from './GraphWorld'
 import { GRAPH_ZOOM_MAX, GRAPH_ZOOM_MIN, graphNav, graphView, resetGraphNav, zoomAbout } from './view'
 import { fieldState, fieldRipple } from '../engine/field'
 import { subscribeGesture, subscribePinch, subscribeWheel } from '../engine/input'
-import { SCENE_COUNT } from '../data/journey'
 import { loadSceneLight } from './sceneLight'
-
-/** First scene id (1..9) not yet completed, or null when the journey is complete. */
-export function nextSceneId(completed: number[]): number | null {
-  for (let i = 1; i <= SCENE_COUNT; i++) if (!completed.includes(i)) return i
-  return null
-}
 
 /** Screen row (Figma px) where the head rests, per the Figma graph frames. */
 export const HEAD_SCREEN_Y = 519
@@ -38,14 +32,16 @@ export const NODE_REACH = 64
  */
 export function GraphScreen() {
   const completed = useJourney((s) => s.completed)
+  const choice = useJourney((s) => s.choice)
   const params = useRef<GraphParams>(defaultGraphParams())
   const target = useRef({ fx: 262, fy: 330, s: 1.5 })
   const headIdx = useRef(0)
   const sxView = useRef(0)
 
   useEffect(() => {
-    const next = nextSceneId(completed)
-    const idx = next == null ? GRAPH_NODES.length - 1 : next - 1
+    const next = nextSceneId(completed, choice)
+    // the head rests on the next scene to play; with nothing left to play it rests where the story stopped
+    const idx = next != null ? next - 1 : completed.includes(9) ? 8 : completed.includes(6) ? 5 : 0
     const n = Math.min(completed.length, 9)
     const head = GRAPH_NODES[idx]
     const { reached, next: nextRegion } = regionsAfter(n)
@@ -54,6 +50,12 @@ export function GraphScreen() {
     p.next = nextRegion
     p.completed = completed
     p.nextScene = next
+    p.locked = GRAPH_NODES.map((g) => g.scene).filter((sc) => nodeState(sc, completed, choice) === 'locked')
+    p.ghost = 0.13
+    // progressive reveal: the lines are drawn as far as the story has gone (chronological); the rest is a faint roadmap
+    const done = completed.includes(9)
+    p.petEnd = done ? 1 : Math.min(1, fractionAlong(PET_LINE, head) + 0.004)
+    p.partnerEnd = done ? 1 : Math.min(1, fractionAlong(PARTNER_LINE, head) + 0.004)
     p.pet = { pt: { x: head.x, y: head.y }, opacity: 1 }
     if (n < 5) p.other = { pt: { x: head.x + 0.8, y: head.y }, opacity: 1, color: '#7a70d6', core: '#e5e0ff' }
     else if (n === 5) p.other = { pt: { x: head.x + 60, y: head.y + 27 }, opacity: 0.35, color: '#ffb559', core: '#fff2d6' }
@@ -63,7 +65,7 @@ export function GraphScreen() {
     fieldState.energy = 0
     // visited scenes glow in their own light
     for (const sc of completed) void loadSceneLight(sc).then((c) => (graphUi.light[sc - 1] = c))
-  }, [completed])
+  }, [completed, choice])
 
   // direct manipulation: drag (pan + inertia), wheel and pinch (zoom), tap near a node
   useEffect(() => {
@@ -110,7 +112,11 @@ export function GraphScreen() {
           // a tap that missed every button: the nearest node in reach is chosen
           graphNav.vsx = 0
           graphNav.vpy = 0
-          if (tapNode >= 0) useJourney.getState().enterScene(GRAPH_NODES[tapNode].scene)
+          if (tapNode >= 0) {
+            const js = useJourney.getState()
+            const sc = GRAPH_NODES[tapNode].scene
+            if (nodeState(sc, js.completed, js.choice) !== 'locked') js.enterScene(sc)
+          }
         }
         touch()
       }

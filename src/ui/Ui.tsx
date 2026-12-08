@@ -3,7 +3,7 @@ import { useJourney } from '../state/store'
 import { GENESIS_COPY, GENESIS_STEPS, SCENE_META } from '../data/journey'
 import { shapeBus, useGenesisHint, useShape } from '../scenes/00-genesis'
 import { useReveal } from '../scenes/10-reveal'
-import { nextSceneId } from '../graph/GraphScreen'
+import { nextSceneId, reflectionPending } from '../narrative/flow'
 import { useStageMetrics } from '../engine/metrics'
 import { Button } from './Button'
 import { GraphNodes } from './GraphNodes'
@@ -34,7 +34,7 @@ function useHotkeys() {
       else if (lower === 'n') {
         if (s.phase === 'scene') s.nextScene()
         else if (s.phase === 'graph') {
-          const n = nextSceneId(s.completed)
+          const n = nextSceneId(s.completed, s.choice)
           if (n) s.enterScene(n)
         }
       }
@@ -148,21 +148,77 @@ function Genesis() {
   )
 }
 
+/** The Reflection: one explicit, minimal question. Two real buttons (44 px), keyboard accessible (Tab, Left / Right, Enter). */
+function Reflection() {
+  const choose = useJourney((s) => s.choose)
+  const reduced = useJourney((s) => s.settings.reducedMotion)
+  const yes = useRef<HTMLButtonElement>(null)
+  const no = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    yes.current?.focus({ preventScroll: true })
+  }, [])
+  const onYes = () => {
+    choose('yes')
+    // the partner trajectory opens on the graph; a beat later the first partner scene begins
+    window.setTimeout(() => {
+      const s = useJourney.getState()
+      if (s.phase === 'graph' && s.choice === 'yes' && !s.paused) s.enterScene(7)
+    }, reduced ? 300 : 1800)
+  }
+  return (
+    <div className="reflection" role="group" aria-labelledby="reflection-q" data-testid="reflection">
+      <p className="reflection__q" id="reflection-q" aria-live="polite">Open to a new connection?</p>
+      <div className="reflection__choices">
+        <Button
+          ref={yes}
+          kind="primary"
+          onClick={onYes}
+          data-testid="choice-yes"
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowRight') {
+              e.preventDefault()
+              no.current?.focus()
+            }
+          }}
+        >
+          Yes
+        </Button>
+        <Button
+          ref={no}
+          onClick={() => choose('no')}
+          data-testid="choice-no"
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowLeft') {
+              e.preventDefault()
+              yes.current?.focus()
+            }
+          }}
+        >
+          No
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 function GraphUi() {
   const completed = useJourney((s) => s.completed)
+  const choice = useJourney((s) => s.choice)
   const enterScene = useJourney((s) => s.enterScene)
   const restart = useJourney((s) => s.restartJourney)
   const openSettings = useJourney((s) => s.setSettingsOpen)
-  const next = nextSceneId(completed)
+  const next = nextSceneId(completed, choice)
+  const asking = reflectionPending(completed, choice)
   return (
-    <div className="layer" data-testid="graph-ui">
+    <div className="layer" data-testid="graph-ui" data-choice={choice ?? ''}>
       <Header graph />
       <GraphNodes />
+      {asking && <Reflection />}
       <Button className="corner corner--bl" onClick={() => openSettings(true)} data-testid="graph-settings">Settings</Button>
       <div className="corner corner--br">
         {next ? (
           <Button kind="primary" onClick={() => enterScene(next)} data-testid="graph-continue">Continue</Button>
-        ) : (
+        ) : asking ? null : (
           <Button kind="primary" onClick={restart} data-testid="graph-again">Again</Button>
         )}
       </div>
@@ -214,17 +270,21 @@ function SceneUi() {
 }
 
 function RevealUi() {
+  const y = useFigmaY()
   const step = useReveal((s) => s.step)
   const setStep = useReveal((s) => s.set)
   const enterGraph = useJourney((s) => s.enterGraph)
   const restart = useJourney((s) => s.restartJourney)
+  const choice = useJourney((s) => s.choice)
   const completeAll = () => {
     const s = useJourney.getState()
-    for (let i = 1; i <= 9; i++) s.completeScene(i)
+    // the peaceful ending never walked the partner scenes
+    for (let i = 1; i <= (s.choice === 'no' ? 6 : 9); i++) s.completeScene(i)
   }
   useEffect(completeAll, [])
   return (
-    <div className="layer" data-testid="reveal-ui" data-step={step}>
+    <div className="layer" data-testid="reveal-ui" data-step={step} data-ending={choice === 'no' ? 'peaceful' : 'positive'}>
+      {choice === 'no' && step === 0 && <p className="narrative narrative--genesis" style={{ top: y(690) }} data-testid="narrative">Its own light.</p>}
       <Button className="corner corner--tr" onClick={() => useJourney.getState().setPaused(true)} data-testid="pause" aria-label="Pause">Pause</Button>
       {step < 2 ? (
         <Button kind="ghost" className="corner corner--br" onClick={() => setStep(step + 1)} data-testid="reveal-skip" style={{ opacity: 0.5 }}>Skip</Button>
@@ -235,7 +295,7 @@ function RevealUi() {
         </div>
       )}
       <p className="sr-only" aria-live="polite" role="status">
-        {step === 0 ? 'Two lights, each its own.' : step === 1 ? 'The view widens.' : 'The whole graph.'}
+        {step === 0 ? (choice === 'no' ? 'One light, its own.' : 'Two lights, each its own.') : step === 1 ? 'The view widens.' : 'The whole graph.'}
       </p>
     </div>
   )

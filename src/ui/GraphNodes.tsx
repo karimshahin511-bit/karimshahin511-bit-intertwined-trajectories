@@ -6,6 +6,7 @@ import { graphUi, hotNode } from '../graph/GraphWorld'
 import { NODE_REACH } from '../graph/GraphScreen'
 import { loadSceneLight, sceneLightCached } from '../graph/sceneLight'
 import { SCENE_META } from '../data/journey'
+import { nodeState } from '../narrative/flow'
 import { getStage } from '../engine/metrics'
 import { input } from '../engine/input'
 import { pointerSnap } from '../engine/field'
@@ -26,7 +27,9 @@ export function GraphNodes() {
   const previewRef = useRef<HTMLDivElement>(null)
   const completed = useJourney((s) => s.completed)
   const labels = useJourney((s) => s.settings.graphLabels)
+  const choice = useJourney((s) => s.choice)
   const enterScene = useJourney((s) => s.enterScene)
+  const stateOf = (scene: number) => nodeState(scene, completed, choice)
   const [hot, setHot] = useState(-1)
   const [light, setLight] = useState<string | null>(null)
   const hotRef = useRef(-1)
@@ -122,7 +125,7 @@ export function GraphNodes() {
   }
 
   const n = hot >= 0 ? GRAPH_NODES[hot] : null
-  const state = n ? (completed.includes(n.scene) ? 'visited' : 'ahead') : ''
+  const state = n ? { completed: 'completed', available: 'available', locked: 'locked' }[stateOf(n.scene)] : ''
   return (
     <div className={`layer nodes-layer${labels ? ' labels-on' : ''}`} role="group" aria-label="Scenes on the graph" data-testid="graph-nodes">
       {GRAPH_NODES.map((nd, i) => (
@@ -134,8 +137,12 @@ export function GraphNodes() {
           type="button"
           className="node-hit hit"
           data-testid={`node-${nd.scene}`}
-          aria-label={`Scene ${nd.scene}: ${nd.label}${completed.includes(nd.scene) ? ', visited' : ''}`}
-          onClick={() => enterScene(nd.scene)}
+          data-state={stateOf(nd.scene)}
+          aria-disabled={stateOf(nd.scene) === 'locked' ? true : undefined}
+          aria-label={`Scene ${nd.scene}: ${nd.label}, ${stateOf(nd.scene)}`}
+          onClick={() => {
+            if (stateOf(nd.scene) !== 'locked') enterScene(nd.scene)
+          }}
           onPointerEnter={() => (graphUi.hover = i)}
           onPointerLeave={() => (graphUi.hover = -1)}
           onFocus={() => (graphUi.focus = i)}
