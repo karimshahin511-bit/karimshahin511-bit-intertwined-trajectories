@@ -56,7 +56,7 @@ const HOME: Record<Step, { pet: [number, number]; other: [number, number] }> = {
   pulse: { pet: [655, 450], other: [870, 452] },
   answered: { pet: [690, 448], other: [835, 450] },
   loose: { pet: [520, 470], other: [985, 480] },
-  blackhole: { pet: [720, 450], other: [1400, 250] },
+  blackhole: { pet: [430, 560], other: [1400, 250] }, // the Pet is left aside, watching the shared light go
 }
 
 /**

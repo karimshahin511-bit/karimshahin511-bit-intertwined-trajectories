@@ -4,8 +4,8 @@ import * as THREE from 'three'
 /**
  * One post-processing pass for the optical transitions (artistic, lensing-INSPIRED; none of it is a physics simulation):
  *  - zoom: focus pull / tap-zoom-into-light. A blur resolves while the view zooms toward a point of light and back out.
- *  - hole: black-hole lensing: a clockwise spiral (20 deg/s) bends the frame around a centre, and the light (the shared
- *    light of the overlap) is absorbed toward grey and dark as it nears the horizon.
+ *  - hole: black hole: a black shadow, Einstein-ring lensing of the frame, a Doppler-beamed photon ring, and the light
+ *    around it dragged into an inward spiral, reddened and swallowed (thin-lens approximation, not a GR ray tracer).
  *  - frac: fracture: cracks propagate in from the frame edge (400 ms, 40 ms stagger), shards lift and refract, then fall
  *    away; a protected radius around the centre keeps the Pet (the point of light) untouched.
  * Every branch is skipped by a uniform test when its progress is 0 (the pass costs one texture read when idle).
@@ -66,32 +66,57 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
     }
   }
 
-  // ---------------------------------------------------------------- black hole: lensing + absorption of the shared light
+  // ---------------------------------------------------------------- black hole: shadow, lensing, photon ring, infall
+  // Modelled on how a black hole is actually seen (thin-lens Schwarzschild approximation): a pure black shadow, the scene
+  // behind bent into an Einstein ring (and a flipped inner image), a thin photon ring brighter on the side that turns
+  // toward us (Doppler beaming), and the nearby light dragged into a spiral, stretched, reddened and swallowed.
   if (uHole > 0.0005) {
     float h = uHole;
+    vec2 d = uv - uCh; d.x *= uAspect;
+    float r = length(d);
+    float grow = smoothstep(0.0, 0.65, h);
+    float rsh = 0.115 * grow + 1e-4;                                     // shadow radius (screen heights)
+    float shadow = 1.0 - smoothstep(rsh * 0.97, rsh * 1.02, r);
     if (uReduced > 0.5) {
-      vec2 d = uv - uCh; d.x *= uAspect;
-      veil = max(veil, 0.5 * h * exp(-dot(d, d) * 5.0));
+      col = mix(col, vec3(0.006, 0.006, 0.01), shadow * h);
+      col *= 1.0 - 0.6 * h * exp(-pow(max(r - rsh, 0.0) / (rsh * 1.5), 2.0));
     } else {
-      vec2 d = uv - uCh; d.x *= uAspect;
-      float r = length(d);
-      float rs = 0.17 * smoothstep(0.0, 0.7, h);                           // horizon scale (screen heights)
-      float turn = -uTime * 0.349;                                          // clockwise, 20 deg/s
-      float ang = turn * smoothstep(0.0, 0.3, h) - 3.2 * h * rs / (r + 0.35 * rs + 1e-3); // spiral winds tighter toward the centre
-      vec2 dr = rot(d, ang);
-      float rl = r + 0.9 * rs * rs / (r + 0.25 * rs + 1e-3);              // lens: the frame is pulled in around the centre
-      vec2 sd = dr * (rl / max(r, 1e-4));
-      vec2 suv = uCh + vec2(sd.x / uAspect, sd.y);
-      col = tap(suv);
-      // absorption: shared light goes grey, then dark, toward the horizon; a grey spiral band wraps the overlap
-      float att = exp(-h * 1.6 * rs / (r + 0.55 * rs + 1e-3));
+      float thE = rsh * 1.3;                                              // Einstein radius
+      float beta = r - thE * thE / max(r, 1e-4);                          // source radius seen at r (negative: inner image)
+      float a = atan(d.y, d.x);
+      // frame dragging: inner light turns faster, the spiral tightens toward the horizon
+      float drag = -h * 2.4 * pow(rsh / max(r, rsh), 1.5);
+      vec2 dir = rot(d / max(r, 1e-4), drag);
+      // infall: the light is stretched toward the hole (a few taps along the radius)
+      vec3 acc = vec3(0.0); float wsum = 0.0;
+      int N = uQuality > 0.5 ? 5 : 2;
+      for (int k = 0; k < 5; k++) {
+        if (k >= N) break;
+        float f = float(k) / 4.0;
+        float rr = beta * (1.0 + f * 0.35 * h * rsh / max(r, rsh));
+        vec2 sd = dir * rr;
+        float w = 1.0 - f * 0.6;
+        acc += tap(uCh + vec2(sd.x / uAspect, sd.y)) * w; wsum += w;
+      }
+      vec3 lensed = acc / wsum;
+      col = mix(col, lensed, smoothstep(0.0, 0.25, h));
+      // gravitational redshift and dimming: the light loses itself as it nears the horizon
+      float near = smoothstep(rsh * 2.6, rsh, r) * h;
       float luma = dot(col, vec3(0.299, 0.587, 0.114));
-      col = mix(vec3(luma * 0.55), col, att);
-      float arm = 0.5 + 0.5 * sin(3.0 * atan(dr.y, dr.x) + 11.0 * log(r + 0.02) - uTime * 0.6);
-      col *= 1.0 - 0.32 * h * arm * exp(-r * 4.2 / (0.4 + rs * 3.0));
-      float hor = smoothstep(0.55 * rs, 0.35 * rs, r) * h;                  // event horizon
-      float ring = exp(-pow((r - 0.62 * rs) / (0.05 * rs + 1e-3), 2.0)) * h * 0.28; // thin soft ring (artistic photon ring)
-      col = mix(col, vec3(0.012, 0.012, 0.018), hor) + vec3(0.62, 0.64, 0.72) * ring * (1.0 - hor);
+      col = mix(col, vec3(luma * 1.0, luma * 0.55, luma * 0.35), near * 0.7);
+      col *= 1.0 - 0.85 * near * near;
+      // the swallowed light: spiral arms of the shared light, moving inward, brighter on the approaching side
+      float doppler = 0.35 + 0.65 * pow(0.5 + 0.5 * cos(a - 2.4), 2.0);
+      float arms = pow(0.5 + 0.5 * sin(2.0 * a + 10.0 * log(r + 1e-3) + uTime * 2.2 - drag * 2.0), 5.0);
+      float disk = exp(-pow((r - rsh * 1.7) / (rsh * 0.75), 2.0)) * (1.0 - shadow);
+      col += vec3(1.0, 0.78, 0.55) * arms * disk * doppler * 0.4 * h;
+      // photon ring: a thin bright circle just outside the shadow, and a fainter second order inside it
+      float ring1 = exp(-pow((r - rsh * 1.04) / (rsh * 0.035), 2.0));
+      float ring2 = exp(-pow((r - rsh * 1.11) / (rsh * 0.02), 2.0)) * 0.35;
+      col += vec3(1.0, 0.88, 0.7) * (ring1 + ring2) * doppler * 1.1 * grow;
+      // the rest of the frame darkens a little: the hole takes the light of the scene
+      col *= 1.0 - 0.25 * h * smoothstep(rsh * 1.5, rsh * 6.0, r);
+      col = mix(col, vec3(0.0), shadow);
     }
   }
 
