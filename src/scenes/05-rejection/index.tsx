@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { HintChevron, OtherFigure, Pet, RopeTrail, TouchRing, useDraggableBody, type CharacterHandle, type OtherState, type PetState } from '../../characters'
+import { HintChevron, HoldProgress, OtherFigure, Pet, RopeTrail, TouchRing, useDraggableBody, type CharacterHandle, type OtherState, type PetState } from '../../characters'
 import { SCENE_META } from '../../data/journey'
 import { fieldState } from '../../engine/field'
 import { createBody, usePhysics } from '../../physics'
@@ -299,14 +299,8 @@ function Rejection(_props: SceneProps) {
           ripples.draw(put)
           if (stepRef.current === 'dark') {
             const D = dark.current
-            // a faint inner gradient in the triangle, and the hold ring filling as the hold goes on
+            // a faint inner gradient in the triangle (the hold ring itself is the HoldProgress below)
             put(pet.pos.x, pet.pos.y + 6, 120, 0.1 + 0.25 * D.p + 0.2 * relational.individual, '#9fb4d6')
-            const n = 32
-            for (let i = 0; i < n; i++) {
-              const th = (i / n) * Math.PI * 2 - Math.PI / 2
-              const lit = i / n < D.p
-              put(pet.pos.x + Math.cos(th) * 120, pet.pos.y + Math.sin(th) * 120, lit ? 12 : 6, lit ? 0.85 : D.p > 0 ? 0.18 : 0, '#dbe6ff')
-            }
           }
         }}
         renderOrder={4}
@@ -315,6 +309,7 @@ function Rejection(_props: SceneProps) {
       <Thread get={() => tether.current} capacity={10} color="#fff2d6" glow="#ffd9a0" renderOrder={7} />
       <Pet body={pet} size={192} state={PET[step]} handleRef={petRef} />
       <OtherFigure body={other} size={210} variant="other-rejects-pet" state={OTHER[step]} opacity={OTHER_OPACITY[step]} ease={step === 'consequence' ? 2.4 : 5} />
+      {step === 'dark' && <HoldProgress at={() => pet.pos} progress={() => dark.current.p} size={250} />}
       {cue && step === 'dark' && <TouchRing x={pet.pos.x} y={pet.pos.y} size={250} opacity={0.45} pulse faded />}
       {hint && <HintChevron x={pet.pos.x + 150} y={pet.pos.y} size={44} />}
       {hint && <TouchRing x={pet.pos.x} y={pet.pos.y} size={190} />}

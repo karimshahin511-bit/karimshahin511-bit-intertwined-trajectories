@@ -89,6 +89,92 @@ export function TouchRing({ x, y, size = 163.8, opacity = 0.6, pulse = true, fad
   )
 }
 
+export interface HoldProgressProps {
+  /** Centre in Figma px, read every frame (the hold target can move). */
+  at: () => { x: number; y: number }
+  /** Hold progress 0..1, read every frame. */
+  progress: () => number
+  /** Ring diameter in Figma px. */
+  size?: number
+  color?: string
+  /** Overall visibility 0..1 (fades the track in once the hold target is discovered). */
+  visible?: () => number
+  renderOrder?: number
+}
+
+const HOLD_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`
+const HOLD_FRAG = `
+precision highp float;
+varying vec2 vUv;
+uniform float uP; uniform float uVis; uniform float uDone; uniform vec3 uCol; uniform float uPx;
+void main(){
+  vec2 p = vUv - 0.5;
+  float r = length(p);
+  float ring = 0.46;
+  float w = max(uPx * 1.6, 0.004);
+  float band = 1.0 - smoothstep(w, w + uPx * 1.5, abs(r - ring));
+  // angle from 12 o'clock, clockwise, 0..1
+  float a = fract(atan(p.x, p.y) / 6.2831853 + 1.0);
+  float edge = uPx * 1.5 / (6.2831853 * ring);
+  float fill = 1.0 - smoothstep(uP - edge, uP + edge, a);
+  fill *= step(0.0005, uP);
+  float glow = exp(-pow((r - ring) / (w * 5.0), 2.0)) * fill * 0.45;
+  float head = exp(-pow(length(p - ring * vec2(sin(uP * 6.2831853), cos(uP * 6.2831853))) / (w * 3.0), 2.0)) * step(0.0005, uP) * (1.0 - uDone);
+  float track = band * 0.16;
+  float lit = band * fill;
+  float bloom = uDone * exp(-pow((r - ring) / (w * 9.0), 2.0)) * 0.6;
+  float alpha = (track + lit * 0.95 + glow + head * 0.8 + bloom) * uVis;
+  gl_FragColor = vec4(mix(vec3(1.0), uCol, 0.35) * (0.9 + 0.3 * lit), clamp(alpha, 0.0, 1.0));
+}`
+
+/**
+ * Hold progress: a thin circular track around the hold target (the storyboard's circle around the Pet, frames 47-52)
+ * that fills clockwise from 12 o'clock while the player holds, with a bright head at the leading edge and a soft bloom
+ * when it completes. Continuous, immediate feedback for every hold; it keeps what was filled when released.
+ */
+export function HoldProgress({ at, progress, size = 240, color = '#dbe6ff', visible, renderOrder = 12 }: HoldProgressProps) {
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: HOLD_VERT,
+        fragmentShader: HOLD_FRAG,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        uniforms: { uP: { value: 0 }, uVis: { value: 0 }, uDone: { value: 0 }, uCol: { value: new THREE.Color(color) }, uPx: { value: 0.004 } },
+      }),
+    [], // eslint-disable-line react-hooks/exhaustive-deps
+  )
+  useEffect(() => () => mat.dispose(), [mat])
+  const ref = useRef<THREE.Mesh>(null)
+  const sm = useRef({ p: 0, vis: 0, done: 0 })
+  useFrame((_, dt) => {
+    const m = ref.current
+    if (!m) return
+    const reduced = useJourney.getState().settings.reducedMotion
+    const c = at()
+    const w = figmaToWorld(c.x, c.y, getStage())
+    m.position.set(w.x, w.y, 0)
+    m.scale.set(size, size, 1)
+    const target = Math.max(0, Math.min(1, progress()))
+    const s = sm.current
+    const d = Math.min(dt, 0.1)
+    s.p = reduced ? target : damp(s.p, target, 14, d) // follows the hold closely, never jumps
+    s.vis = damp(s.vis, visible ? visible() : 1, 6, d)
+    s.done = damp(s.done, target >= 1 ? 1 : 0, 5, d)
+    const u = mat.uniforms
+    u.uP.value = s.p
+    u.uVis.value = s.vis
+    u.uDone.value = s.done
+    u.uPx.value = 1 / size
+  })
+  return (
+    <mesh ref={ref} geometry={QUAD} renderOrder={renderOrder}>
+      <primitive object={mat} attach="material" />
+    </mesh>
+  )
+}
+
 export interface HintChevronProps {
   x: number
   y: number
