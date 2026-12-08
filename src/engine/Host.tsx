@@ -10,6 +10,7 @@ import { useStageMetrics } from './metrics'
 import { useJourney } from '../state/store'
 import { postFx } from './postfx'
 import { stepRelational, heartbeat, CAMERA_PULSE } from './relational'
+import { OpticsPass } from './optics/transitions'
 
 /**
  * Display-referred colour: Figma composites in sRGB space, so the Canvas runs `legacy` + `linear`
@@ -58,6 +59,7 @@ function Post({ low }: { low: boolean }) {
   })
   return (
     <EffectComposer multisampling={0} enableNormalPass={false}>
+      <OpticsPass />
       <Bloom ref={bloom as never} mipmapBlur intensity={base} luminanceThreshold={0.9} luminanceSmoothing={0.2} radius={0.6} />
       <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={reduced ? 0 : 0.025} />
       <Vignette offset={0.45} darkness={0.2} />
