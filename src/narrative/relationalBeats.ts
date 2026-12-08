@@ -38,9 +38,18 @@ export function enterBeatLight(id: BeatId, opts: { snap: boolean; from?: Relatio
   setRelational(beatById(id).light)
 }
 
-/** Scene entry: snap to the start of the scene's first beat (the stored state of the journey wins over the table). */
+/**
+ * Scene entry: snap to the start of the scene's first beat (the stored state of the journey wins over the table).
+ * The black hole's absorption belongs to the scene that shows the black hole: no scene opens inside it (otherwise the
+ * next scene would start in a black frame that takes seconds to clear).
+ */
 export function snapToScene(scene: number, stored?: RelationalState | null): void {
-  snapRelational(stored ?? startState(firstBeatOfScene(scene)))
+  snapRelational({ ...(stored ?? startState(firstBeatOfScene(scene))), absorb: 0 })
+}
+
+/** Graph World: whatever a scene's light did, the graph is not inside it (the black hole stays in its scene). */
+export function settleForGraph(): void {
+  snapRelational({ absorb: 0 })
 }
 
 export const ALL_BEATS = STORYBOARD.map((b) => b.id)

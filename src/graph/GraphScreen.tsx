@@ -2,7 +2,7 @@ import { Atmosphere } from '../engine/Atmosphere'
 import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useJourney } from '../state/store'
-import { GRAPH_NODES, FRAME_ORIGIN, FRAME_SCALE, SYMBOL, PET_LINE, PARTNER_LINE, fractionAlong, regionsAfter } from './data'
+import { GRAPH_NODES, FRAME_ORIGIN, FRAME_SCALE, SYMBOL, PET_LINE, PARTNER_LINE, fractionAlong, pointAt, regionsAfter, type Pt } from './data'
 import { nextSceneId, nodeState } from '../narrative/flow'
 import { graphUi, hotNode } from './GraphWorld'
 import { GraphWorld, defaultGraphParams, type GraphParams } from './GraphWorld'
@@ -10,6 +10,12 @@ import { GRAPH_ZOOM_MAX, GRAPH_ZOOM_MIN, graphNav, graphView, resetGraphNav, zoo
 import { fieldState, fieldRipple } from '../engine/field'
 import { subscribeGesture, subscribePinch, subscribeWheel } from '../engine/input'
 import { loadSceneLight } from './sceneLight'
+import { dbgB } from '../debug'
+import { settleForGraph } from '../narrative/relationalBeats'
+
+/** The trajectory grows after every scene: a short beat on the lived node, then the stretch is drawn (s). */
+export const GROW_DELAY = 0.7
+export const GROW_S = 2.6
 
 /** Screen row (Figma px) where the head rests, per the Figma graph frames. */
 export const HEAD_SCREEN_Y = 519
@@ -39,6 +45,11 @@ export function GraphScreen() {
   const sxView = useRef(0)
   const grown = useRef(false)
   const endTo = useRef({ pet: 1, partner: 1 })
+  /** The stretch just lived, drawn on arrival: the Pet travels it from the scene's node to the next one. */
+  const grow = useRef<{ t: number; wall: number; pa: number; pb: number; qa: number; qb: number; to: Pt; off: Pt; done: boolean } | null>(null)
+
+  // mounted behind the dissolve: the black hole's darkness never follows the player out of its scene
+  useEffect(() => settleForGraph(), [])
 
   useEffect(() => {
     const next = nextSceneId(completed, choice)
@@ -60,23 +71,36 @@ export function GraphScreen() {
     const petTo = done ? 1 : Math.min(1, fractionAlong(PET_LINE, head) + 0.004)
     const partnerTo = done ? 1 : Math.min(1, fractionAlong(PARTNER_LINE, head) + 0.004)
     const last = completed[completed.length - 1]
-    if (!grown.current && last != null && last >= 1 && last <= 9) {
+    const otherOff: Pt = n < 5 ? { x: 0.8, y: 0 } : n === 5 ? { x: 60, y: 27 } : { x: 0.8, y: 0 }
+    if (!grown.current && !done && last != null && last >= 1 && last <= 8 && GRAPH_NODES[last - 1] !== head) {
       const from = GRAPH_NODES[last - 1]
-      p.petEnd = Math.min(petTo, fractionAlong(PET_LINE, from) + 0.004)
-      p.partnerEnd = Math.min(partnerTo, fractionAlong(PARTNER_LINE, from) + 0.004)
+      const pa = Math.min(petTo, fractionAlong(PET_LINE, from) + 0.004)
+      const qa = Math.min(partnerTo, fractionAlong(PARTNER_LINE, from) + 0.004)
+      p.petEnd = pa
+      p.partnerEnd = qa
+      p.growing = last
+      grow.current = { t: 0, wall: 0, pa, pb: petTo, qa, qb: partnerTo, to: { x: head.x, y: head.y }, off: otherOff, done: false }
     } else if (!grown.current) {
       p.petEnd = petTo
       p.partnerEnd = partnerTo
     }
     grown.current = true
     endTo.current = { pet: petTo, partner: partnerTo }
-    p.pet = { pt: { x: head.x, y: head.y }, opacity: 1 }
-    graphUi.head = { x: head.x, y: head.y }
-    if (n < 5) p.other = { pt: { x: head.x + 0.8, y: head.y }, opacity: 1, color: '#7a70d6', core: '#e5e0ff' }
-    else if (n === 5) p.other = { pt: { x: head.x + 60, y: head.y + 27 }, opacity: 0.35, color: '#ffb559', core: '#fff2d6' }
-    else p.other = { pt: { x: head.x + 0.8, y: head.y }, opacity: 1, color: '#ffb559', core: '#fff2d6' }
+    const g = grow.current
+    // while the stretch is drawn, the Pet (and the camera) start on the node of the scene just lived
+    const at = g && !g.done ? pointAt(PET_LINE, p.petEnd) : { x: head.x, y: head.y }
+    p.pet = { pt: at, opacity: 1 }
+    graphUi.head = { x: at.x, y: at.y }
+    if (n < 5) p.other = { pt: { x: at.x + otherOff.x, y: at.y + otherOff.y }, opacity: 1, color: '#7a70d6', core: '#e5e0ff' }
+    else if (n === 5) p.other = { pt: { x: at.x + otherOff.x, y: at.y + otherOff.y }, opacity: 0.35, color: '#ffb559', core: '#fff2d6' }
+    else p.other = { pt: { x: at.x + otherOff.x, y: at.y + otherOff.y }, opacity: 1, color: '#ffb559', core: '#fff2d6' }
     headIdx.current = idx
-    target.current = { fx: head.x, fy: head.y, s: FRAME_SCALE }
+    target.current = { fx: at.x, fy: at.y, s: FRAME_SCALE }
+    if (g && !g.done) {
+      // the camera opens on the scene just lived (no swoop from elsewhere)
+      graphView.fx = at.x
+      graphView.fy = at.y
+    }
     fieldState.energy = 0
     // visited scenes glow in their own light
     for (const sc of completed) void loadSceneLight(sc).then((c) => (graphUi.light[sc - 1] = c))
@@ -186,14 +210,33 @@ export function GraphScreen() {
 
   useFrame((_, dt) => {
     const reduced = useJourney.getState().settings.reducedMotion
-    {
-      // the newly lived stretch is drawn along the line (about 2.5 s), never backwards
-      const p = params.current
-      const k = reduced ? 1 : 1 - Math.exp(-1.6 * Math.min(dt, 0.1))
-      p.petEnd += Math.max(0, endTo.current.pet - p.petEnd) * k
-      p.partnerEnd += Math.max(0, endTo.current.partner - p.partnerEnd) * k
-      if (p.petEnd > endTo.current.pet) p.petEnd = endTo.current.pet
-      if (p.partnerEnd > endTo.current.partner) p.partnerEnd = endTo.current.partner
+    const p = params.current
+    const g = grow.current
+    if (g && !g.done) {
+      // the newly lived stretch: a beat on the scene's node, then the Pet travels its own line to the next node,
+      // drawing it (and the Partner's) as it goes; the camera follows. Wall-clock, so it reads the same at any frame rate.
+      const w = now()
+      if (g.wall && !useJourney.getState().paused) g.t += Math.min(w - g.wall, 0.25)
+      g.wall = w
+      const u = reduced ? 1 : Math.min(1, Math.max(0, (g.t - GROW_DELAY) / GROW_S))
+      const e = u * u * (3 - 2 * u)
+      p.petEnd = g.pa + (g.pb - g.pa) * e
+      p.partnerEnd = g.qa + (g.qb - g.qa) * e
+      const on = pointAt(PET_LINE, p.petEnd)
+      // the last stretch settles exactly on the node
+      const s = e * e * e * e
+      const at = { x: on.x + (g.to.x - on.x) * s, y: on.y + (g.to.y - on.y) * s }
+      p.pet.pt = at
+      if (p.other.pt) p.other.pt = { x: at.x + g.off.x, y: at.y + g.off.y }
+      graphUi.head = at
+      target.current.fx = at.x
+      target.current.fy = at.y
+      if (u >= 1) {
+        g.done = true
+        p.growing = null
+        fieldRipple(graphView.ax, HEAD_SCREEN_Y, 0.6)
+      }
+      dbgB('graphGrow', { u, petEnd: p.petEnd, done: g.done })
     }
     const focus = graphUi.focus
     const s = FRAME_SCALE * graphNav.zoom
@@ -240,7 +283,8 @@ export function GraphScreen() {
         ? { fy: GRAPH_NODES[focus].y, sx: 0 }
         : { fy: target.current.fy + graphNav.py, sx: graphNav.sx }
     const interacting = graphNav.dragging || t - graphNav.last < 0.6
-    const k = reduced ? 1 : 1 - Math.exp(-(interacting && focus < 0 ? 26 : 2.6) * dt)
+    const growing = grow.current != null && !grow.current.done
+    const k = reduced ? 1 : 1 - Math.exp(-(interacting && focus < 0 ? 26 : growing ? 9 : 2.6) * dt)
     const tfx = focus >= 0 ? GRAPH_NODES[focus].x : target.current.fx
     graphView.fx += (tfx - graphView.fx) * k
     graphView.fy += (tgt.fy - graphView.fy) * k
