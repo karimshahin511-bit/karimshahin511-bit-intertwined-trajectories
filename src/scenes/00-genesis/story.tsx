@@ -14,6 +14,7 @@ import { useJourney } from '../../state/store'
 import { emitNarrative } from '../../narrative/events'
 import { beginBeat, endBeat } from '../../narrative/useBeat'
 import { dbgB } from '../kit'
+import { TapZoomIntoLight } from '../../engine/optics'
 import { BIG_PET, genesisShape } from './shape'
 import { CrowdLayer } from './crowd'
 import { crowdFx, setGenesisLine } from './hint'
@@ -263,7 +264,6 @@ export function StoryLayer({ id }: { id: StoryId }) {
           const s = useJourney.getState()
           s.completeScene(1)
           emitNarrative({ type: 'transition', from: 'crowd', to: 'curiosity', kind: 'tap-zoom-into-light' })
-          // INTEGRATE(optics): tap-zoom-into-light dissolve; stand-in = the glow below fills the frame, then the veil dissolves
           s.enterScene(2)
         }
       }
@@ -369,8 +369,10 @@ export function StoryLayer({ id }: { id: StoryId }) {
 
   const portrait = getStage().portrait
   const oAt = portrait ? OTHER_AT_PORTRAIT : OTHER_AT
+  const zoomP = useMemo(() => ({ get current() { return S.current.dive } }), [])
   return (
     <>
+      <TapZoomIntoLight progress={zoomP} centre={{ x: oAt.x, y: oAt.y }} />
       <primitive object={dust.points} renderOrder={2} />
       <primitive object={halo.points} renderOrder={5} />
       <CrowdLayer crowd={crowd} tsRef={tsRef} petR={petR} centre={centre} opacityRef={opacity} />

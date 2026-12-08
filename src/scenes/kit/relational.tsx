@@ -1,15 +1,9 @@
 /**
- * Stand-in renderers for the relational light, driven only by `relational` (read-only here). INTEGRATE(optics): the optics
- * engineer's relational-light uniforms (material, aura, environment) replace these; the narrative keeps writing targets with
+ * Stand-in renderers for the relational light, driven only by `relational` (read-only here). The optics
+ * engine owns lensing / fracture / fade; this aura (own + shared + accent) stays the kit's renderer; the narrative keeps writing targets with
  * `setRelational` and nothing in the scenes has to change.
  */
-import { useEffect, useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
-import * as THREE from 'three'
 import { relational } from '../../engine/relational'
-import { getStage } from '../../engine/metrics'
-import { figmaToWorld } from '../../engine/stage'
-import { useJourney } from '../../state/store'
 import { LiveAura } from './visuals'
 
 interface XY {
@@ -45,64 +39,4 @@ export function RelationalAura({ pet, other, size = 300 }: { pet: () => XY; othe
       <LiveAura get={accent} color={relational.accentColor} renderOrder={4} />
     </>
   )
-}
-
-/**
- * Black hole stand-in: a dark disc with a slow ring at a point (relational.absorb = how far it has emerged). It darkens what is
- * behind it; the shared light is absorbed by the narrative lowering `shared`. INTEGRATE(optics): real lensing / absorption.
- */
-export function BlackHoleStandIn({ at, size = 560 }: { at: () => XY; size?: number }) {
-  const tex = useMemo(() => {
-    const c = document.createElement('canvas')
-    c.width = c.height = 256
-    const g = c.getContext('2d')!
-    const r = g.createRadialGradient(128, 128, 0, 128, 128, 128)
-    r.addColorStop(0, 'rgba(0,0,0,0.96)')
-    r.addColorStop(0.45, 'rgba(0,0,0,0.78)')
-    r.addColorStop(0.78, 'rgba(8,8,16,0.25)')
-    r.addColorStop(1, 'rgba(0,0,0,0)')
-    g.fillStyle = r
-    g.fillRect(0, 0, 256, 256)
-    g.strokeStyle = 'rgba(150,150,170,0.45)'
-    g.lineWidth = 3
-    g.beginPath()
-    for (let i = 0; i <= 90; i++) {
-      const a = i * 0.14
-      const rad = 14 + i * 1.18
-      const x = 128 + Math.cos(a) * rad
-      const y = 128 + Math.sin(a) * rad
-      if (i) g.lineTo(x, y)
-      else g.moveTo(x, y)
-    }
-    g.stroke()
-    const t = new THREE.CanvasTexture(c)
-    t.colorSpace = THREE.SRGBColorSpace
-    return t
-  }, [])
-  const mat = useMemo(() => new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, toneMapped: false }), [tex])
-  useEffect(
-    () => () => {
-      tex.dispose()
-      mat.dispose()
-    },
-    [tex, mat],
-  )
-  const geo = useMemo(() => new THREE.PlaneGeometry(1, 1), [])
-  const ref = useRef<THREE.Mesh>(null)
-  const spin = useRef(0)
-  useFrame((_, dt) => {
-    const m = ref.current
-    if (!m) return
-    const reduced = useJourney.getState().settings.reducedMotion
-    if (!reduced && !useJourney.getState().paused) spin.current += dt * 0.35 * relational.absorb
-    const p = at()
-    const w = figmaToWorld(p.x, p.y, getStage())
-    const s = size * (0.25 + 0.75 * relational.absorb)
-    m.position.set(w.x, w.y, 0)
-    m.scale.set(s, s, 1)
-    m.rotation.z = -spin.current
-    mat.opacity = Math.min(1, relational.absorb * 1.2)
-    m.visible = mat.opacity > 0.01
-  })
-  return <mesh ref={ref} geometry={geo} material={mat} renderOrder={9} />
 }

@@ -11,6 +11,7 @@ import type { SceneModule, SceneProps } from '../types'
 import { useSceneBeats } from '../../narrative/useBeat'
 import { emitNarrative } from '../../narrative/events'
 import { RelationalAura } from '../kit'
+import { FadeToDark } from '../../engine/optics'
 import { subscribeGesture } from '../../engine/input'
 import { relational } from '../../engine/relational'
 import { GlowDot, clamp01, damp, smooth, useHintDelay, useIntents, useRewindRef, useRewindState, useStageSync, useStepMachine, GlowLayer, Ripples, Thread, dbgB, type Intent, type QuadState, type Timer, type ThreadState } from '../kit'
@@ -33,7 +34,7 @@ type Step = 'start' | 'acting' | 'alt' | 'consequence' | 'dark'
  * disappears, the environment fractures, the Pet becomes the sad triangle) then DARKNESS (`dark`): the light fades, only a
  * faint gradient inside the triangle stays, and a hold on the triangle (discoverable, 1.2 s, an accumulating ring) lights the
  * way into Withdrawal. Nothing here implies that persistence could force reciprocity: the other leaves by itself.
- * INTEGRATE(optics): fracture (cracks, shards) and fade-to-dark; until then the field dims and the dissolve carries the hand-over.
+ * The fracture into this background is played by the previous scene (FractureTransition); the fade to dark is FadeToDark.
  */
 const HOLD_S = 1.2
 const HOLD_R = 150
@@ -77,6 +78,7 @@ function Rejection(_props: SceneProps) {
     complete()
     api.transition('hold-bloom', 600)
   }
+  const fadeP = useRef(0)
   const dark = useRef({ p: 0, holding: false, started: false, idle: 0, cue: false })
   const [cue, setCue] = useState(false)
   const m = useStepMachine<Step>({ initial: 'start', timers: TIMERS, onDone: finish, paused, gate: (s) => (s === 'start' ? !world.isDragging : s === 'acting' ? !((world.isDragging || tug.current.keyHeld) && tug.current.holdT < 6) : true) })
@@ -178,6 +180,7 @@ function Rejection(_props: SceneProps) {
     const D = dark.current
     // the environment and the Pet's light fade out; only a faint inner gradient stays
     fieldState.dim = damp(fieldState.dim, 0.92, 1.4, dt)
+    fadeP.current = damp(fadeP.current, 1, 1.4, dt)
     fieldState.energy = damp(fieldState.energy, 0.04, 1.4, dt)
     D.idle += dt
     if (D.holding) {
@@ -286,6 +289,7 @@ function Rejection(_props: SceneProps) {
   const hint = useHintDelay(m.idle, 3) && step === 'start'
   return (
     <>
+      <FadeToDark progress={fadeP} />
       <GlowDot state={warm} renderOrder={3} />
       <GlowDot state={cool} color="#a9c7e8" renderOrder={3} />
       <RelationalAura pet={() => pet.pos} other={() => other.pos} size={240} />

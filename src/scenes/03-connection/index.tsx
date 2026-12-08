@@ -15,7 +15,8 @@ import type { SceneModule, SceneProps } from '../types'
 import { useSceneBeats } from '../../narrative/useBeat'
 import { setRelational } from '../../engine/relational'
 import { emitNarrative } from '../../narrative/events'
-import { BlackHoleStandIn, RelationalAura, GrabHalo, LiveAura, clamp01, useGrab, useHintDelay, useIntents, useRewindState, useStageSync, useStepMachine, type Intent, type Timer } from '../kit'
+import { BlackHoleLensing } from '../../engine/optics'
+import { RelationalAura, GrabHalo, LiveAura, clamp01, useGrab, useHintDelay, useIntents, useRewindState, useStageSync, useStepMachine, type Intent, type Timer } from '../kit'
 
 const meta = SCENE_META[2]
 
@@ -229,7 +230,7 @@ function Connection(_props: SceneProps) {
     <>
       <RelationalAura pet={() => pet.pos} other={() => other.pos} size={300} />
       <LiveAura get={glow} color="#bfe6e0" renderOrder={3} />
-      <BlackHoleStandIn at={() => ({ x: 760, y: 450 })} />
+      <BlackHoleLensing centre={{ x: 760, y: 450 }} />
       <Threads pet={pet} other={other} weave={weave} visible={() => GLOW[stepRef.current]} />
       <GrabHalo body={pet} grab={grab} size={380} />
       <SvgSprite url={ringUrl} x={760} y={410} w={ringW} h={204} opacity={0.25 + GLOW[step] * 0.45} renderOrder={6} ease={4} />

@@ -5,6 +5,7 @@ import { SCENE_META } from '../../data/journey'
 import { fieldRipple, fieldState } from '../../engine/field'
 import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
 import { getStage } from '../../engine/metrics'
+import { FRACTURE_MS, FractureTransition, LightDisturbance, runProgress } from '../../engine/optics'
 import { setRelational } from '../../engine/relational'
 import { createRng } from '../../motion/rng'
 import { emitNarrative } from '../../narrative/events'
@@ -26,7 +27,7 @@ const meta = SCENE_META[3]
  * every calm one excites others, and the total never settles. Restrained: seven disturbances, one colour, no sound.
  * Hold-nothing, tap / drag only. Complete after enough attempts (or by itself), then the story moves on.
  * INTEGRATE(motion): the Pet's irregular kinematics are authored here with a few seeded sines; the 'fear' AffectMover profile
- * replaces them. INTEGRATE(optics): the disturbances are glow dots; the optics engineer's bokeh pets replace them.
+ * replaces them. The optics LightDisturbance adds the bokeh and spiky glow, driven by the chaos.
  */
 const N = 7
 const HOME_R = 300
@@ -67,6 +68,8 @@ function Overthinking(_props: SceneProps) {
   )
   const S = useRef({ t: 0, acts: 0, grab: -1, sel: -1, hover: -1, done: false, first: false, kick: 0, hesT: 0, hes: 0, discovered: false, lastLight: 0, chaos: 1 })
   const ripples = useMemo(() => new Ripples(), [])
+  const fracP = useRef(0)
+  const disturbance = useRef({ current: 0 }).current
   const drive = useRef({ x: PET_AT.x, y: PET_AT.y, size: 250, opacity: 1 })
   useSceneBeats(4, 'overthinking')
   useRewindState(
@@ -247,8 +250,10 @@ function Overthinking(_props: SceneProps) {
       apiRef.current.narrate(null)
       complete()
       // the unsteady Pet goes on to one last approach; the environment is about to fracture
-      apiRef.current.transition('fracture', 1600)
+      runProgress(fracP, FRACTURE_MS)
+      apiRef.current.transition('fracture', FRACTURE_MS)
     }
+    disturbance.current = s.chaos
     dbgB('overthinking', { t: s.t, acts: s.acts, chaos: s.chaos, calm: calmSum, grab: s.grab, hover: s.hover, done: s.done, orbs: orbs.current.map((o) => [Math.round(o.x), Math.round(o.y), Math.round(o.calm * 100) / 100]), ripples: ripples.total })
   })
 
@@ -266,6 +271,8 @@ function Overthinking(_props: SceneProps) {
   const first = orbs.current[0]
   return (
     <>
+      <LightDisturbance amount={disturbance} centre={PET_AT} />
+      <FractureTransition progress={fracP} centre={PET_AT} />
       <RelationalAura pet={() => drive.current} size={290} />
       <GlowLayer count={Ripples.CAPACITY + N * 2} fill={fill} renderOrder={4} />
       <Pet drive={drive} size={250} x={PET_AT.x} y={PET_AT.y} state={petStateOf('overthinking') ?? 'agitated'} />
