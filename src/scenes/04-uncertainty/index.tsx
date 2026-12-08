@@ -33,9 +33,9 @@ const N = 7
 const HOME_R = 300
 const BOUNDS = { x0: 130, x1: 1310, y0: 110, y1: 790 }
 const PET_AT = { x: 720, y: 450 }
-const MIN_ACTS = 5
-const MIN_TIME = 12
-const MAX_TIME = 45
+const MIN_ACTS = 3
+const MIN_TIME = 6
+const MAX_TIME = 20 // owner review: the crisis says what it has to say quickly; it never drags on
 
 interface Orb {
   x: number
