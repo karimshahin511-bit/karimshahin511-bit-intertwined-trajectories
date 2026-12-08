@@ -4,7 +4,7 @@ import { afterScene, arcComplete, nextSceneId, nodeState, reflectionPending } fr
 import { endState, startState } from './relationalBeats'
 import { emitNarrative, narrativeLog, onNarrative, resetNarrativeLog } from './events'
 import { petStateOf } from './compose'
-import { petUrl } from './assetsFallback'
+import { petComponent } from './assets'
 import { fitToRect, makeSampler } from './trajectory'
 
 describe('storyboard', () => {
@@ -25,7 +25,7 @@ describe('storyboard', () => {
     expect(petStateOf('rejection')).toBe('rejected')
     expect(petStateOf('withdrawal')).toBe('withdrawn')
     expect(petStateOf('crowd')).toBeNull()
-    expect(petUrl('hexagon')).toBe('/assets/characters/pet-withdrawn.svg')
+    expect(petComponent('hexagon')).toBe('/assets/characters/pet-withdrawn.svg')
   })
 })
 
