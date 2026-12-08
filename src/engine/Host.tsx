@@ -9,6 +9,7 @@ import { computeStage } from './stage'
 import { useStageMetrics } from './metrics'
 import { useJourney } from '../state/store'
 import { postFx } from './postfx'
+import { stepRelational, heartbeat, CAMERA_PULSE } from './relational'
 
 /**
  * Display-referred colour: Figma composites in sRGB space, so the Canvas runs `legacy` + `linear`
@@ -21,14 +22,29 @@ function StageRig() {
   const size = useThree((s) => s.size)
   const camera = useThree((s) => s.camera)
   const setMetrics = useStageMetrics((s) => s.set)
+  const base = useRef(1)
   useEffect(() => {
     const m = computeStage(size.width, size.height)
+    base.current = m.scale
     if (camera instanceof THREE.OrthographicCamera) {
       camera.zoom = m.scale
       camera.updateProjectionMatrix()
     }
     setMetrics(m)
   }, [size.width, size.height, camera, setMetrics])
+  // the persistent relational light + heartbeat advance once per frame; the heartbeat is the ONLY camera zoom pulse
+  useFrame((_, dt) => {
+    const j = useJourney.getState()
+    if (!j.paused) stepRelational(dt)
+    const k = j.settings.reducedMotion ? 0 : CAMERA_PULSE.max
+    if (camera instanceof THREE.OrthographicCamera) {
+      const z = base.current * (1 + heartbeat.pulse * k)
+      if (Math.abs(camera.zoom - z) > 1e-6) {
+        camera.zoom = z
+        camera.updateProjectionMatrix()
+      }
+    }
+  })
   return null
 }
 
