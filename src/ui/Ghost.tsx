@@ -21,8 +21,6 @@ function specs(step: GenesisStepId, touch: boolean): Spec[] {
   switch (step) {
     case 'shape':
       return [{ kind: 'drag', x: 905, y: 450, angle: 0 }]
-    case 'look':
-      return [{ kind: 'drag', x: 400, y: 640, angle: 0 }]
     case 'zoom':
       return touch
         ? [
@@ -32,8 +30,6 @@ function specs(step: GenesisStepId, touch: boolean): Spec[] {
         : [{ kind: 'drag', x: 1000, y: 300, angle: 90 }]
     case 'crowd':
       return [{ kind: 'hold', x: 960, y: 450 }]
-    case 'time':
-      return [{ kind: 'tap', x: 720, y: 450 }]
     default:
       return []
   }

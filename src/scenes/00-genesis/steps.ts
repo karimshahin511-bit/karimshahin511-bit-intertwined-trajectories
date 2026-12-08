@@ -49,10 +49,8 @@ export const GENESIS_TARGETS: Record<GenesisStepId, GenesisTarget> = {
   // the opening flight: the light leaves its body and travels the trajectory (FlightLayer owns the picture and the hand-over)
   '0d': { ...base, ...hidden, voidOpacity: 0.2, lightOpacity: 0.12, lightSize: 500, settle: 0.8, auto: null },
   shape: { ...base, ...hidden, voidOpacity: 0.16, lightOpacity: 0.34, lightSize: 680, settle: 1.4, auto: null },
-  look: { ...base, ...hidden, voidOpacity: 0.14, lightOpacity: 0.26, lightSize: 640, settle: 1.2, auto: null },
   zoom: { ...base, ...hidden, voidOpacity: 0.1, lightOpacity: 0.12, lightSize: 520, settle: 1.6, auto: null },
   crowd: { ...base, ...hidden, voidOpacity: 0.08, lightOpacity: 0.1, lightSize: 440, settle: 1.6, auto: null },
-  time: { ...base, ...hidden, voidOpacity: 0.12, lightOpacity: 0.2, lightSize: 640, settle: 1.4, auto: null },
   '0e': { ...base, petY: 470, petSize: 112, voidOpacity: 0.22, lightOpacity: 0.13, lightSize: 560, lightY: 470, trail: true, scale: 1.6, settle: 0.6, auto: 1.2 },
   '0f': { ...base, petY: 470, petSize: 92, voidOpacity: 0.175, lightOpacity: 0.06, lightSize: 500, lightY: 470, trail: true, scale: 2.4, settle: 1.2, auto: 1.0 },
   '0g': { ...base, petY: 470, petSize: 92, petOpacity: 0, voidOpacity: 0.155, lightOpacity: 0.05, lightSize: 400, lightY: 470, trail: true, scale: 2.8, headOpacity: 1, otherOpacity: 0.9, dots: 0.4, settle: 1.6, auto: 2.6 },

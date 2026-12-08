@@ -652,3 +652,40 @@ button {
     animation: ghost-in 0.01ms both !important;
   }
 }
+
+/* Reflection: the one explicit choice of the story. Quiet, centred low; two real buttons. */
+.reflection {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(72px, 14vh, 140px);
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  pointer-events: none;
+  @starting-style {
+    opacity: 0;
+    transform: translateX(-50%) translateY(8px);
+  }
+  transition:
+    opacity 0.5s ease,
+    transform 0.36s var(--ease-out);
+}
+.reflection__q {
+  margin: 0;
+  font: 500 24px/32px var(--font);
+  color: rgba(255, 255, 255, 0.95);
+  text-align: center;
+}
+.reflection__choices {
+  display: flex;
+  gap: 16px;
+  pointer-events: auto;
+}
+.reflection__choices .btn {
+  min-width: 96px;
+}
+.node-hit[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.55;
+}

@@ -6,8 +6,11 @@ import { fieldState } from '../../engine/field'
 import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
 import { usePhysics } from '../../physics'
 import { useScene } from '../api'
+import { setRelational } from '../../engine/relational'
+import { emitNarrative } from '../../narrative/events'
+import { useSceneBeats } from '../../narrative/useBeat'
 import type { SceneModule, SceneProps } from '../types'
-import { GlowDot, RefAura, clamp01, damp, smooth, useBody, useRewindRef, useStageClock, GlowLayer, Ripples, dbgB, type AuraState, type QuadState } from '../kit'
+import { GlowDot, RefAura, RelationalAura, clamp01, damp, smooth, useBody, useRewindRef, useStageClock, GlowLayer, Ripples, dbgB, type AuraState, type QuadState } from '../kit'
 
 const meta = SCENE_META[5]
 
@@ -37,6 +40,8 @@ function Withdrawal(_props: SceneProps) {
   apiRef.current = api
   const { stage, narrate } = api
   const clock = useStageClock(stage)
+  useSceneBeats(6, 'withdrawal')
+  const lightAt = useRef(0)
 
   const pet = useBody(world, { id: 'pet', x: HOME.x, y: HOME.y, radius: 80, stiffness: 11, damping: 6.5, drag: 1.2, magnet: 0 })
   const drive = useRef({ x: HOME.x, y: HOME.y, size: 102.4, opacity: 1 })
@@ -86,6 +91,7 @@ function Withdrawal(_props: SceneProps) {
     const a = apiRef.current
     if (a.paused || a.stage === 'consequence') return
     s.current.holding = true
+    emitNarrative({ type: 'hold-start', beat: 'withdrawal', target: 'withdrawal-pet' })
     s.current.heldFor = 0
     s.current.holdAtPress = s.current.hold
     s.current.idle = 0
@@ -149,7 +155,12 @@ function Withdrawal(_props: SceneProps) {
     narrate(meta.narrative[stage] ?? meta.narrative.start)
     if (stage === 'consequence') {
       s.current.done = true
+      // the Pet's own light is back (never the shared colour): commit it before the scene completes
+      setRelational({ individual: 1, intensity: 0.3 })
+      emitNarrative({ type: 'hold-complete', beat: 'withdrawal', target: 'withdrawal-pet' })
       api.complete()
+      // then the story steps back to Graph World, where it reflects
+      api.transition('graph-reveal', 3200)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, narrate])
@@ -202,6 +213,13 @@ function Withdrawal(_props: SceneProps) {
     st.breath = damp(st.breath, breathTarget, reduced ? 20 : 3.2, dt)
     st.level = damp(st.level, st.done ? 1 : clamp01(h / HOLD_TOTAL), 4 * quick, dt)
     const L = st.level
+    // holding turns the triangle into the hexagon and restores the Pet's OWN light, progressively (released: it keeps what it has)
+    lightAt.current += dt
+    if (lightAt.current > 0.2 && !st.done) {
+      lightAt.current = 0
+      setRelational({ individual: 0.05 + 0.95 * L, intensity: 0.2 + 0.2 * L })
+      if (st.holding) emitNarrative({ type: 'hold-progress', beat: 'withdrawal', target: 'withdrawal-pet', progress: clamp01(h / HOLD_TOTAL) })
+    }
     st.tapKick = damp(st.tapKick, 0, 2.2, dt)
 
     // ---- targets ----------------------------------------------------------------------
@@ -277,6 +295,7 @@ function Withdrawal(_props: SceneProps) {
     <>
       <GlowDot state={bloom} renderOrder={4} />
       <GlowLayer count={Ripples.CAPACITY + 14} fill={(put, dt) => fillMotes(put, dt)} renderOrder={4} />
+      <RelationalAura pet={() => pet.pos} size={260} />
       <RefAura state={aura} />
       <TouchRing x={HOME.x} y={HOME.y} size={176} opacity={stage === 'start' || stage === 'acting' ? (hint ? 0.7 : 0.35) : 0} pulse={hint} faded={!hint} />
       <Pet drive={drive} size={102.4} x={HOME.x} y={HOME.y} state={petState} />

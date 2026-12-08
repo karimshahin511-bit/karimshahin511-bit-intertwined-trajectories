@@ -26,7 +26,7 @@ async function flightToShape(page: Page) {
   await page.waitForTimeout(900)
 }
 
-test('genesis: flight, shape by pointer, look, zoom out, crowd with hold-to-slow, then the graph', async ({ page }) => {
+test('genesis: flight, shape by pointer, zoom out, crowd with hold-to-slow, the other entity is found and tapped, Curiosity begins', async ({ page }) => {
   test.setTimeout(180_000)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(String(e)))
@@ -43,11 +43,6 @@ test('genesis: flight, shape by pointer, look, zoom out, crowd with hold-to-slow
   await page.mouse.up()
   await until(page, 'shape', (s) => !s.grabbed && s.deviation > 0.05)
   await page.getByTestId('shape-done').click()
-  await step(page).toBe('look')
-  // look: eyes follow the pointer on both sides
-  await page.mouse.move(300, 450, { steps: 6 })
-  await page.mouse.move(1150, 450, { steps: 10 })
-  await until(page, 'story', (s) => s.L && s.R, 12_000)
   await step(page).toBe('zoom')
   await page.mouse.move(720, 450)
   for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 400)
@@ -57,19 +52,16 @@ test('genesis: flight, shape by pointer, look, zoom out, crowd with hold-to-slow
   await page.keyboard.down('Space')
   await until(page, 'story', (s) => s.ts < Math.min(0.5, before), 6_000)
   await until(page, 'story', (s) => s.slowed, 12_000)
+  // keep holding: the other entity (its own luminous field) resolves and is discovered; time then STAYS slowed
+  await until(page, 'story', (s) => s.discovered, 60_000)
   await page.keyboard.up('Space')
-  // time passes: every press is one day; four days accelerate into a blur and the journey goes on
-  await step(page).toBe('time')
-  await page.waitForTimeout(700)
-  const d0 = (await B(page, 'story')).days
-  expect(d0).toBe(0)
-  for (let i = 0; i < 4; i++) {
-    await page.mouse.click(900, 600)
-    await page.waitForTimeout(350)
-  }
-  await until(page, 'story', (s) => s.days >= 4 && s.speed > 2, 8_000)
-  await until(page, 'story', (s) => s.blur > 0, 12_000)
-  await expect.poll(async () => (await dbg(page)).phase, { timeout: 40_000 }).toBe('graph')
+  await page.waitForTimeout(1500)
+  expect((await B(page, 'story')).ts).toBeLessThan(0.2)
+  // a tap on its light is the transition into Curiosity (the signifier ring sits on it)
+  const o = (await B(page, 'story')).other
+  await page.mouse.click(o.x, o.y)
+  await expect.poll(async () => (await dbg(page)).phase, { timeout: 40_000 }).toBe('scene')
+  expect((await dbg(page)).sceneId).toBe(2)
   expect(errors, errors.join('\n')).toEqual([])
 })
 
@@ -84,7 +76,7 @@ test('shape by keyboard: Tab cycles anchors, arrows nudge, Enter confirms, shape
   expect(Math.abs(s.area - 1)).toBeLessThanOrEqual(0.03)
   expect(a0).toBeGreaterThanOrEqual(0)
   await page.keyboard.press('Enter')
-  await step(page).toBe('look')
+  await step(page).toBe('zoom')
   const saved = await page.evaluate(() => (window as unknown as { __IT_DEBUG: { petShape?: number } }).__IT_DEBUG.petShape ?? 0)
   expect(saved).toBeGreaterThanOrEqual(48)
 })

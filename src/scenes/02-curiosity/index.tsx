@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { HintChevron, OtherFigure, Pet, TouchRing, type OtherState, type PetState } from '../../characters'
+import { HintChevron, OtherFigure, Pet, RopeTrail, TouchRing, type OtherState, type PetState } from '../../characters'
 import { SCENE_META } from '../../data/journey'
 import { fieldState } from '../../engine/field'
 import { input } from '../../engine/input'
@@ -8,7 +8,13 @@ import { useBody, useField, usePhysics } from '../../physics'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
-import { GrabHalo, LiveAura, clamp01, useGrab, useHintDelay, useIntents, useRewindState, useStageSync, useStepMachine, type Intent, type Timer } from '../kit'
+import { storyboardPlacement } from '../../narrative/compose'
+import { PARTNER_LINE, GRAPH_NODES, fractionAlong } from '../../graph/data'
+import { fitToRect, slicePolyline } from '../../narrative/trajectory'
+import { arcPathThrough, createEntityMover, type AffectMover } from '../../motion'
+import { setRelational } from '../../engine/relational'
+import { useSceneBeats } from '../../narrative/useBeat'
+import { RelationalAura, GrabHalo, LiveAura, clamp01, dbgB, useGrab, useHintDelay, useIntents, useRewindState, useStageSync, useStepMachine, type Intent, type Timer } from '../kit'
 
 const meta = SCENE_META[1]
 
@@ -16,26 +22,34 @@ const meta = SCENE_META[1]
  * Scene 2 · Curiosity (Figma "Scene 3"). Approach, stay, or step back.
  * Steps (scenes.json): rest -> noticed -> stay | near -> met | (near + approach again) rushed -> wary | back -> followed.
  * Slow approach is met by the Other; rushing makes it draw back to keep its own light.
+ * Storyboard beats: CURIOSITY (every step above; the accent of the other's colour appears around the Pet's aura and stays)
+ * then FOLLOWING (`follow`): the Other moves off along an irregular authored line and the Pet follows it; after ~5.5 s they
+ * catch up and the story moves on to Connection. Every route through Curiosity ends in `follow`.
  */
-type Step = 'rest' | 'noticed' | 'stay' | 'near' | 'met' | 'rushed' | 'wary' | 'back' | 'followed'
+type Step = 'rest' | 'noticed' | 'stay' | 'near' | 'met' | 'rushed' | 'wary' | 'back' | 'followed' | 'follow'
+/** Fallback end of the follow step if the catch-up never fires (never expected). */
+const FOLLOW_S = 11
 
-const STAGE: Record<Step, StageVariant> = { rest: 'start', noticed: 'start', stay: 'consequence', near: 'acting', met: 'consequence', rushed: 'acting', wary: 'consequence', back: 'alt', followed: 'consequence' }
+const STAGE: Record<Step, StageVariant> = { rest: 'start', noticed: 'start', stay: 'consequence', near: 'acting', met: 'consequence', rushed: 'acting', wary: 'consequence', back: 'alt', followed: 'consequence', follow: 'acting' }
 
 const TIMERS: Partial<Record<Step, Timer<Step>>> = {
   rest: [4, 'noticed'],
   noticed: [5, 'stay'],
-  stay: [6, 'done'],
+  stay: [6, 'follow'],
   near: [2.5, 'met'],
-  met: [3, 'done'],
+  met: [3, 'follow'],
   rushed: [2, 'wary'],
-  wary: [3, 'done'],
+  wary: [3, 'follow'],
   back: [1.5, 'followed'],
-  followed: [3, 'done'],
+  followed: [3, 'follow'],
+  follow: [FOLLOW_S, 'done'],
 }
 
 /** Figma-px centres per step. */
+/** The Other's first place in the storyboard (upper right of the frame), data-driven from storyboard.json. */
+const SB_OTHER = storyboardPlacement('curiosity', 'other')
 const HOME: Record<Step, { pet: [number, number]; other: [number, number] }> = {
-  rest: { pet: [440, 418], other: [1100, 195] },
+  rest: { pet: [440, 418], other: SB_OTHER ? [SB_OTHER.x, SB_OTHER.y] : [1100, 195] },
   noticed: { pet: [440, 418], other: [1075, 210] },
   stay: { pet: [440, 418], other: [900, 270] },
   near: { pet: [640, 380], other: [1050, 215] },
@@ -44,10 +58,11 @@ const HOME: Record<Step, { pet: [number, number]; other: [number, number] }> = {
   wary: { pet: [690, 385], other: [1300, 105] },
   back: { pet: [300, 440], other: [1100, 195] },
   followed: { pet: [300, 440], other: [830, 300] },
+  follow: { pet: [440, 418], other: [900, 270] },
 }
 
-const PET: Record<Step, PetState> = { rest: 'neutral', noticed: 'curious', stay: 'curious', near: 'curious', met: 'connected', rushed: 'uncertain', wary: 'uncertain', back: 'uncertain', followed: 'curious' }
-const OTHER: Record<Step, OtherState> = { rest: 'present', noticed: 'present', stay: 'present', near: 'present', met: 'present', rushed: 'turning-away', wary: 'turning-away', back: 'present', followed: 'present' }
+const PET: Record<Step, PetState> = { rest: 'neutral', noticed: 'curious', stay: 'curious', near: 'curious', met: 'connected', rushed: 'uncertain', wary: 'uncertain', back: 'uncertain', followed: 'curious', follow: 'curious' }
+const OTHER: Record<Step, OtherState> = { rest: 'present', noticed: 'present', stay: 'present', near: 'present', met: 'present', rushed: 'turning-away', wary: 'turning-away', back: 'present', followed: 'present', follow: 'present' }
 
 function Curiosity(_props: SceneProps) {
   const api = useScene(2)
@@ -65,8 +80,17 @@ function Curiosity(_props: SceneProps) {
     (v) => Object.assign(wary.current, v),
   )
   // a slow approach lets them settle; while they are still wary the touch waits
-  const m = useStepMachine<Step>({ initial: 'rest', timers: TIMERS, onDone: complete, paused, gate: (st) => st !== 'near' || wary.current.w < 0.5 })
+  const fin = useRef(false)
+  const finish = () => {
+    if (fin.current) return
+    fin.current = true
+    complete()
+    // the catch-up hands over to Connection
+    api.transition('catch-up', 500)
+  }
+  const m = useStepMachine<Step>({ initial: 'rest', timers: TIMERS, onDone: finish, paused, gate: (st) => st !== 'near' || wary.current.w < 0.5 })
   const { step, stepRef, go, touch, done } = m
+  useSceneBeats(2, step === 'follow' ? 'following' : 'curiosity')
   useStageSync(api, step, (s) => STAGE[s], meta.narrative)
 
   // light attraction / repulsion between the two lights (soft; the spring leash does most of the work)
@@ -187,6 +211,59 @@ function Curiosity(_props: SceneProps) {
     } else rush.t = Math.max(0, rush.t - dt)
   })
 
+  // ---- FOLLOWING: the Other leaves along an irregular authored line (the Figma partner trajectory, fitted to the frame);
+  // the Pet follows it and catches up after ~5-6 s (AffectMover follow mode). INTEGRATE(figma): the exact frame-space path
+  // from src/data/figma/storyboard.json replaces the fitted graph-line segment.
+  const followPath = useMemo(() => {
+    const a = fractionAlong(PARTNER_LINE, GRAPH_NODES[1])
+    const b = fractionAlong(PARTNER_LINE, GRAPH_NODES[2])
+    const pts = fitToRect(slicePolyline(PARTNER_LINE, Math.min(a, b), Math.max(a, b)), { x: 330, y: 230, w: 760, h: 360 })
+    return arcPathThrough(pts.filter((_, i) => i % 4 === 0 || i === pts.length - 1).map((p) => [p.x, p.y] as const))
+  }, [])
+  const fol = useRef<{ leader: AffectMover; follower: AffectMover; t: number; caught: number } | null>(null)
+  useFrame((_, dtRaw) => {
+    if (stepRef.current !== 'follow') {
+      fol.current = null
+      return
+    }
+    if (paused || world.rewinding) return
+    const dt = Math.min(dtRaw, 0.1)
+    if (!fol.current) {
+      const lag = Math.min(320, followPath.length * 0.22)
+      const leader = createEntityMover(followPath, 'curiosity', { seed: 3, startS: lag / followPath.length + 0.02 })
+      const follower = createEntityMover(followPath, 'curiosity', { seed: 5 })
+      follower.follow(leader, { lag })
+      fol.current = { leader, follower, t: 0, caught: 0 }
+      other.stiffness = 16
+      other.damping = 7
+      pet.stiffness = 18
+    }
+    const F = fol.current
+    F.t += dt
+    // the first moments the two glide to their marks; then the Other sets off
+    if (F.t > 0.9) {
+      const lf = F.leader.advance(dt, { reduced: reducedMotion })
+      other.target = { x: lf.x, y: lf.y }
+      const ff = F.follower.advance(dt, { reduced: reducedMotion, other: F.leader })
+      pet.target = { x: ff.x, y: ff.y }
+      if (ff.caughtUp) {
+        if (F.caught === 0) {
+          // caught up: shared light starts, coordination begins (Connection picks up from here)
+          setRelational({ shared: 0.35, coherence: 0.7, intensity: 0.7 })
+          F.follower.setProfile('connection', 2)
+        }
+        F.caught += dt
+        if (F.caught > 0.9) finish()
+      }
+    } else {
+      const lf = F.leader.frame
+      other.target = { x: lf.x, y: lf.y }
+      const ff = F.follower.frame
+      pet.target = { x: ff.x, y: ff.y }
+    }
+    dbgB('following', { t: F.t, gap: F.follower.frame.gap, caught: F.caught })
+  })
+
   const showHint = useHintDelay(m.idle, 9) && (step === 'rest' || step === 'noticed')
   const glow = () => {
     const x = (pet.pos.x + other.pos.x) / 2
@@ -207,7 +284,9 @@ function Curiosity(_props: SceneProps) {
 
   return (
     <>
+      <RelationalAura pet={() => pet.pos} other={() => other.pos} size={300} />
       <LiveAura get={glow} color="#a9c7e8" renderOrder={4} />
+      {step === 'follow' && <RopeTrail body={other} />}
       <LiveAura get={comfort} color="#b9a7ff" renderOrder={3} />
       <GrabHalo body={pet} grab={grab} size={360} />
       <Pet body={pet} size={270} state={PET[step]} />

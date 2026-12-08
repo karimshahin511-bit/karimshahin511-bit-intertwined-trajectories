@@ -31,7 +31,7 @@ scale by the viewport yourself.
 - Placeholders: `makeScene` (item list) and `usePlaceholderFlow` (timed start to settled flow).
 
 ## Reference implementation
-`01-encounter/index.tsx` uses physics, drag, the field and a rope trail. Copy its structure.
+`02-curiosity/index.tsx` uses physics, drag, the field, a rope trail and the narrative beats. Copy its structure.
 
 ## Rules
 Scenes never touch the DOM; chrome is in `src/ui`. Do not add controls beyond the essential set.

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useSceneBeats } from '../../narrative/useBeat'
 import { useFrame } from '@react-three/fiber'
 import { HintChevron, Partner, Pet, type PartnerState, type PetState } from '../../characters'
 import { ENDING_COPY, SCENE_META } from '../../data/journey'
@@ -39,6 +40,7 @@ const STATION_X = (i: number) => 144 + 144 * i
 const DOTS_PER_SEG = 12
 function Ending(_props: SceneProps) {
   const api = useScene(9)
+  useSceneBeats(9, 'ending-positive')
   const world = usePhysics()
   const apiRef = useRef(api)
   apiRef.current = api

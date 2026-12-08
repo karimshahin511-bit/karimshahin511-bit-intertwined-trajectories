@@ -9,6 +9,8 @@ import { useJourney } from '../state/store'
 import { DUST, GRAPH_NODES, NODE0_FRACTION, PARTNER_LINE, PET_LINE, REGIONS, REGION_FILES, type Pt, type RegionName } from './data'
 import { GlowPoints } from './GlowPoints'
 import { graphView } from './view'
+import { CONTRIBUTIONS } from '../narrative/graphContrib'
+import { fractionAlong, GRAPH_NODES as NODES } from './data'
 
 export interface GraphParams {
   /** Which regions are lit ('reached') or previewed ('next'). */
@@ -30,6 +32,12 @@ export interface GraphParams {
   other: { pt: Pt | null; opacity: number; color: string; core: string }
   /** Extra faint emphasis on the head glow. */
   headBoost: number
+  /** Revealed part of the Partner line (arc-length fraction, 0..1). */
+  partnerEnd: number
+  /** 0..1 faint full-length roadmap of both lines (the part not yet reached). */
+  ghost: number
+  /** Scene ids that are still locked (their nodes are dimmed). */
+  locked: number[]
 }
 
 export function defaultGraphParams(): GraphParams {
@@ -48,6 +56,9 @@ export function defaultGraphParams(): GraphParams {
     pet: { pt: null, opacity: 1 },
     other: { pt: null, opacity: 1, color: '#7a70d6', core: '#e5e0ff' },
     headBoost: 1,
+    partnerEnd: 1,
+    ghost: 0,
+    locked: [],
   }
 }
 
@@ -162,6 +173,19 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
   }, [])
   const petMat = useMemo(() => createTrajectoryLineMaterial({ color: '#dbebff', glow: '#cfe3ff' }), [])
   const partnerMat = useMemo(() => createTrajectoryLineMaterial({ color: '#f7b55c', glow: '#ffad45' }), [])
+  // the faint full-length roadmap (locked part) and the light each completed beat adds along the lines
+  const ghostPet = useMemo(() => createTrajectoryLineMaterial({ color: '#8a9bbf', glow: '#6d7fa6' }), [])
+  const ghostPartner = useMemo(() => createTrajectoryLineMaterial({ color: '#a58a6a', glow: '#8a6d4a' }), [])
+  const contribs = useMemo(
+    () =>
+      CONTRIBUTIONS.map((c) => {
+        const line = c.line === 'pet' ? PET_LINE : PARTNER_LINE
+        const a = fractionAlong(line, NODES[c.from])
+        const b = fractionAlong(line, NODES[c.to])
+        return { c, a: Math.min(a, b), b: Math.max(a, b), mat: createTrajectoryLineMaterial({ color: c.color, glow: c.glow }), alpha: 0 }
+      }),
+    [],
+  )
   const dust = useMemo(() => new GlowPoints(DUST.length, 0.5), [])
   const halos = useMemo(() => new GlowPoints(GRAPH_NODES.length + 2 + SHAPE_PTS, 1), [])
   const cores = useMemo(() => new GlowPoints(GRAPH_NODES.length + 2 + SHAPE_PTS, 0.18), [])
@@ -177,8 +201,11 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
       dust.dispose()
       halos.dispose()
       cores.dispose()
+      ghostPet.dispose()
+      ghostPartner.dispose()
+      contribs.forEach((q) => q.mat.dispose())
     },
-    [petGeo, partnerGeo, petMat, partnerMat, dust, halos, cores],
+    [petGeo, partnerGeo, petMat, partnerMat, dust, halos, cores, ghostPet, ghostPartner, contribs],
   )
 
   useFrame((_, dt) => {
@@ -208,8 +235,33 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
     }
     petMat.uniforms.uProgress.value = pr.petEnd
     petMat.uniforms.uStart.value = pr.petStart
-    partnerMat.uniforms.uProgress.value = 1
+    partnerMat.uniforms.uProgress.value = pr.partnerEnd
     partnerMat.uniforms.uStart.value = 0
+    // roadmap ghost (the lines not yet reached) and the contributions of completed beats
+    for (const [m, op] of [[ghostPet, pr.ghost], [ghostPartner, pr.ghost * 0.8]] as const) {
+      m.uniforms.uHalfWidth.value = half * 0.8
+      m.uniforms.uCoreFrac.value = coreFrac
+      m.uniforms.uOpacity.value = op * v.opacity
+      m.uniforms.uTime.value = t
+      m.uniforms.uShimmer.value = 0
+      m.uniforms.uHaloAmount.value = 0.2
+      m.uniforms.uProgress.value = 1
+      m.uniforms.uStart.value = 0
+    }
+    for (const q of contribs) {
+      const on = pr.completed.includes(q.c.scene) ? 1 : 0
+      q.alpha += (on - q.alpha) * (1 - Math.exp(-(reduced ? 20 : 2.4) * dt))
+      const m = q.mat
+      m.uniforms.uHalfWidth.value = half * q.c.width
+      m.uniforms.uCoreFrac.value = Math.min(0.5, coreFrac * 0.8)
+      m.uniforms.uOpacity.value = q.alpha * q.c.opacity * v.opacity
+      m.uniforms.uTime.value = t
+      m.uniforms.uShimmer.value = reduced ? 0 : 0.4
+      m.uniforms.uHaloAmount.value = 0.7
+      m.uniforms.uStart.value = q.a
+      // revealed progressively along the stretch as it fades in (chronological: the line fills as the beat is remembered)
+      m.uniforms.uProgress.value = q.a + (q.b - q.a) * Math.min(1, q.alpha * 1.05)
+    }
 
     // dust
     for (let i = 0; i < DUST.length; i++) {
@@ -226,7 +278,8 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
       const done = pr.completed.includes(n.scene)
       const isNext = pr.nextScene === n.scene
       const hot = hotNode() === i
-      const target = (done ? 1 : isNext ? 0.75 + 0.25 * pulse : 0.5) * pr.nodeOpacity * v.opacity
+      const locked = pr.locked.includes(n.scene)
+      const target = (done ? 1 : isNext ? 0.75 + 0.25 * pulse : locked ? 0.18 : 0.5) * pr.nodeOpacity * v.opacity
       nodeAlpha.current[i] += (target - nodeAlpha.current[i]) * (1 - Math.exp(-8 * dt))
       const al = nodeAlpha.current[i]
       const pull = graphUi.pull[i]
@@ -283,12 +336,23 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
       ))}
       <FacetsLayer params={params} />
       <primitive object={dust.points} renderOrder={3} />
+      <mesh geometry={partnerGeo} renderOrder={3} frustumCulled={false}>
+        <primitive object={ghostPartner} attach="material" />
+      </mesh>
+      <mesh geometry={petGeo} renderOrder={3} frustumCulled={false}>
+        <primitive object={ghostPet} attach="material" />
+      </mesh>
       <mesh geometry={partnerGeo} renderOrder={4} frustumCulled={false}>
         <primitive object={partnerMat} attach="material" />
       </mesh>
       <mesh geometry={petGeo} renderOrder={5} frustumCulled={false}>
         <primitive object={petMat} attach="material" />
       </mesh>
+      {contribs.map((q, i) => (
+        <mesh key={i} geometry={q.c.line === 'pet' ? petGeo : partnerGeo} renderOrder={5} frustumCulled={false}>
+          <primitive object={q.mat} attach="material" />
+        </mesh>
+      ))}
       <primitive object={halos.points} renderOrder={6} />
       <primitive object={cores.points} renderOrder={7} />
     </group>

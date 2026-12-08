@@ -12,7 +12,11 @@ import { useBody, useField, usePhysics } from '../../physics'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
-import { GrabHalo, LiveAura, clamp01, useGrab, useHintDelay, useIntents, useRewindState, useStageSync, useStepMachine, type Intent, type Timer } from '../kit'
+import { useSceneBeats } from '../../narrative/useBeat'
+import { setRelational } from '../../engine/relational'
+import { emitNarrative } from '../../narrative/events'
+import { BlackHoleLensing } from '../../engine/optics'
+import { RelationalAura, GrabHalo, LiveAura, clamp01, useGrab, useHintDelay, useIntents, useRewindState, useStageSync, useStepMachine, type Intent, type Timer } from '../kit'
 
 const meta = SCENE_META[2]
 
@@ -22,9 +26,14 @@ const meta = SCENE_META[2]
  * -> a pulse from the Partner: answer it (Enter / click / Space) -> answered, or it fades back to woven.
  * Releasing at held-2 loosens the hold: loose.
  */
-type Step = 'apart' | 'touch' | 'held-1' | 'held-2' | 'held-3' | 'woven' | 'pulse' | 'answered' | 'loose'
+type Step = 'apart' | 'touch' | 'held-1' | 'held-2' | 'held-3' | 'woven' | 'pulse' | 'answered' | 'loose' | 'blackhole'
+/**
+ * Storyboard beats: CONNECTION (every step above) then BLACK HOLE (`blackhole`): a dark spiral emerges at the centre of the
+ * infinity, absorbs the shared light, the motion desynchronises, the other detaches and gently disappears, the Pet stays central.
+ * Every route ends there: answering the pulse, being woven for a while, or loosening the hold.
+ */
 
-const STAGE: Record<Step, StageVariant> = { apart: 'start', touch: 'acting', 'held-1': 'acting', 'held-2': 'acting', 'held-3': 'acting', woven: 'consequence', pulse: 'consequence', answered: 'consequence', loose: 'alt' }
+const STAGE: Record<Step, StageVariant> = { apart: 'start', touch: 'acting', 'held-1': 'acting', 'held-2': 'acting', 'held-3': 'acting', woven: 'consequence', pulse: 'consequence', answered: 'consequence', loose: 'alt', blackhole: 'consequence' }
 
 const TIMERS: Partial<Record<Step, Timer<Step>>> = {
   touch: [15, 'done'],
@@ -32,8 +41,9 @@ const TIMERS: Partial<Record<Step, Timer<Step>>> = {
   'held-2': [2.5, 'held-3'],
   woven: [4, 'pulse'],
   pulse: [2.2, 'woven'],
-  answered: [3, 'done'],
-  loose: [6, 'done'],
+  answered: [3, 'blackhole'],
+  loose: [6, 'blackhole'],
+  blackhole: [8, 'done'],
 }
 
 const HOME: Record<Step, { pet: [number, number]; other: [number, number] }> = {
@@ -46,12 +56,13 @@ const HOME: Record<Step, { pet: [number, number]; other: [number, number] }> = {
   pulse: { pet: [655, 450], other: [870, 452] },
   answered: { pet: [690, 448], other: [835, 450] },
   loose: { pet: [520, 470], other: [985, 480] },
+  blackhole: { pet: [720, 450], other: [1400, 250] },
 }
 
-const PET: Record<Step, PetState> = { apart: 'curious', touch: 'curious', 'held-1': 'connected', 'held-2': 'connected', 'held-3': 'connected', woven: 'connected', pulse: 'connected', answered: 'excited', loose: 'curious' }
-const OTHER: Record<Step, OtherState> = { apart: 'present', touch: 'present', 'held-1': 'present', 'held-2': 'turning-away', 'held-3': 'present', woven: 'present', pulse: 'present', answered: 'present', loose: 'turning-away' }
+const PET: Record<Step, PetState> = { apart: 'curious', touch: 'curious', 'held-1': 'connected', 'held-2': 'connected', 'held-3': 'connected', woven: 'connected', pulse: 'connected', answered: 'excited', loose: 'curious', blackhole: 'neutral' }
+const OTHER: Record<Step, OtherState> = { apart: 'present', touch: 'present', 'held-1': 'present', 'held-2': 'turning-away', 'held-3': 'present', woven: 'present', pulse: 'present', answered: 'present', loose: 'turning-away', blackhole: 'turning-away' }
 /** between-glow intensity (Figma: 0.3 -> 0.9 as held). */
-const GLOW: Record<Step, number> = { apart: 0.3, touch: 0.4, 'held-1': 0.55, 'held-2': 0.7, 'held-3': 0.9, woven: 0.75, pulse: 0.95, answered: 1, loose: 0.35 }
+const GLOW: Record<Step, number> = { apart: 0.3, touch: 0.4, 'held-1': 0.55, 'held-2': 0.7, 'held-3': 0.9, woven: 0.75, pulse: 0.95, answered: 1, loose: 0.35, blackhole: 0 }
 
 function Connection(_props: SceneProps) {
   const api = useScene(3)
@@ -71,9 +82,27 @@ function Connection(_props: SceneProps) {
     },
   )
 
-  const m = useStepMachine<Step>({ initial: 'apart', timers: TIMERS, onDone: complete, paused, gate: (s) => (s === 'held-1' || s === 'held-2' ? holding.current : true) })
+  const fin = useRef(false)
+  const finish = () => {
+    if (fin.current) return
+    fin.current = true
+    complete()
+    // the optical distortion carries the story into Uncertainty
+    api.transition('lensing', 500)
+  }
+  const woven = useRef(0)
+  const m = useStepMachine<Step>({ initial: 'apart', timers: TIMERS, onDone: finish, paused, gate: (s) => (s === 'held-1' || s === 'held-2' ? holding.current : true) })
   const { step, stepRef, go, touch, done } = m
   useStageSync(api, step, (s) => STAGE[s], meta.narrative)
+  useSceneBeats(3, step === 'blackhole' ? 'blackhole' : 'connection')
+  // relational light of the Connection beat: the shared light and the coordination grow with the hold, the intensity follows
+  useEffect(() => {
+    if (step === 'blackhole') return
+    setRelational({ shared: GLOW[step] * 0.9, coherence: step === 'loose' ? 0.15 : GLOW[step], intensity: 0.4 + 0.5 * GLOW[step] })
+    if (step === 'woven' && ++woven.current >= 3) go('blackhole') // woven for a while: the black hole emerges
+    if (step === 'held-3') emitNarrative({ type: 'hold-complete', beat: 'connection', target: 'connection' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step])
 
   // the two lights lean toward each other once touching (soft magnetic field)
   const field = useField(world, { a: pet, b: other, strength: 0, softening: 120, maxForce: 300 })
@@ -88,8 +117,8 @@ function Connection(_props: SceneProps) {
     other.damping = 5.2 * Math.sqrt(q)
     field.strength = step.startsWith('held') || step === 'woven' ? 6e5 : 0
     fieldState.energy = 0.25 + GLOW[step] * 0.6
-    fieldState.dim = 0
-    fieldState.mood = step === 'loose' ? 'withdrawn' : step === 'held-3' || step === 'woven' || step === 'answered' ? 'warm' : step === 'apart' ? 'curious' : 'connected'
+    fieldState.dim = step === 'blackhole' ? 0.3 : 0
+    fieldState.mood = step === 'blackhole' ? 'withdrawn' : step === 'loose' ? 'withdrawn' : step === 'held-3' || step === 'woven' || step === 'answered' ? 'warm' : step === 'apart' ? 'curious' : 'connected'
     if (step === 'woven' || step === 'pulse' || step === 'answered') complete()
   }, [step, pet, other, field, reducedMotion, complete])
 
@@ -199,12 +228,14 @@ function Connection(_props: SceneProps) {
 
   return (
     <>
+      <RelationalAura pet={() => pet.pos} other={() => other.pos} size={300} />
       <LiveAura get={glow} color="#bfe6e0" renderOrder={3} />
+      <BlackHoleLensing centre={{ x: 760, y: 450 }} />
       <Threads pet={pet} other={other} weave={weave} visible={() => GLOW[stepRef.current]} />
       <GrabHalo body={pet} grab={grab} size={380} />
       <SvgSprite url={ringUrl} x={760} y={410} w={ringW} h={204} opacity={0.25 + GLOW[step] * 0.45} renderOrder={6} ease={4} />
       <Pet body={pet} size={260} state={PET[step]} />
-      <OtherFigure body={other} size={240} variant="other-rejects-pet" state={OTHER[step]} ease={5} />
+      <OtherFigure body={other} size={240} variant="other-rejects-pet" state={OTHER[step]} opacity={step === 'blackhole' ? 0 : 1} ease={step === 'blackhole' ? 1.1 : 5} />
       {step === 'apart' && idleHint && <HintChevron x={pet.pos.x + 190} y={pet.pos.y} size={44} />}
       {(step === 'touch' || step === 'apart') && idleHint && <TouchRing x={pet.pos.x} y={pet.pos.y} size={210} />}
       {step === 'pulse' && <TouchRing x={other.pos.x} y={other.pos.y} size={260} opacity={0.8} />}

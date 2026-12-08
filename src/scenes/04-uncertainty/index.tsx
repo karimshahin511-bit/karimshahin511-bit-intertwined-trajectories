@@ -1,323 +1,285 @@
-import { useEffect, useRef, useState, type MutableRefObject } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { OtherFigure, Pet, SvgSprite, TouchRing, type CharacterHandle, type OtherState, type PetState } from '../../characters'
+import { Pet, TouchRing } from '../../characters'
 import { SCENE_META } from '../../data/journey'
 import { fieldRipple, fieldState } from '../../engine/field'
-import { input, subscribeGesture } from '../../engine/input'
-import { useBody, usePhysics } from '../../physics'
-import type { StageVariant } from '../../state/store'
+import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
+import { getStage } from '../../engine/metrics'
+import { FRACTURE_MS, FractureTransition, LightDisturbance, runProgress } from '../../engine/optics'
+import { setRelational } from '../../engine/relational'
+import { createRng } from '../../motion/rng'
+import { emitNarrative } from '../../narrative/events'
+import { petStateOf } from '../../narrative/compose'
+import { useSceneBeats } from '../../narrative/useBeat'
+import { usePhysics } from '../../physics'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
-import { GlowDot, LiveAura, clamp01, useHintDelay, useIntents, useRewindState, useStageSync, useStepMachine, type Intent, type QuadState, type Timer } from '../kit'
+import { GlowLayer, RelationalAura, Ripples, dbgB, damp, useRewindState } from '../kit'
 
 const meta = SCENE_META[3]
 
 /**
- * Scene 4 · Uncertainty (Figma "Scene 6"). Taps (click / Enter) tangle the ring around the Pet; each tangle
- * decays after 4 s. Stillness (hold Space, or press and hold) lets it breathe, loosen, clear; a reply follows.
- * Turning away (Left / swipe left) lets the distance grow instead.
+ * Scene 4 - OVERTHINKING (storyboard "light, crisis and disorder"). The spiky Pet amid luminous disturbances: irregular
+ * kinematics, oscillation, hesitation. The player tries to reorganise them by direct manipulation:
+ *  - drag a disturbance: it follows the pointer 1:1; where it is let go it settles a moment, but its neighbours are jostled;
+ *  - tap one (or Left / Right to choose + Enter): it calms with a pulse of light, and two others flare up in answer.
+ * Each action answers locally (a ring of light at that disturbance). Full control is impossible by design: calm decays,
+ * every calm one excites others, and the total never settles. Restrained: seven disturbances, one colour, no sound.
+ * Hold-nothing, tap / drag only. Complete after enough attempts (or by itself), then the story moves on.
+ * INTEGRATE(motion): the Pet's irregular kinematics are authored here with a few seeded sines; the 'fear' AffectMover profile
+ * replaces them. The optics LightDisturbance adds the bokeh and spiky glow, driven by the chaos.
  */
-type Step = 'quiet' | 'tangle-1' | 'tangle-2' | 'tangle-3' | 'breathe' | 'clear' | 'reply' | 'followed' | 'away' | 'away-diverge'
+const N = 7
+const HOME_R = 300
+const BOUNDS = { x0: 130, x1: 1310, y0: 110, y1: 790 }
+const PET_AT = { x: 720, y: 450 }
+const MIN_ACTS = 5
+const MIN_TIME = 12
+const MAX_TIME = 45
 
-const STAGE: Record<Step, StageVariant> = {
-  quiet: 'start',
-  'tangle-1': 'acting',
-  'tangle-2': 'acting',
-  'tangle-3': 'acting',
-  breathe: 'acting',
-  clear: 'consequence',
-  reply: 'consequence',
-  followed: 'consequence',
-  away: 'alt',
-  'away-diverge': 'alt',
-}
-
-const TIMERS: Partial<Record<Step, Timer<Step>>> = {
-  'tangle-1': [4, 'quiet'],
-  'tangle-2': [4, 'tangle-1'],
-  'tangle-3': [4, 'tangle-2'],
-  breathe: [6, 'clear'],
-  clear: [3.5, 'reply'],
-  reply: [2, 'done'],
-  followed: [2.5, 'reply'],
-  away: [3, 'away-diverge'],
-  'away-diverge': [3, 'done'],
+interface Orb {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  hx: number
+  hy: number
+  calm: number
+  flare: number
+  size: number
+  ph: number
 }
 
-const PET_AT: Record<Step, [number, number]> = {
-  quiet: [720, 437], 'tangle-1': [720, 437], 'tangle-2': [720, 437], 'tangle-3': [720, 437], breathe: [720, 437],
-  clear: [720, 437], reply: [700, 437], followed: [690, 437], away: [560, 450], 'away-diverge': [520, 455],
-}
-const OTHER_AT: Record<Step, [number, number]> = {
-  quiet: [1243, 567], 'tangle-1': [1250, 572], 'tangle-2': [1262, 580], 'tangle-3': [1275, 590], breathe: [1235, 565],
-  clear: [1150, 555], reply: [1060, 545], followed: [980, 538], away: [1290, 610], 'away-diverge': [1380, 720],
-}
-const PET: Record<Step, PetState> = {
-  quiet: 'uncertain', 'tangle-1': 'uncertain', 'tangle-2': 'agitated', 'tangle-3': 'agitated', breathe: 'uncertain',
-  clear: 'neutral', reply: 'curious', followed: 'curious', away: 'withdrawn', 'away-diverge': 'withdrawn',
-}
-const OTHER: Record<Step, OtherState> = { quiet: 'present', 'tangle-1': 'present', 'tangle-2': 'present', 'tangle-3': 'present', breathe: 'present', clear: 'present', reply: 'present', followed: 'present', away: 'turning-away', 'away-diverge': 'turning-away' }
-/** Coil diameter in Figma px: 468 calm -> 324 fully tangled. */
-const COIL: Record<Step, number> = { quiet: 468, 'tangle-1': 420, 'tangle-2': 372, 'tangle-3': 324, breathe: 480, clear: 520, reply: 540, followed: 530, away: 440, 'away-diverge': 420 }
-const LEVEL: Partial<Record<Step, number>> = { 'tangle-1': 1, 'tangle-2': 2, 'tangle-3': 3 }
-
-function Uncertainty(_props: SceneProps) {
+function Overthinking(_props: SceneProps) {
   const api = useScene(4)
   const world = usePhysics()
   const { reducedMotion, paused, complete } = api
-  const pet = useBody(world, { id: 'pet', x: 720, y: 437, radius: 130, stiffness: 12, damping: 6.5 })
-  const other = useBody(world, { id: 'other', x: 1243, y: 567, radius: 70, stiffness: 4, damping: 4 })
-  const petRef = useRef<CharacterHandle>(null)
-  const holding = useRef(false)
-  /**
-   * The ring's three loops. `relief` fills with gentle strokes along the ring and with stillness; a full measure
-   * unwinds a level (or lets the ring breathe). Rough, fast strokes agitate (`agit`) and tighten it again.
-   */
-  const loops = useRef({ relief: 0, agit: 0, still: 0, local: [0, 0, 0], off: [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }], active: false, lastX: 0, lastY: 0, lastT: 0, near: -1, spin: 0 })
-  const calm = useRef(false)
+  const apiRef = useRef(api)
+  apiRef.current = api
+  const [cue, setCue] = useState(true)
+  const rng = useMemo(() => createRng(41), [])
+  const orbs = useRef<Orb[]>(
+    Array.from({ length: N }, (_, i) => {
+      const a = (i / N) * Math.PI * 2 + 0.4
+      const hx = PET_AT.x + Math.cos(a) * HOME_R * 1.25
+      const hy = PET_AT.y + Math.sin(a) * HOME_R * 0.78
+      return { x: hx, y: hy, vx: 0, vy: 0, hx, hy, calm: 0, flare: 0, size: 150 + (i % 3) * 36, ph: i * 1.7 }
+    }),
+  )
+  const S = useRef({ t: 0, acts: 0, grab: -1, sel: -1, hover: -1, done: false, first: false, kick: 0, hesT: 0, hes: 0, discovered: false, lastLight: 0, chaos: 1 })
+  const ripples = useMemo(() => new Ripples(), [])
+  const fracP = useRef(0)
+  const disturbance = useRef({ current: 0 }).current
+  const drive = useRef({ x: PET_AT.x, y: PET_AT.y, size: 250, opacity: 1 })
+  useSceneBeats(4, 'overthinking')
   useRewindState(
-    'loops',
-    () => ({ relief: loops.current.relief, agit: loops.current.agit, local: [...loops.current.local], holding: holding.current }),
+    'overthink',
+    () => ({ t: S.current.t, acts: S.current.acts, orbs: orbs.current.map((o) => ({ ...o })) }),
     (v) => {
-      loops.current.relief = v.relief
-      loops.current.agit = v.agit
-      loops.current.local = [...v.local]
-      holding.current = v.holding
+      S.current.t = v.t
+      S.current.acts = v.acts
+      v.orbs.forEach((o, i) => Object.assign(orbs.current[i], o))
     },
   )
-  const [flinch, setFlinch] = useState(false)
-
-  const m = useStepMachine<Step>({
-    initial: 'quiet',
-    timers: TIMERS,
-    onDone: complete,
-    paused,
-    gate: (s) => (s === 'breathe' ? holding.current || calm.current : true),
-  })
-  const { step, stepRef, go, touch, done, time } = m
-  useStageSync(api, step, (s) => STAGE[s], meta.narrative)
 
   useEffect(() => {
-    const p = PET_AT[step]
-    const o = OTHER_AT[step]
-    pet.target = { x: p[0], y: p[1] }
-    other.target = { x: o[0], y: o[1] }
-    const q = reducedMotion ? 3 : 1
-    pet.stiffness = 12 * q
-    pet.damping = 6.5 * Math.sqrt(q)
-    other.stiffness = 4 * q
-    other.damping = 4 * Math.sqrt(q)
-    const lvl = LEVEL[step] ?? 0
-    fieldState.energy = step === 'clear' || step === 'reply' || step === 'followed' ? 0.6 : 0.25 + lvl * 0.18
-    fieldState.dim = lvl === 3 ? 0.2 : step.startsWith('away') ? 0.15 : 0
-    fieldState.mood = lvl >= 2 ? 'tense' : step === 'breathe' || step === 'clear' ? 'calm' : step === 'reply' || step === 'followed' ? 'curious' : step.startsWith('away') ? 'withdrawn' : 'wary'
-  }, [step, pet, other, reducedMotion])
-  useEffect(
-    () => () => {
-      fieldState.dim = 0
-      fieldState.tension = 0
-    },
-    [],
-  )
+    api.narrate(meta.narrative.quiet ?? null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
-  useEffect(() => {
-    if (!flinch) return
-    const t = window.setTimeout(() => setFlinch(false), reducedMotion ? 120 : 320)
-    return () => window.clearTimeout(t)
-  }, [flinch, reducedMotion])
-
-  const poke = () => {
-    const s = stepRef.current
-    const lvl = LEVEL[s]
-    if (s === 'quiet') go('tangle-1')
-    else if (lvl && lvl < 3) go(`tangle-${lvl + 1}` as Step)
-    else if (lvl === 3) time.current = 0 // already as tight as it gets: keep it tight
-    else return
-    time.current = 0
-    setFlinch(true)
-    petRef.current?.impulse(0.7)
-    if (!reducedMotion) {
-      pet.vel.x += (Math.random() - 0.5) * 260
-      pet.vel.y += (Math.random() - 0.5) * 200
-    }
-  }
-  const turnAway = () => {
-    const s = stepRef.current
-    if (s === 'clear' || s === 'reply') go('followed') // they follow, at their own distance
-    else if (s === 'quiet' || s.startsWith('tangle') || s === 'breathe') go('away')
-  }
-
-  const ringR = () => COIL[stepRef.current] / 2
-  const inBand = (x: number, y: number) => Math.abs(Math.hypot(x - pet.pos.x, y - pet.pos.y) - ringR()) < 120
-
-  // direct manipulation of the loops: gentle strokes along the ring loosen them, rough ones tighten them
-  useEffect(() => {
-    const off = subscribeGesture((e) => {
-      const L = loops.current
-      if (api.paused) return
-      if (e.type === 'down') {
-        L.active = inBand(e.x, e.y)
-        L.lastX = e.x
-        L.lastY = e.y
-        L.lastT = performance.now()
-        const r = Math.hypot(e.x - pet.pos.x, e.y - pet.pos.y)
-        if (L.active) fieldRipple(e.x, e.y, 0.35)
-        void r
-      } else if (e.type === 'move' && L.active) {
-        const now = performance.now()
-        const dts = Math.max(0.008, (now - L.lastT) / 1000)
-        const seg = Math.hypot(e.x - L.lastX, e.y - L.lastY)
-        const speed = seg / dts
-        L.lastX = e.x
-        L.lastY = e.y
-        L.lastT = now
-        if (done.current || !LEVEL_OR_QUIET.has(stepRef.current)) return
-        touch()
-        // which loop is the hand on
-        const ang = Math.atan2(e.y - pet.pos.y, e.x - pet.pos.x)
-        let best = 0
-        let bd = 9
-        for (let k = 0; k < 3; k++) {
-          const a = loopAngle(k, performance.now() / 1000)
-          const d = Math.abs(Math.atan2(Math.sin(ang - a), Math.cos(ang - a)))
-          if (d < bd) {
-            bd = d
-            best = k
-          }
-        }
-        L.near = best
-        if (speed < 1000) {
-          L.relief = Math.min(1.2, L.relief + seg / 520)
-          L.local[best] = Math.min(1, L.local[best] + seg / 360)
-          L.agit = Math.max(0, L.agit - seg / 1600)
-        } else if (speed > 1500) {
-          L.agit += seg / 1100
-          L.relief = Math.max(0, L.relief - seg / 1500)
-        }
-      } else if (e.type === 'up') {
-        L.active = false
-        L.near = -1
+  /** Hit radius in Figma px: >= 44 CSS px across at any size of the stage. */
+  const hitR = () => Math.max(74, 30 / getStage().scale)
+  const nearest = (x: number, y: number): number => {
+    let best = -1
+    let bd = hitR()
+    orbs.current.forEach((o, i) => {
+      const d = Math.hypot(o.x - x, o.y - y)
+      if (d < bd) {
+        bd = d
+        best = i
       }
     })
-    return off
+    return best
+  }
+  const act = (i: number, kind: 'tap' | 'drop') => {
+    const s = S.current
+    if (s.done) return
+    const o = orbs.current[i]
+    s.acts++
+    s.discovered = true
+    setCue(false)
+    if (!s.first) {
+      s.first = true
+      apiRef.current.setStage('acting')
+      apiRef.current.narrate(meta.narrative['tangle-1'] ?? null)
+    } else if (s.acts === 4) apiRef.current.narrate(meta.narrative['tangle-3'] ?? null)
+    o.calm = kind === 'tap' ? 1 : 0.7
+    o.flare = 0
+    ripples.spawn(o.x, o.y, kind === 'tap' ? 0.6 : 0.4, '#cfc8ff', kind === 'tap' ? 170 : 120, 1.3)
+    fieldRipple(o.x, o.y, 0.4)
+    emitNarrative({ type: 'tap', beat: 'overthinking', target: 'disturbance' })
+    // control is never gained: the others answer. Two of them flare, the near ones are jostled.
+    const others = orbs.current.map((q, k) => ({ q, k })).filter((e) => e.k !== i)
+    for (let n = 0; n < 2; n++) {
+      const pick = others.splice(Math.floor(rng.next() * others.length), 1)[0]
+      if (!pick) break
+      pick.q.calm = Math.max(0, pick.q.calm - 0.6)
+      pick.q.flare = 1
+      const a = rng.next() * Math.PI * 2
+      pick.q.vx += Math.cos(a) * 170
+      pick.q.vy += Math.sin(a) * 170
+    }
+    for (const q of orbs.current) {
+      if (q === o) continue
+      const d = Math.hypot(q.x - o.x, q.y - o.y)
+      if (d < 240 && d > 1) {
+        q.vx += ((q.x - o.x) / d) * 130
+        q.vy += ((q.y - o.y) / d) * 130
+      }
+    }
+  }
+
+  useEffect(() => {
+    let downAt = { x: 0, y: 0 }
+    const offG = subscribeGesture((e) => {
+      const s = S.current
+      if (apiRef.current.paused || s.done) return
+      if (e.type === 'down') {
+        downAt = { x: e.x, y: e.y }
+        s.grab = nearest(e.x, e.y)
+        s.sel = s.grab
+      } else if (e.type === 'move' && s.grab >= 0) {
+        const o = orbs.current[s.grab]
+        if (Math.hypot(e.x - downAt.x, e.y - downAt.y) > 12) {
+          o.x = Math.min(BOUNDS.x1, Math.max(BOUNDS.x0, e.x))
+          o.y = Math.min(BOUNDS.y1, Math.max(BOUNDS.y0, e.y))
+          o.vx = o.vy = 0
+        }
+      } else if (e.type === 'up' && s.grab >= 0) {
+        const i = s.grab
+        s.grab = -1
+        act(i, Math.hypot(e.x - downAt.x, e.y - downAt.y) > 12 ? 'drop' : 'tap')
+      }
+    })
+    const offK = subscribeKeys((e) => {
+      const s = S.current
+      if (e.type !== 'down' || e.repeat || apiRef.current.paused || s.done) return
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        s.sel = (s.sel < 0 ? 0 : s.sel + (e.key === 'ArrowRight' ? 1 : -1) + N) % N
+        s.discovered = true
+        setCue(false)
+      } else if (e.key === 'Enter' && s.sel >= 0) act(s.sel, 'tap')
+      else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && s.sel >= 0) {
+        const o = orbs.current[s.sel]
+        o.y += e.key === 'ArrowUp' ? -90 : 90
+        o.y = Math.min(BOUNDS.y1, Math.max(BOUNDS.y0, o.y))
+        act(s.sel, 'drop')
+      }
+    })
+    return () => {
+      offG()
+      offK()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api.paused])
+  }, [])
 
-  useFrame((_, dt) => {
-    if (paused || world.rewinding || done.current) return
-    const L = loops.current
-    const s = stepRef.current
-    const lvl0 = LEVEL[s] ?? 0
-    // stillness (no hand, no keys) is calming too
-    const still = !input.down && input.speed < 140 && input.keys.size === 0
-    L.still = still ? L.still + dt : 0
-    calm.current = L.still > 0.6
-    if (L.still > 1.5 && lvl0 > 0 && L.relief < 1) L.relief = Math.min(1.2, L.relief + 0.06 * dt)
-    if (!L.active) L.relief = Math.max(0, L.relief - (still ? 0 : 0.03) * dt)
-    for (let k = 0; k < 3; k++) L.local[k] = Math.max(0, L.local[k] - 0.1 * dt)
-    // enough gentle strokes: unwind one level, or loosen into a breath from the lightest tangle
-    if (L.relief >= 1) {
-      L.relief = 0
-      L.local = [0, 0, 0]
-      if (lvl0 > 1) go(`tangle-${lvl0 - 1}` as Step)
-      else if (lvl0 === 1 || s === 'quiet') go('breathe')
-      fieldRipple(pet.pos.x, pet.pos.y, 0.7)
+  useFrame((_, dtRaw) => {
+    if (paused || world.rewinding) return
+    const dt = Math.min(dtRaw, 0.05)
+    const s = S.current
+    s.t += dt
+    const reduced = reducedMotion
+    // ---- disturbances: restless drift around their homes; calm ones hold still for a moment, then decay
+    let calmSum = 0
+    for (let i = 0; i < N; i++) {
+      const o = orbs.current[i]
+      const held = s.grab === i
+      o.calm = Math.max(0, o.calm - dt * (held ? 0 : 0.32))
+      o.flare = Math.max(0, o.flare - dt * 0.9)
+      calmSum += o.calm
+      if (held) continue
+      const rest = 1 - 0.85 * o.calm
+      const t = s.t * (0.6 + 0.07 * i) + o.ph
+      const wob = reduced ? 0 : 1
+      o.vx += (Math.sin(t * 1.3) * 90 * rest * wob + (o.hx - o.x) * 0.9) * dt
+      o.vy += (Math.cos(t * 1.7) * 90 * rest * wob + (o.hy - o.y) * 0.9) * dt
+      const damping = Math.exp(-(1.1 + 3 * o.calm) * dt)
+      o.vx *= damping
+      o.vy *= damping
+      o.x += o.vx * dt
+      o.y += o.vy * dt
+      // keep a clear space around the spiky Pet
+      const dx = o.x - PET_AT.x
+      const dy = o.y - PET_AT.y
+      const d = Math.hypot(dx, dy)
+      if (d < 190 && d > 1) {
+        o.x = PET_AT.x + (dx / d) * 190
+        o.y = PET_AT.y + (dy / d) * 190
+      }
+      o.x = Math.min(BOUNDS.x1, Math.max(BOUNDS.x0, o.x))
+      o.y = Math.min(BOUNDS.y1, Math.max(BOUNDS.y0, o.y))
     }
-    // rough handling tightens it
-    if (L.agit >= 1) {
-      L.agit = 0
-      poke()
+    const chaos = 1 - calmSum / N
+    s.chaos = damp(s.chaos, chaos, 3, dt)
+    // ---- the Pet: irregular kinematics (oscillation, hesitation), amplitude follows the disorder
+    s.hesT -= dt
+    if (s.hesT <= 0) {
+      s.hes = 0.35 + rng.next() * 0.4
+      s.hesT = 2.2 + rng.next() * 3
     }
-    L.agit = Math.max(0, L.agit - 0.15 * dt)
-    fieldState.tension = clamp01((lvl0 / 3) * 0.9 + L.agit * 0.4 - L.relief * 0.25)
+    s.hes = Math.max(0, s.hes - dt)
+    const amp = reduced ? 0 : (s.hes > 0 ? 3 : 10 + 16 * s.chaos)
+    drive.current.x = PET_AT.x + amp * (Math.sin(s.t * 3.1) + 0.6 * Math.sin(s.t * 7.3 + 1))
+    drive.current.y = PET_AT.y + amp * (Math.cos(s.t * 2.3) + 0.5 * Math.sin(s.t * 5.9))
+    drive.current.size = 250
+    // ---- hover feedback (the discoverable target) and light
+    s.hover = input.seen ? nearest(input.x, input.y) : -1
+    fieldState.energy = 0.3 + 0.5 * s.chaos
+    fieldState.tension = 0.5 * s.chaos
+    fieldState.mood = 'tense'
+    fieldState.dim = 0.1
+    if (s.t - s.lastLight > 0.3) {
+      s.lastLight = s.t
+      setRelational({ intensity: 0.5 + 0.45 * s.chaos })
+    }
+    ripples.update(reduced ? dt * 2 : dt)
+    // ---- completion
+    if (!s.done && ((s.t > MIN_TIME && s.acts >= MIN_ACTS) || s.t > MAX_TIME)) {
+      s.done = true
+      apiRef.current.setStage('consequence')
+      apiRef.current.narrate(null)
+      complete()
+      // the unsteady Pet goes on to one last approach; the environment is about to fracture
+      runProgress(fracP, FRACTURE_MS)
+      apiRef.current.transition('fracture', FRACTURE_MS)
+    }
+    disturbance.current = s.chaos
+    dbgB('overthinking', { t: s.t, acts: s.acts, chaos: s.chaos, calm: calmSum, grab: s.grab, hover: s.hover, done: s.done, orbs: orbs.current.map((o) => [Math.round(o.x), Math.round(o.y), Math.round(o.calm * 100) / 100]), ripples: ripples.total })
   })
 
-  useIntents((i: Intent) => {
-    if (done.current || api.paused) return
-    if (i.type !== 'holdEnd') touch()
-    switch (i.type) {
-      case 'tap':
-      case 'select':
-      case 'down':
-        poke()
-        break
-      case 'left':
-        turnAway()
-        break
-      case 'holdStart': {
-        holding.current = true
-        const s = stepRef.current
-        if (s === 'quiet' || s.startsWith('tangle')) go('breathe')
-        break
-      }
-      case 'holdEnd':
-        holding.current = false
-        if (stepRef.current === 'breathe') go('quiet')
-        break
-    }
-  }, true, { swipeFrom: (x, y) => !inBand(x, y) })
+  const fill = (put: (x: number, y: number, size: number, alpha: number, color?: string) => void) => {
+    const s = S.current
+    ripples.draw(put)
+    orbs.current.forEach((o, i) => {
+      const hot = i === s.hover || i === s.sel || i === s.grab
+      const a = (0.2 + 0.3 * (1 - o.calm) + 0.3 * o.flare + (hot ? 0.25 : 0)) * (0.6 + 0.4 * Math.sin(s.t * (1.5 + 0.3 * i) + o.ph))
+      put(o.x, o.y, o.size * (1 + 0.25 * o.flare), Math.max(0.1, a), o.calm > 0.5 ? '#cfe0ff' : '#a58cff')
+      if (hot) put(o.x, o.y, o.size * 0.5, 0.55, '#ffffff')
+    })
+  }
 
-  const hint = useHintDelay(m.idle, 9) && step === 'quiet'
-  const coilUrl = flinch ? '/assets/components/ring-coil-flinch.svg' : step === 'tangle-3' || step === 'reply' ? '/assets/components/ring-coil-pulse-b.svg' : '/assets/components/ring-coil-calm.svg'
-  const coil = COIL[step]
-  const lvl = LEVEL[step] ?? 0
-  const ringGlow = () => ({ x: pet.pos.x, y: pet.pos.y, size: COIL[stepRef.current] * 1.45, opacity: 0.55 + (LEVEL[stepRef.current] ?? 0) * 0.1, radius: 0.34, fill: 0.1, ring: 0.28 })
-
+  const first = orbs.current[0]
   return (
     <>
-      <LiveAura get={ringGlow} color="#a9c7e8" renderOrder={4} />
-      <SvgSprite url={coilUrl} x={pet.pos.x} y={pet.pos.y} w={coil} h={coil} opacity={0.35 + lvl * 0.18} renderOrder={7} ease={reducedMotion ? 0 : 7} rotation={lvl * 0.35} />
-      <LoopHandles pet={pet} loops={loops} coil={() => COIL[stepRef.current]} level={() => LEVEL[stepRef.current] ?? 0} />
-      <Pet body={pet} size={270} state={PET[step]} handleRef={petRef} />
-      <OtherFigure body={other} size={160} variant="other-rejects-pet" state={OTHER[step]} ease={5} />
-      {hint && <TouchRing x={720} y={437} size={300} />}
+      <LightDisturbance amount={disturbance} centre={PET_AT} />
+      <FractureTransition progress={fracP} centre={PET_AT} />
+      <RelationalAura pet={() => drive.current} size={290} />
+      <GlowLayer count={Ripples.CAPACITY + N * 2} fill={fill} renderOrder={4} />
+      <Pet drive={drive} size={250} x={PET_AT.x} y={PET_AT.y} state={petStateOf('overthinking') ?? 'agitated'} />
+      {cue && <TouchRing x={first.hx} y={first.hy} size={Math.max(150, 90 / getStage().scale)} opacity={0.5} pulse faded />}
     </>
   )
 }
 
-const LEVEL_OR_QUIET = new Set<Step>(['quiet', 'tangle-1', 'tangle-2', 'tangle-3'])
-/** Angle of loop k on the ring (they drift slowly; a tight ring drifts faster). */
-const loopAngle = (k: number, t: number) => -Math.PI / 2 + (k * Math.PI * 2) / 3 + t * 0.12
-
-/** Three light beads where the ring has folded into loops: they wobble with the tangle and follow a stroking hand. */
-function LoopHandles({ pet, loops, coil, level }: { pet: { pos: { x: number; y: number } }; loops: MutableRefObject<{ agit: number; local: number[]; off: Array<{ x: number; y: number }>; active: boolean; lastX: number; lastY: number; near: number }>; coil: () => number; level: () => number }) {
-  const states = useRef<MutableRefObject<QuadState>[]>([0, 1, 2].map(() => ({ current: { x: 0, y: 0, w: 0, h: 0, opacity: 0 } })))
-  const t = useRef(0)
-  useFrame((_, dt) => {
-    t.current += dt
-    const L = loops.current
-    const tight = level() / 3
-    for (let k = 0; k < 3; k++) {
-      const knot = clamp01(tight + L.agit * 0.4 - L.local[k] * 0.9)
-      const a = loopAngle(k, t.current)
-      const R = coil() / 2 + Math.sin(t.current * (2.2 + k) + k) * 6 * knot
-      let tx = 0
-      let ty = 0
-      if (L.active && L.near === k) {
-        tx = Math.max(-70, Math.min(70, (L.lastX - (pet.pos.x + Math.cos(a) * R)) * 0.6))
-        ty = Math.max(-70, Math.min(70, (L.lastY - (pet.pos.y + Math.sin(a) * R)) * 0.6))
-      }
-      const o = L.off[k]
-      const kk = 1 - Math.exp(-(tx || ty ? 16 : 6) * dt)
-      o.x += (tx - o.x) * kk
-      o.y += (ty - o.y) * kk
-      const st = states.current[k].current
-      st.x = pet.pos.x + Math.cos(a) * R + o.x + Math.sin(t.current * 9 + k * 2) * 5 * knot
-      st.y = pet.pos.y + Math.sin(a) * R + o.y + Math.cos(t.current * 8 + k) * 5 * knot
-      const sz = 34 + 46 * knot
-      st.w = sz
-      st.h = sz
-      st.opacity = 0.2 + 0.55 * knot + (L.active && L.near === k ? 0.2 : 0)
-    }
-  })
-  return (
-    <>
-      {states.current.map((st, k) => (
-        <GlowDot key={k} state={st} color="#cfe3ff" renderOrder={8} />
-      ))}
-    </>
-  )
-}
-
-const mod: SceneModule = { id: 4, title: meta.title, figmaScene: meta.figmaScene, minDwellMs: meta.minDwellMs, Component: Uncertainty }
+const mod: SceneModule = { id: 4, title: meta.title, figmaScene: meta.figmaScene, minDwellMs: meta.minDwellMs, Component: Overthinking }
 export default mod

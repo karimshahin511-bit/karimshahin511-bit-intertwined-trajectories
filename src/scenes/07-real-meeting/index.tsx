@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useSceneBeats } from '../../narrative/useBeat'
 import { useFrame } from '@react-three/fiber'
 import { Partner, Pet, TouchRing, useDraggableBody, type PartnerState, type PetState } from '../../characters'
 import { SCENE_META } from '../../data/journey'
@@ -41,6 +42,7 @@ const projectU = (x: number) => clamp01((x - PET0.x) / (PET1.x - PET0.x))
  */
 function RealMeeting(_props: SceneProps) {
   const api = useScene(7)
+  useSceneBeats(7, 'partner-meeting')
   const world = usePhysics()
   const apiRef = useRef(api)
   apiRef.current = api
