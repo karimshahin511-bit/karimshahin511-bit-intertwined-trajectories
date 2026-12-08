@@ -55,6 +55,16 @@ async function enter(page: Page, id: number, errors: string[] = []) {
   await page.waitForTimeout(2500)
 }
 const sceneIs = (page: Page, id: number, timeout = 90_000) => expect.poll(async () => (await dbg(page)).sceneId, { timeout, intervals: [400] }).toBe(id)
+/**
+ * Every scene hands over to Graph World: the scene just lived is completed, the trajectory is drawn to the next node
+ * (the growth must finish), and Continue enters the next scene.
+ */
+const nextViaGraph = async (page: Page, id: number, timeout = 90_000) => {
+  await expect.poll(async () => { const d = await dbg(page); return d.phase === 'graph' && d.completed.includes(id - 1) }, { timeout, intervals: [400] }).toBe(true)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __IT_B?: { graphGrow?: { done: boolean } } }).__IT_B?.graphGrow?.done ?? false), { timeout: 60_000 }).toBe(true)
+  await page.getByTestId('graph-continue').click()
+  await sceneIs(page, id, 30_000)
+}
 
 test('crowd: hold slows time, one distinct entity is found, time stays slowed, a tap on its light enters Curiosity', async ({ page }) => {
   const errors: string[] = []
@@ -110,7 +120,7 @@ test('Curiosity then Following: the accent appears, the Pet follows an irregular
   // the follow runs on frame time (~6 s at full frame rate); under software GL that is minutes of wall time
   test.setTimeout(420_000)
   await until(page, 'following', (f) => f.caught > 0, 240_000)
-  await sceneIs(page, 3)
+  await nextViaGraph(page, 3)
   const ev = await events(page)
   expect(ev.some((e) => e.type === 'transition' && e.kind === 'catch-up')).toBe(true)
   expect(errors, errors.join('\n')).toEqual([])
@@ -124,7 +134,7 @@ test('Connection then Black hole: shared light grows with the hold, is absorbed,
   await hasEvent(page, (e) => e.type === 'beat-enter' && e.beat === 'blackhole', 120_000)
   await expect.poll(async () => (await dbg(page)).relational.absorb, { timeout: 60_000 }).toBeGreaterThan(0.3)
   await expect.poll(async () => (await dbg(page)).relational.otherPresence, { timeout: 60_000 }).toBeLessThan(0.5)
-  await sceneIs(page, 4, 120_000)
+  await nextViaGraph(page, 4, 120_000)
   expect((await events(page)).some((e) => e.type === 'transition' && e.kind === 'lensing')).toBe(true)
 })
 
@@ -148,7 +158,7 @@ test('Overthinking: tapping and dragging disturbances answers locally, control i
     expect(o.chaos).toBeGreaterThan(0.3) // soothing one lets others flare: full control is impossible
   }
   expect((await events(page)).filter((e) => e.type === 'tap' && e.target === 'disturbance').length).toBeGreaterThanOrEqual(5)
-  await sceneIs(page, 5, 120_000)
+  await nextViaGraph(page, 5, 120_000)
 })
 
 test('Rejection then Darkness: the other withdraws, the accent fades, a hold on the triangle goes on to Withdrawal', async ({ page }) => {
@@ -163,7 +173,7 @@ test('Rejection then Darkness: the other withdraws, the accent fades, a hold on 
   await until(page, 'darkness', (d) => d.holding && d.p > 0.1)
   await hasEvent(page, (e) => e.type === 'hold-complete' && e.target === 'darkness-triangle', 60_000)
   await page.keyboard.up('Space')
-  await sceneIs(page, 6, 60_000)
+  await nextViaGraph(page, 6, 60_000)
 })
 
 test('Withdrawal: holding restores the Pet’s own light progressively, then the story reflects on the graph', async ({ page }) => {
@@ -230,7 +240,7 @@ test('Reflection: Yes opens the partner trajectory and Real Meeting, Shared Mome
   await sceneIs(page, 7, 40_000)
   expect((await events(page)).some((e) => e.type === 'choice' && e.value === 'yes')).toBe(true)
   await page.keyboard.press('n')
-  await sceneIs(page, 8, 40_000)
+  await nextViaGraph(page, 8, 40_000)
 })
 
 test('Reflection: No leads to the peaceful ending (the Pet alone with its own light), the partner nodes stay locked', async ({ page }) => {

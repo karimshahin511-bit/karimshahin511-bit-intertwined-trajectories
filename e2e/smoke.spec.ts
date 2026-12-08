@@ -17,8 +17,9 @@ test('landing -> genesis -> skip intro -> graph -> scene 2 -> back to graph', as
   await expect(page.getByTestId('begin')).toBeVisible()
   expect((await dbg(page)).phase).toBe('landing')
 
-  // Scope: no About / Process anywhere
-  await expect(page.getByText(/About the group|Process/i)).toHaveCount(0)
+  // The header carries the group's About and Process pages (owner request, from the Figma file)
+  await expect(page.getByText(/About the group/i)).toHaveCount(1)
+  await expect(page.getByText(/^Process$/)).toHaveCount(1)
 
   await page.getByTestId('begin').click()
   await expect(page.getByTestId('genesis-ui')).toBeVisible()
@@ -95,8 +96,12 @@ test('keyboard: graph arrow navigation, N continues, G returns, reduce motion se
   await expect(page.getByTestId('node-2')).toBeFocused()
   await page.keyboard.press('Enter')
   expect((await dbg(page)).sceneId).toBe(2)
+  // N ends the scene: Graph World first (the trajectory grows to the next node), N again enters the next scene
   await page.keyboard.press('n')
-  expect((await dbg(page)).sceneId).toBe(3)
+  await expect.poll(async () => (await dbg(page)).phase).toBe('graph')
+  expect((await dbg(page)).completed).toContain(2)
+  await page.keyboard.press('n')
+  await expect.poll(async () => (await dbg(page)).sceneId).toBe(3)
   await page.keyboard.press('g')
   expect((await dbg(page)).phase).toBe('graph')
   await page.getByTestId('graph-settings').click()
