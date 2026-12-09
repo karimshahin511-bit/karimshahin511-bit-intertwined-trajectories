@@ -149,3 +149,20 @@ Preview (private): https://claude.ai/artifact/LVNMBUDrDYbdSrPcQBTwbf
   - Figma pages added: About the group, Process (header nav: Experience · Graph · About the group · Process).
 - Next: the full e2e run on this code (many specs still expect scene-to-scene chaining: update them to the graph
   hand-over, never by weakening assertions), then UX QA, storyboard comparison, docs/QA-report.md, sub-path build check.
+- Revised narrative beats (2026-12-09, narrative & interaction): scene 5 stays ONE scene / one graph node; its beats are now
+  `convergence` -> `rejection` -> `comparison` -> `darkness` (storyboard.ts, light continuity unit-tested).
+  - Unanswered convergence (step `start`, 6.5 s wall clock, auto-advances): Connection's point of convergence is recalled
+    between the Pet and the other (shared colour + accent auras, two lights on the shared orbit, RelationalAura's shared light
+    via `relational.shared` 0.3 -> 0). The Pet's own light pulses out to it at 1.4 s and 3.0 s (and when the player reaches:
+    drag toward it, Right / Enter, tap ahead; 1.4 s cooldown); nothing answers. The genesis crowd streams past the waiting Pet,
+    from the slowed time of the first encounter (ts 0.1, glass figures) to streaks and beyond (ts 3.4): the genesis time flow
+    in reverse, extracted to `src/scenes/kit/timeFlow.ts` (genesis uses it with identical constants; unit test proves equality).
+    Lights fade (field dim -> 0.38), the point goes out, then `acting` (still reaching) or `alt` (idle) as before.
+    Reduced motion: no crowd, no acceleration (ts 1), still orbit; a calm crossfade and dim.
+  - Social comparison (step `compare`, 5.5 s, after `consequence` 3 s, before `dark`): non-interactive; mounts
+    `<SocialComparison progress corner petAt />` (progress 0 -> 1 linear over the step, 0 outside); field dim -> 0.6, FadeToDark
+    -> 0.45; the Pet stays put, only its gaze turns to the corner. Keeps the consequence line (no new text).
+  - Debug (?test): `__IT_B.convergence` { t, timeScale, answered: false, done, reached, signals, point, pet },
+    `__IT_B.comparison` { p, done }; `rejection` / `darkness` unchanged. beat-enter events: convergence, rejection, comparison,
+    darkness.
+  - Not done: background video playback rate does not follow the time factor (BackgroundLayer has no rate input; optics owns it).
