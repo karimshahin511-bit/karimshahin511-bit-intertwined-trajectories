@@ -13,8 +13,13 @@ import { emitNarrative } from '../../narrative/events'
 import { RelationalAura } from '../kit'
 import { FadeToDark } from '../../engine/optics'
 import { subscribeGesture } from '../../engine/input'
-import { relational } from '../../engine/relational'
-import { GlowDot, clamp01, damp, smooth, useHintDelay, useIntents, useRewindRef, useRewindState, useStageSync, useStepMachine, GlowLayer, Ripples, Thread, dbgB, type Intent, type QuadState, type Timer, type ThreadState } from '../kit'
+import { relational, setRelational } from '../../engine/relational'
+import { GlowDot, LiveAura, clamp01, damp, smooth, useHintDelay, useIntents, useRewindRef, useRewindState, useStageSync, useStepMachine, wallDt, GlowLayer, Ripples, Thread, dbgB, type Intent, type QuadState, type Timer, type ThreadState } from '../kit'
+import { advanceTimeFlow, createTimeFlow, fastOf } from '../kit/timeFlow'
+import { Crowd } from '../../motion/crowd'
+import { FLIGHT_K } from '../../motion/path'
+import { CrowdLayer } from '../00-genesis/crowd'
+import { SocialComparison } from './SocialComparison'
 
 const meta = SCENE_META[4]
 
@@ -28,7 +33,7 @@ const meta = SCENE_META[4]
  * frays as they part) and a warm light on the Pet. Letting go makes the Pet recoil and a cool ring answers;
  * the warm light cools as the distance grows. Releasing early (or letting go before the pull) is "you stop reaching".
  */
-type Step = 'start' | 'acting' | 'alt' | 'consequence' | 'dark'
+type Step = 'start' | 'acting' | 'alt' | 'consequence' | 'compare' | 'dark'
 /**
  * Storyboard beats: REJECTION (the steps above: one last approach, the other withdraws on its own, the shared accent
  * disappears, the environment fractures, the Pet becomes the sad triangle) then DARKNESS (`dark`): the light fades, only a
@@ -38,15 +43,47 @@ type Step = 'start' | 'acting' | 'alt' | 'consequence' | 'dark'
  */
 const HOLD_S = 1.2
 
-const STAGE: Record<Step, StageVariant> = { start: 'start', acting: 'acting', alt: 'alt', consequence: 'consequence', dark: 'consequence' }
-const TIMERS: Partial<Record<Step, Timer<Step>>> = { start: [8, 'alt'], acting: [1.2, 'consequence'], alt: [1.5, 'consequence'], consequence: [3, 'dark'] }
+/**
+ * UNANSWERED CONVERGENCE (beat `convergence`, the `start` step): the final approach opens on a memory. Where the two lights
+ * once shared one orbit (Connection's point of convergence: the shared colour, the accent, two lights turning opposite each
+ * other) a glow is recalled between the Pet and the other. The Pet reaches toward it (drag, Right / Enter, tap ahead of it)
+ * and its own light pulses out to it; nothing answers. Around the Pet the world runs ahead: the crowd of the first encounter
+ * (genesis), first in the slowed time in which the Pet once found the other, picks up speed into streaks and beyond while the
+ * Pet stays (the genesis time flow in reverse, kit/timeFlow). The environmental light fades, the point of convergence goes
+ * out, and the rejection follows (acting if the Pet is still reaching, else alt). Short and wall-clock: CONV_S whatever the
+ * player does. Reduced motion: no crowd and no acceleration, a calm crossfade and dim.
+ */
+const CONV_S = 6.5
+/** The recalled point of convergence (Figma px): between the Pet's and the other's homes, where their orbit was shared. */
+const CONV_AT = { x: 690, y: 330 }
+const CONV_ORBIT_R = 140
+const CONV_ORBIT_ASPECT = 0.8
+/** The Pet's own luminous signals (seconds into the beat); each goes out to the point and nothing answers. */
+const SIGNALS = [1.4, 3.0]
+const TS_FROM = 0.1
+const TS_TO = 3.4
+const TS_MAX = 3.6
+
+/**
+ * SOCIAL COMPARISON (beat `comparison`, the `compare` step): non-interactive. After the consequence the environment keeps
+ * collapsing while the other is glimpsed in a peripheral corner with someone else (SocialComparison, optical work); the
+ * Pet's attention turns toward it, then the Darkness takes over. Inputs do nothing here.
+ */
+const COMPARE_S = 5.5
+const CORNER = { x: 1205, y: 190 }
+
+const STAGE: Record<Step, StageVariant> = { start: 'start', acting: 'acting', alt: 'alt', consequence: 'consequence', compare: 'consequence', dark: 'consequence' }
+/** `start` has no timer of its own: it ends with the convergence (CONV_S, wall clock): acting if reaching, else alt. */
+const TIMERS: Partial<Record<Step, Timer<Step>>> = { acting: [1.2, 'consequence'], alt: [1.5, 'consequence'], consequence: [3, 'compare'], compare: [COMPARE_S, 'dark'] }
+/** No new text: the comparison keeps the consequence's line. */
+const NARRATIVE: Record<string, string> = { ...meta.narrative, ...(meta.narrative.consequence ? { compare: meta.narrative.consequence } : {}) }
 
 /** Figma px centres (frame top-left + half size from scenes.json). */
-const PET_AT: Record<Step, [number, number]> = { start: [504, 359], acting: [648, 319], alt: [504, 359], consequence: [648, 350], dark: [720, 450] }
-const OTHER_AT: Record<Step, [number, number]> = { start: [864, 313], acting: [979, 239], alt: [945, 285], consequence: [1040, 215], dark: [1040, 215] }
-const PET: Record<Step, PetState> = { start: 'agitated', acting: 'agitated', alt: 'agitated', consequence: 'rejected', dark: 'rejected' }
-const OTHER: Record<Step, OtherState> = { start: 'present', acting: 'turning-away', alt: 'turning-away', consequence: 'turning-away', dark: 'turning-away' }
-const OTHER_OPACITY: Record<Step, number> = { start: 1, acting: 0.75, alt: 0.8, consequence: 0, dark: 0 }
+const PET_AT: Record<Step, [number, number]> = { start: [504, 359], acting: [648, 319], alt: [504, 359], consequence: [648, 350], compare: [648, 350], dark: [720, 450] }
+const OTHER_AT: Record<Step, [number, number]> = { start: [864, 313], acting: [979, 239], alt: [945, 285], consequence: [1040, 215], compare: [1040, 215], dark: [1040, 215] }
+const PET: Record<Step, PetState> = { start: 'agitated', acting: 'agitated', alt: 'agitated', consequence: 'rejected', compare: 'rejected', dark: 'rejected' }
+const OTHER: Record<Step, OtherState> = { start: 'present', acting: 'turning-away', alt: 'turning-away', consequence: 'turning-away', compare: 'turning-away', dark: 'turning-away' }
+const OTHER_OPACITY: Record<Step, number> = { start: 1, acting: 0.75, alt: 0.8, consequence: 0, compare: 0, dark: 0 }
 
 function Rejection(_props: SceneProps) {
   const api = useScene(5)
@@ -62,6 +99,15 @@ function Rejection(_props: SceneProps) {
   const tug = useRef({ tn: 0, keyPull: 0, keyHeld: false, holdT: 0, wasDragging: false, peak: 0, recoils: 0, cool: 0, tetherOp: 0, frayed: 0 })
   const tether = useRef<ThreadState>({ pts: Array.from({ length: 10 }, () => ({ x: 0, y: 0 })), opacity: 0, width: 3 })
 
+  /** Unanswered convergence: clock, time flow, the recalled point's light, the Pet's signals (one travelling at a time). */
+  const conv = useRef({ t: 0, done: false, reached: false, tf: createTimeFlow(TS_FROM), cp: 0, crowd: 0, orbit: 0, sched: 0, signals: 0, cool: 0, travel: -1, released: false })
+  const crowd = useMemo(() => new Crowd(29), [])
+  const crowdCentre = useMemo(() => ({ x: 504, y: 359 }), [])
+  const crowdPetR = useRef(80)
+  const crowdFast = useRef(TS_FROM)
+  const crowdOp = useRef(0)
+  useEffect(() => crowd.start(), [crowd])
+  useRewindRef('conv', conv)
   useRewindRef('tug', tug, { omit: ['keyHeld'] })
   useRewindRef('warm', warm)
   useRewindRef('cool', cool)
@@ -82,8 +128,13 @@ function Rejection(_props: SceneProps) {
   const [cue, setCue] = useState(false)
   const m = useStepMachine<Step>({ initial: 'start', timers: TIMERS, onDone: finish, paused, gate: (s) => (s === 'start' ? !world.isDragging : s === 'acting' ? !((world.isDragging || tug.current.keyHeld) && tug.current.holdT < 6) : true) })
   const { step, stepRef, go, touch, done, time } = m
-  useSceneBeats(5, step === 'dark' ? 'darkness' : 'rejection')
-  useStageSync(api, step, (s) => STAGE[s], meta.narrative)
+  useSceneBeats(5, step === 'start' ? 'convergence' : step === 'compare' ? 'comparison' : step === 'dark' ? 'darkness' : 'rejection')
+  useStageSync(api, step, (s) => STAGE[s], NARRATIVE)
+  // attention: toward the recalled point while it is there, toward the glimpsed corner in the comparison, then inward
+  useEffect(() => {
+    petRef.current?.lookAt(step === 'start' ? CONV_AT : step === 'compare' ? CORNER : null)
+  }, [step])
+  const cmpProgress = useMemo(() => () => (stepRef.current === 'compare' ? clamp01(m.time.current / COMPARE_S) : 0), [stepRef, m.time])
 
   // the violet figure keeps its distance: repulsion that grows as the Pet closes in
   const field = useMemo(() => world.addField({ a: other, b: pet, strength: 0, softening: 70, maxForce: 700, range: 520, oneWay: true }), [world, other, pet])
@@ -119,12 +170,28 @@ function Rejection(_props: SceneProps) {
     [],
   )
 
+  /** The Pet's own light goes out toward the point of convergence (a ring and a travelling glow); nothing answers. */
+  const signal = () => {
+    const C = conv.current
+    C.signals++
+    C.cool = 1.4
+    C.travel = 0
+    petRef.current?.impulse(0.7)
+    ripples.spawn(pet.pos.x, pet.pos.y, 0.7, relational.ownColor, 240, 1.6)
+  }
   const reach = () => {
     touch()
+    const C = conv.current
+    if (stepRef.current === 'start' && !C.done) {
+      // during the convergence reaching is the approach: the Pet signals, the rejection waits for the beat to end
+      C.reached = true
+      if (C.cool <= 0) signal()
+      return
+    }
     if (stepRef.current === 'start' || stepRef.current === 'alt') go('acting')
   }
   useIntents((i: Intent) => {
-    if (done.current || api.paused) return
+    if (done.current || api.paused || stepRef.current === 'compare') return
     const s = stepRef.current
     switch (i.type) {
       case 'right':
@@ -202,13 +269,69 @@ function Rejection(_props: SceneProps) {
     dbgB('darkness', { p: D.p, holding: D.holding, idle: D.idle })
   })
 
-  useDraggableBody(world, pet, { radius: 130, onGrab: touch, enabled: step !== 'dark' })
+  // UNANSWERED CONVERGENCE (wall clock, so it stays short under any frame rate)
+  useFrame((_, dt) => {
+    if (paused || world.rewinding) return
+    const C = conv.current
+    const st = stepRef.current
+    const d = wallDt(dt)
+    if (st === 'start' && !C.done) {
+      C.t += d
+      const t = C.t
+      const u = clamp01(t / CONV_S)
+      // time: the slowed time of the first encounter, then the world runs ahead while the Pet stays
+      const tsT = reducedMotion ? 1 : TS_FROM + (TS_TO - TS_FROM) * smooth((t - 1.1) / (CONV_S - 1.6))
+      if (reducedMotion) C.tf.ts = 1
+      else advanceTimeFlow(C.tf, tsT, d, { max: TS_MAX })
+      // the recalled point blooms, holds while the Pet signals, then goes out; every unanswered signal leaves it fainter
+      C.cp = smooth(t / 1.1) * (1 - smooth((u - 0.5) / 0.42)) * Math.max(0.45, 1 - 0.12 * C.signals)
+      C.crowd = reducedMotion ? 0 : smooth(t / 0.9) * (1 - smooth((u - 0.7) / 0.28))
+      if (!reducedMotion) C.orbit += d * 0.9
+      C.cool = Math.max(0, C.cool - d)
+      if (C.sched < SIGNALS.length && t >= SIGNALS[C.sched]) {
+        C.sched++
+        signal()
+      }
+      if (u >= 0.55 && !C.released) {
+        C.released = true
+        setRelational({ shared: 0 })
+      }
+      if (t >= CONV_S) {
+        C.done = true
+        C.cp = 0
+        C.crowd = 0
+        const reaching = C.reached || tug.current.keyHeld || world.isDragging
+        go(reaching ? 'acting' : 'alt')
+      }
+    } else {
+      // left the beat any other way (rewind, skip): its lights go out, never left hanging in the dark
+      C.crowd = Math.max(0, C.crowd - d * 2)
+      C.cp = Math.max(0, C.cp - d * 2)
+    }
+    if (C.travel >= 0) {
+      C.travel += d / 0.9
+      if (C.travel >= 1) C.travel = -1
+    }
+    // the world: the genesis crowd streams past the waiting Pet
+    crowdCentre.x = pet.pos.x
+    crowdCentre.y = pet.pos.y
+    crowdFast.current = fastOf(C.tf.ts)
+    crowdOp.current = 0.45 * C.crowd
+    if (C.crowd > 0) crowd.update(Math.min(d, 0.1), C.tf.ts, crowdPetR.current / FLIGHT_K)
+    dbgB('convergence', { t: C.t, timeScale: C.tf.ts, answered: false, done: C.done, reached: C.reached, signals: C.signals, point: C.cp, pet: { x: pet.pos.x, y: pet.pos.y } })
+    if (st === 'compare' || st === 'dark') {
+      const p = cmpProgress()
+      dbgB('comparison', { p, done: st === 'dark' })
+    }
+  })
+
+  useDraggableBody(world, pet, { radius: 130, onGrab: touch, enabled: step !== 'dark' && step !== 'compare' })
   useFrame((_, dt) => {
     if (paused || world.rewinding) return
     const T = tug.current
     const st = stepRef.current
     // after the rejection (consequence, then Darkness) nothing pulls and the tether is gone
-    const over = st === 'consequence' || st === 'dark'
+    const over = st === 'consequence' || st === 'compare' || st === 'dark'
     pulse.current = Math.max(0, pulse.current - dt / 0.9)
     // dragging the Pet across toward the Other counts as reaching
     if (world.isDragging && st === 'start' && pet.pos.x > 585) reach()
@@ -248,7 +371,14 @@ function Rejection(_props: SceneProps) {
       field.strength = -2.2e7 * (1 + 1.6 * T.tn)
       if (T.keyHeld && st === 'acting') pet.target = { x: PET_AT.acting[0] + 55 * T.keyPull, y: PET_AT.acting[1] - 14 * T.keyPull }
       else if (st === 'acting') pet.target = { x: PET_AT.acting[0], y: PET_AT.acting[1] }
+      else if (st === 'start') {
+        // the approach toward the recalled point (keyboard / tap): a few steps, never past where the drag would reach
+        const a = conv.current.reached && !conv.current.done ? 0.3 + 0.08 * T.keyPull : 0
+        pet.target = { x: PET_AT.start[0] + (CONV_AT.x - PET_AT.start[0]) * a, y: PET_AT.start[1] + (CONV_AT.y - PET_AT.start[1]) * a }
+      }
     }
+    // comparison: the Pet stays where the rejection left it (no travel, so its trail settles); only its gaze turns to the
+    // corner (lookAt, above) and the sad triangle keeps its own unstable motion
 
     // ---- light: warm hope on the Pet cools as the distance grows ------------------------------
     const dist = Math.hypot(other.pos.x - pet.pos.x, other.pos.y - pet.pos.y)
@@ -265,9 +395,18 @@ function Rejection(_props: SceneProps) {
     c.w = c.h = 200 + 60 * T.cool
     c.opacity = damp(c.opacity, T.cool * (over ? 0.4 : 0.3), 4, dt)
     // in the Darkness the light belongs to the fade (below); this loop must not fight it
-    if (st !== 'dark') {
-      fieldState.energy = damp(fieldState.energy, st === 'consequence' ? 0.2 : 0.3 + 0.5 * T.tn, 3, dt)
-      fieldState.dim = damp(fieldState.dim, st === 'consequence' ? 0.25 : st === 'alt' ? 0.1 : 0.22 * T.cool, 2, dt)
+    if (st === 'compare') {
+      // the environment keeps collapsing while the pair is glimpsed; the Darkness takes over from here
+      fieldState.energy = damp(fieldState.energy, 0.12, 1.6, dt)
+      fieldState.dim = damp(fieldState.dim, 0.6, 1.1, dt)
+      fadeP.current = damp(fadeP.current, 0.45, 0.9, dt)
+    } else if (st !== 'dark') {
+      // the convergence: the environmental light fades as the point goes out, the running world agitates the field
+      const C = conv.current
+      const convDim = st === 'start' && !C.done ? 0.38 * smooth(C.t / CONV_S) : 0
+      const rush = st === 'start' && !C.done ? 0.15 * clamp01((C.tf.ts - 1) / 2.4) : 0
+      fieldState.energy = damp(fieldState.energy, st === 'consequence' ? 0.2 : 0.3 + 0.5 * T.tn + rush, 3, dt)
+      fieldState.dim = damp(fieldState.dim, st === 'consequence' ? 0.25 : st === 'alt' ? Math.max(0.1, convDim) : Math.max(0.22 * T.cool, convDim), 2, dt)
     }
 
     // ---- the tether: thins, then frays as they part --------------------------------------------
@@ -291,11 +430,16 @@ function Rejection(_props: SceneProps) {
     dbgB('rejection', { step: st, drag: world.isDragging, holdT: T.holdT, tension: T.tn, recoils: T.recoils, cool: T.cool, otherX: other.pos.x, ripples: ripples.total })
   })
 
+  const convShared = () => ({ x: CONV_AT.x, y: CONV_AT.y, size: 400, opacity: 0.95 * conv.current.cp, radius: 0.3, fill: 0.6, ring: 0 })
+  const convAccent = () => ({ x: CONV_AT.x, y: CONV_AT.y, size: 250, opacity: 0.6 * conv.current.cp, radius: 0.3, fill: 0.45, ring: 0 })
   const firstInput = useFirstInputPending()
   const hint = (useHintDelay(m.idle, 3) || firstInput) && step === 'start'
   return (
     <>
       <FadeToDark progress={fadeP} />
+      <CrowdLayer crowd={crowd} tsRef={crowdFast} petR={crowdPetR} centre={crowdCentre} opacityRef={crowdOp} />
+      <LiveAura get={convShared} color="#ffd9f0" renderOrder={3} />
+      <LiveAura get={convAccent} color={relational.accentColor} renderOrder={3} />
       <GlowDot state={warm} renderOrder={3} />
       <GlowDot state={cool} color="#a9c7e8" renderOrder={3} />
       <RelationalAura pet={() => pet.pos} other={() => other.pos} size={240} />
@@ -303,6 +447,20 @@ function Rejection(_props: SceneProps) {
         count={Ripples.CAPACITY + 40}
         fill={(put) => {
           ripples.draw(put)
+          const C = conv.current
+          if (C.cp > 0.002) {
+            // the point of convergence: a core and, as a memory, the two lights on their shared orbit (Connection)
+            put(CONV_AT.x, CONV_AT.y, 96, 0.9 * C.cp, '#fff2f8')
+            const ox = Math.cos(C.orbit) * CONV_ORBIT_R
+            const oy = Math.sin(C.orbit) * CONV_ORBIT_R * CONV_ORBIT_ASPECT
+            put(CONV_AT.x + ox, CONV_AT.y + oy, 64, 0.65 * C.cp, relational.ownColor)
+            put(CONV_AT.x - ox, CONV_AT.y - oy, 64, 0.65 * C.cp, relational.accentColor)
+          }
+          if (C.travel >= 0) {
+            // the Pet's signal travels to the point and dies there: nothing comes back
+            const e = smooth(C.travel)
+            put(pet.pos.x + (CONV_AT.x - pet.pos.x) * e, pet.pos.y + (CONV_AT.y - pet.pos.y) * e, 46, 0.6 * (1 - C.travel) ** 1.5, relational.ownColor)
+          }
           if (stepRef.current === 'dark') {
             const D = dark.current
             // a faint inner gradient in the triangle (the hold ring itself is the HoldProgress below)
@@ -315,6 +473,7 @@ function Rejection(_props: SceneProps) {
       <Thread get={() => tether.current} capacity={10} color="#fff2d6" glow="#ffd9a0" renderOrder={7} />
       <Pet body={pet} size={192} state={PET[step]} handleRef={petRef} />
       <OtherFigure body={other} size={210} variant="other-rejects-pet" state={OTHER[step]} opacity={OTHER_OPACITY[step]} ease={step === 'consequence' ? 2.4 : 5} />
+      <SocialComparison progress={cmpProgress} corner={CORNER} petAt={() => pet.pos} />
       {step === 'dark' && <HoldProgress at={() => pet.pos} progress={() => dark.current.p} size={250} />}
       <GestureCue gesture="hold" at={() => pet.pos} on={cue && step === 'dark' && !dark.current.holding} />
       <GestureCue gesture="drag" at={() => ({ x: pet.pos.x + 200, y: pet.pos.y })} size={300} on={hint} />
