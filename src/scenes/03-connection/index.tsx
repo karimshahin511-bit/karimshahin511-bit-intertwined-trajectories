@@ -64,10 +64,36 @@ const HOME: Record<Step, { pet: [number, number]; other: [number, number] }> = {
  * each other on the same circle, so they turn together and never overlap. ORBIT_MIN is a hard floor on the distance
  * between their centres, above the sum of their visible bodies.
  */
-const ORBIT_C = { x: 760, y: 450 }
-const ORBIT_R = 185
+const ORBIT_C = { x: 745, y: 450 }
 const ORBIT_MIN = 290
-const ORBIT_ASPECT = 0.8
+/**
+ * The loop they share is the infinity drawn in the background (a lemniscate, half-width LOOP_A, lobes LOOP_K tall): both
+ * lights travel ALL of it, one behind the other by LOOP_PHASE (the phase that keeps them farthest apart: never closer
+ * than ~370 px, so they never touch or overlap), like two lights on the same loop.
+ */
+const LOOP_A = 445
+const LOOP_K = 1.18
+const LOOP_PHASE = 1.3
+function loopAt(t: number): { x: number; y: number } {
+  const s = Math.sin(t)
+  const d = 1 + s * s
+  return { x: ORBIT_C.x + (LOOP_A * Math.cos(t)) / d, y: ORBIT_C.y + (LOOP_K * LOOP_A * s * Math.cos(t)) / d }
+}
+/** The loop parameter nearest a point (to join the loop from where the Pet stands, without a jump). */
+function loopParam(x: number, y: number): number {
+  let best = 0
+  let bd = Infinity
+  for (let i = 0; i < 128; i++) {
+    const t = (i / 128) * Math.PI * 2
+    const p = loopAt(t)
+    const d = (p.x - x) ** 2 + (p.y - y) ** 2
+    if (d < bd) {
+      bd = d
+      best = t
+    }
+  }
+  return best
+}
 const ORBITING = new Set<Step>(['held-1', 'held-2', 'held-3', 'woven', 'pulse', 'answered'])
 const HOLD_S = 2.5 // per held step (TIMERS)
 
@@ -233,17 +259,17 @@ function Connection(_props: SceneProps) {
     if (ORBITING.has(s)) {
       // same clock as the physics (clamped), so the bodies can follow the turn on a slow device too
       const dtc = Math.min(dt, 0.05)
-      const wTarget = reducedMotion ? 0.04 : 0.1 + 0.3 * GLOW[s] + Math.min(w.braid, 6) * 0.02
+      // a full turn of the loop takes ~8-14 s and quickens as the bond grows
+      const wTarget = reducedMotion ? 0.05 : 0.45 + 0.35 * GLOW[s] + Math.min(w.braid, 6) * 0.02
       o.w += (wTarget - o.w) * (1 - Math.exp(-1.2 * dtc))
       o.th += o.w * dtc
-      const r = ORBIT_R + w.tension * 22
-      const cx = Math.cos(o.th) * r
-      const cy = Math.sin(o.th) * r * ORBIT_ASPECT // seen slightly from above: an ellipse, like the loop asset
-      pet.target = { x: ORBIT_C.x + cx, y: ORBIT_C.y + cy }
-      other.target = { x: ORBIT_C.x - cx, y: ORBIT_C.y - cy }
+      const pp = loopAt(o.th)
+      const op = loopAt(o.th + LOOP_PHASE)
+      pet.target = { x: pp.x, y: pp.y }
+      other.target = { x: op.x, y: op.y }
       // carried along the orbit (kinematic), easing in from wherever they stand
       const k = 1 - Math.exp(-(reducedMotion ? 12 : 4) * dtc)
-      for (const [b, tx, ty] of [[pet, ORBIT_C.x + cx, ORBIT_C.y + cy], [other, ORBIT_C.x - cx, ORBIT_C.y - cy]] as const) {
+      for (const [b, tx, ty] of [[pet, pp.x, pp.y], [other, op.x, op.y]] as const) {
         b.pos.x += (tx - b.pos.x) * k
         b.pos.y += (ty - b.pos.y) * k
         b.vel.x *= 0.5
@@ -252,7 +278,7 @@ function Connection(_props: SceneProps) {
     } else {
       o.w = 0
       // re-enter the orbit from where the Pet stands (no jump)
-      o.th = Math.atan2((pet.pos.y - ORBIT_C.y) / ORBIT_ASPECT, pet.pos.x - ORBIT_C.x)
+      o.th = loopParam(pet.pos.x, pet.pos.y)
     }
     // never overlapping: a hard floor on the distance between the two centres
     if (s !== 'blackhole') {
@@ -300,7 +326,7 @@ function Connection(_props: SceneProps) {
       <BlackHoleLensing centre={{ x: 760, y: 450 }} />
       <Threads pet={pet} other={other} weave={weave} visible={() => GLOW[stepRef.current]} />
       <GrabHalo body={pet} grab={grab} size={380} />
-      <HoldProgress at={() => ORBIT_C} progress={holdP} visible={() => (stepRef.current.startsWith('held') ? 0.9 : 0)} size={(ORBIT_R * 2) / 0.92} aspect={ORBIT_ASPECT} color="#bfe6e0" renderOrder={5} />
+      <HoldProgress at={() => pet.pos} progress={holdP} visible={() => (stepRef.current.startsWith('held') ? 0.9 : 0)} size={270} color="#bfe6e0" renderOrder={5} />
       <Pet body={pet} size={260} state={PET[step]} />
       <OtherFigure body={other} size={240} variant="other-rejects-pet" state={OTHER[step]} opacity={step === 'blackhole' ? 0 : 1} ease={step === 'blackhole' ? 1.1 : 5} />
       <GestureCue gesture="drag" at={() => ({ x: pet.pos.x + 210, y: pet.pos.y })} size={300} on={step === 'apart' && (firstInput || idleHint)} />
