@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { GestureCue, OtherFigure, Pet, type CharacterHandle } from '../../characters'
-import { Crowd, stepTimeScale } from '../../motion/crowd'
+import { Crowd } from '../../motion/crowd'
 import { fieldPush, fieldRipple, fieldState } from '../../engine/field'
 import { input, subscribeGesture, subscribeKeys, subscribePinch, subscribeWheel } from '../../engine/input'
 import { GlowPoints } from '../../graph/GlowPoints'
@@ -14,6 +14,7 @@ import { useJourney } from '../../state/store'
 import { emitNarrative } from '../../narrative/events'
 import { beginBeat, endBeat } from '../../narrative/useBeat'
 import { dbgB } from '../kit'
+import { stepTimeFlow } from '../kit/timeFlow'
 import { TapZoomIntoLight } from '../../engine/optics'
 import { BIG_PET, genesisShape } from './shape'
 import { CrowdLayer } from './crowd'
@@ -240,7 +241,8 @@ export function StoryLayer({ id }: { id: StoryId }) {
         c.slowed = true
         emitNarrative({ type: 'hold-complete', beat: 'crowd', target: 'crowd' })
       }
-      stepTimeScale(c.ts, tsT, dt)
+      // the shared time flow (kit/timeFlow): here a hold slows the world; Rejection runs it the other way
+      stepTimeFlow(c.ts, tsT, dt)
       // discovery: seen while time is slow (its light resolves), or the pointer comes close to it while slow
       const slow = 1 - c.ts.ts
       c.nearOther = input.seen && Math.hypot(input.x - O.x, input.y - O.y) < Math.max(HIT_R * 1.8, 40 / getStage().scale)
