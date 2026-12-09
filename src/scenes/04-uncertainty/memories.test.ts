@@ -61,4 +61,18 @@ describe('overthinking memories', () => {
     expect(m.x).toBe(at.x)
     expect(m.y).toBe(at.y)
   })
+  it('keeps the fragments off the narrative copy (no bright core behind the text)', () => {
+    // the desktop copy column (bottom left), as the scene reads it from the DOM
+    const copy = { x0: 100, x1: 660, y0: 580, y1: 615 }
+    const f = new MemoryField(createRng(77), { ...AREA, avoid: () => copy })
+    for (let t = 0; t < 40; t += 1 / 30) {
+      f.update(1 / 30, false)
+      for (const m of f.list) {
+        if (m.vis <= 0.05 || m.phase === 'dispel') continue
+        const dx = Math.max(copy.x0 - m.x, 0, m.x - copy.x1)
+        const dy = Math.max(copy.y0 - m.y, 0, m.y - copy.y1)
+        expect(Math.max(dx, dy)).toBeGreaterThanOrEqual(94)
+      }
+    }
+  })
 })

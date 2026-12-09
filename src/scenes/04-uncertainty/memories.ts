@@ -56,13 +56,32 @@ const FADE_OUT = 1.9
 const DISPEL = 1.1
 const SIZE = 170
 
+export interface Rect {
+  x0: number
+  x1: number
+  y0: number
+  y1: number
+}
+
 export interface MemoryArea {
   pet: { x: number; y: number }
-  bounds: { x0: number; x1: number; y0: number; y1: number }
+  bounds: Rect
   /** Clear radius kept around the Pet (Figma px). */
   rMin: number
   rMax: number
+  /** Figma-px rect kept clear of the fragments' bright cores (the narrative copy), or null when there is none. */
+  avoid?: () => Rect | null
 }
+
+/** Clearance (Figma px) between the copy and a fragment's centre: its bright core never sits behind the text. */
+const COPY_CLEAR = 95
+
+/** The avoid rect grown by COPY_CLEAR, or null. */
+function clearZone(area: MemoryArea): Rect | null {
+  const r = area.avoid?.()
+  return r ? { x0: r.x0 - COPY_CLEAR, x1: r.x1 + COPY_CLEAR, y0: r.y0 - COPY_CLEAR, y1: r.y1 + COPY_CLEAR } : null
+}
+const inside = (r: Rect, x: number, y: number) => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1
 
 export interface MemoryColours {
   own: string
@@ -125,6 +144,7 @@ export class MemoryField {
 
   private place(m: Memory): void {
     const { pet, bounds, rMin, rMax } = this.area
+    const zone = clearZone(this.area)
     let best = { x: pet.x + rMax, y: pet.y, score: -Infinity }
     for (let k = 0; k < 10; k++) {
       const a = this.rng.next() * Math.PI * 2
@@ -134,7 +154,8 @@ export class MemoryField {
       // keep a little room from the others, but allow some overlap (overlapping ghosts)
       let near = Infinity
       for (const o of this.list) if (o !== m && o.vis > 0.05) near = Math.min(near, Math.hypot(o.x - x, o.y - y))
-      const score = Math.min(near, 260) + this.rng.next() * 40
+      // never behind the copy (legibility first; the drift below keeps it out too)
+      const score = Math.min(near, 260) + this.rng.next() * 40 - (zone && inside(zone, x, y) ? 1e4 : 0)
       if (score > best.score) best = { x, y, score }
     }
     m.x = best.x
@@ -162,6 +183,7 @@ export class MemoryField {
 
   update(dt: number, reduced: boolean): void {
     const { pet, bounds, rMin } = this.area
+    const zone = clearZone(this.area)
     for (const m of this.list) {
       m.t += dt
       switch (m.phase) {
@@ -214,6 +236,15 @@ export class MemoryField {
         }
         m.x = Math.min(bounds.x1, Math.max(bounds.x0, m.x))
         m.y = Math.min(bounds.y1, Math.max(bounds.y0, m.y))
+        if (zone && inside(zone, m.x, m.y)) {
+          // drifting toward the copy: slide along its edge (out by the shortest way) instead of passing behind the text
+          const out = [m.x - zone.x0, zone.x1 - m.x, m.y - zone.y0, zone.y1 - m.y]
+          const k = out.indexOf(Math.min(...out))
+          if (k === 0) m.x = zone.x0
+          else if (k === 1) m.x = zone.x1
+          else if (k === 2) m.y = zone.y0
+          else m.y = zone.y1
+        }
       }
       if (!reduced && m.phase === 'dispel') {
         // carried off the way it was dismissed

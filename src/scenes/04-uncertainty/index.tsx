@@ -5,6 +5,7 @@ import { SCENE_META } from '../../data/journey'
 import { fieldRipple, fieldState } from '../../engine/field'
 import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
 import { getStage } from '../../engine/metrics'
+import { screenToFigma } from '../../engine/stage'
 import { FRACTURE_MS, FractureTransition, LightDisturbance, runProgress } from '../../engine/optics'
 import { relational, setRelational } from '../../engine/relational'
 import { createRng } from '../../motion/rng'
@@ -15,7 +16,7 @@ import { usePhysics } from '../../physics'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
 import { useJourney } from '../../state/store'
-import { MemoryField } from './memories'
+import { MemoryField, type Rect } from './memories'
 import { GlowLayer, RelationalAura, Ripples, dbgB, damp, useRewindState } from '../kit'
 
 const meta = SCENE_META[3]
@@ -76,7 +77,9 @@ function Overthinking(_props: SceneProps) {
   )
   // sel / hover / grab: 0..N-1 a disturbance, N + k memory fragment k
   const S = useRef({ t: 0, acts: 0, grab: -1, sel: -1, hover: -1, done: false, first: false, kick: 0, hesT: 0, hes: 0, discovered: false, lastLight: 0, chaos: 1, memTouched: false, idle: 0 })
-  const mem = useMemo(() => new MemoryField(createRng(77), { pet: PET_AT, bounds: BOUNDS, rMin: 230, rMax: 400 }), [])
+  // the narrative copy (DOM) in Figma px, refreshed a few times a second: memories keep their bright cores off the text
+  const copy = useRef<{ rect: Rect | null; at: number }>({ rect: null, at: -1 })
+  const mem = useMemo(() => new MemoryField(createRng(77), { pet: PET_AT, bounds: BOUNDS, rMin: 230, rMax: 400, avoid: () => copy.current.rect }), [])
   const [memCue, setMemCue] = useState(false)
   const memCueAt = useRef({ x: PET_AT.x + 300, y: PET_AT.y, dx: 1, dy: 0 })
   const ripples = useMemo(() => new Ripples(), [])
@@ -242,11 +245,23 @@ function Overthinking(_props: SceneProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  useFrame((_, dtRaw) => {
+  useFrame((state, dtRaw) => {
     if (paused || world.rewinding) return
     const dt = Math.min(dtRaw, 0.05)
     const s = S.current
     s.t += dt
+    if (s.t - copy.current.at > 0.25 || s.t < copy.current.at) {
+      copy.current.at = s.t
+      const el = document.querySelector('[data-testid="narrative"]')
+      if (el && el.textContent?.trim()) {
+        const r = el.getBoundingClientRect()
+        const c = state.gl.domElement.getBoundingClientRect()
+        const st = getStage()
+        const a = screenToFigma(r.left - c.left, r.top - c.top, st)
+        const b = screenToFigma(r.right - c.left, r.bottom - c.top, st)
+        copy.current.rect = { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) }
+      } else copy.current.rect = null
+    }
     const reduced = reducedMotion
     // ---- disturbances: restless drift around their homes; calm ones hold still for a moment, then decay
     let calmSum = 0
