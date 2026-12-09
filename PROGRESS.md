@@ -166,3 +166,8 @@ Preview (private): https://claude.ai/artifact/LVNMBUDrDYbdSrPcQBTwbf
     `__IT_B.comparison` { p, done }; `rejection` / `darkness` unchanged. beat-enter events: convergence, rejection, comparison,
     darkness.
   - Not done: background video playback rate does not follow the time factor (BackgroundLayer has no rate input; optics owns it).
+- QA pass (2026-12-09), report in docs/QA-report.md: tsc, lint, 205 unit tests, build and a sub-path deploy pass; e2e 53/55
+  active pass (+1 on re-run). Fixed: Rejection bodies not re-registered under StrictMode (useBody/useField), memory fragments
+  behind the narrative copy and crowding the Pet on phones, the Rewind pill vanishing under the finger and leaving the scene
+  rewinding. Specs updated for the convergence / comparison beats and memories. Open: the scene 5 drag e2e cannot finish
+  inside the wall-clock beats at software-GL frame rates; needs a GPU run, and a real-phone check.
