@@ -40,6 +40,8 @@ async function enter(page: Page, id: number, errors: string[]) {
 
 const said = (page: Page, re: RegExp, timeout = 25_000) =>
   expect.poll(() => page.evaluate(() => (window as unknown as { __said: string[] }).__said.join('\n')), { timeout, intervals: [100, 200] }).toMatch(re)
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const B = (page: Page, key: string): Promise<any> => page.evaluate((k) => (window as unknown as { __IT_B?: Record<string, unknown> }).__IT_B?.[k] ?? null, key)
 const debug = (page: Page) => page.evaluate(() => (window as unknown as { __IT_DEBUG: { settled: boolean; completed: number[] } }).__IT_DEBUG)
 
 /** The scene signalled complete() (consequence reached) and the Continue control appeared after its min dwell. */
@@ -197,7 +199,9 @@ test.describe('05 Rejection', () => {
     await page.mouse.move(504, 359)
     await page.mouse.down()
     await page.mouse.move(640, 330, { steps: 20 })
-    await said(page, /The closer you reach, the further they drift/, 8_000)
+    // the reach is narrated once the unanswered convergence that opens the scene is over (6.5 s of wall clock from
+    // the scene's start, at most 1 s per frame): still holding on, the Pet is reaching, so it goes on to `acting`
+    await said(page, /The closer you reach, the further they drift/, 20_000)
     await page.mouse.up()
     await said(page, /It wasn't about what you did/)
     await shot(page, 'scenes-05-rejection-consequence')
@@ -216,11 +220,90 @@ test.describe('05 Rejection', () => {
     expect(errors, errors.join('\n')).toEqual([])
   })
 
-  test('idle for 8 s stops reaching (alt) and settles the same way, then Darkness', async ({ page }) => {
+  test('idle through the convergence (6.5 s) stops reaching (alt) and settles the same way, then Darkness', async ({ page }) => {
     const errors: string[] = []
     await enter(page, 5, errors)
     await said(page, /You stop reaching\. The space settles/, 40_000)
+    expect(await page.evaluate(() => (window as unknown as { __said: string[] }).__said.join('\n'))).not.toMatch(/The closer you reach/)
     await said(page, /It wasn't about what you did/)
+    await expect.poll(() => beatEntered(page, 'darkness'), { timeout: 60_000 }).toBe(true)
+    expect(errors, errors.join('\n')).toEqual([])
+  })
+  test('the unanswered convergence opens the scene: the Pet signals, nothing answers, the world runs ahead of it', async ({ page }) => {
+    const errors: string[] = []
+    await enter(page, 5, errors)
+    await expect.poll(() => beatEntered(page, 'convergence'), { timeout: 30_000 }).toBe(true)
+    // sample the beat until it ends: time runs ahead (from the slowed 0.1 to above 1) and no signal is ever answered
+    let maxTs = 0
+    let answered = false
+    await expect
+      .poll(
+        async () => {
+          const c = await B(page, 'convergence')
+          if (!c) return false
+          answered ||= c.answered !== false
+          maxTs = Math.max(maxTs, c.timeScale)
+          return c.done
+        },
+        { timeout: 60_000, intervals: [100] },
+      )
+      .toBe(true)
+    const c = await B(page, 'convergence')
+    expect(answered).toBe(false)
+    expect(maxTs).toBeGreaterThan(1)
+    expect(c.signals).toBeGreaterThanOrEqual(2) // its own pulses went out (1.4 s and 3 s into the beat), unanswered
+    expect(c.answered).toBe(false)
+    expect(c.point).toBe(0) // the recalled point of convergence has gone out
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __IT_DEBUG: { relational: { shared: number } } }).__IT_DEBUG.relational.shared), { timeout: 20_000 }).toBeLessThan(0.1)
+    expect(['acting', 'alt', 'consequence', 'compare', 'dark']).toContain((await B(page, 'rejection')).step)
+    expect(errors, errors.join('\n')).toEqual([])
+  })
+
+  test('reduced motion: the convergence keeps time steady (no acceleration), the story still goes on to Darkness', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const errors: string[] = []
+    await enter(page, 5, errors)
+    const seen = new Set<number>()
+    await expect
+      .poll(
+        async () => {
+          const c = await B(page, 'convergence')
+          if (!c) return false
+          seen.add(c.timeScale)
+          return c.done
+        },
+        { timeout: 60_000, intervals: [100] },
+      )
+      .toBe(true)
+    expect([...seen]).toEqual([1])
+    expect((await B(page, 'convergence')).signals).toBeGreaterThanOrEqual(2) // the signals still go out, unanswered
+    await expect.poll(() => beatEntered(page, 'darkness'), { timeout: 90_000 }).toBe(true)
+    expect(errors, errors.join('\n')).toEqual([])
+  })
+
+  test('the social comparison plays out by itself: input has no effect, its progress completes, Darkness follows', async ({ page }) => {
+    const errors: string[] = []
+    await enter(page, 5, errors)
+    await expect.poll(async () => (await B(page, 'rejection'))?.step, { timeout: 90_000, intervals: [50] }).toBe('compare')
+    expect(await beatEntered(page, 'comparison')).toBe(true)
+    const r0 = await B(page, 'rejection')
+    const c0 = await B(page, 'convergence')
+    // try everything that acts elsewhere in the scene: reach (Right, Enter), let go (Left), drag the Pet
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowLeft')
+    await page.mouse.move(c0.pet.x, c0.pet.y)
+    await page.mouse.down()
+    await page.mouse.move(c0.pet.x - 220, c0.pet.y + 200, { steps: 6 })
+    await page.mouse.up()
+    const r1 = await B(page, 'rejection')
+    const c1 = await B(page, 'convergence')
+    expect(['compare', 'dark']).toContain(r1.step) // never back to reaching
+    expect(r1.tension).toBeLessThan(0.05)
+    expect(r1.recoils).toBe(r0.recoils)
+    expect(c1.signals).toBe(c0.signals)
+    expect(Math.hypot(c1.pet.x - (c0.pet.x - 220), c1.pet.y - (c0.pet.y + 200))).toBeGreaterThan(150) // the Pet did not follow the drag
+    await expect.poll(async () => { const p = await B(page, 'comparison'); return p != null && p.done && p.p >= 1 }, { timeout: 60_000 }).toBe(true)
     await expect.poll(() => beatEntered(page, 'darkness'), { timeout: 60_000 }).toBe(true)
     expect(errors, errors.join('\n')).toEqual([])
   })

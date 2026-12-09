@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 
 /**
- * The storyboard flow: crowd -> Curiosity + Following -> Connection + Black hole -> Overthinking -> Rejection + Darkness ->
+ * The storyboard flow: crowd -> Curiosity + Following -> Connection + Black hole -> Overthinking -> Convergence + Rejection +
+ * Comparison + Darkness ->
  * Withdrawal -> Reflection (Graph World) -> Yes (partner scenes) / No (peaceful ending). Software GL runs ~2.5 fps, so every
  * hop is driven through the `?test` hooks (__IT_GO, __IT_DEBUG, __IT_B, __IT_EVENTS) with generous timeouts.
  */
@@ -161,11 +162,58 @@ test('Overthinking: tapping and dragging disturbances answers locally, control i
   await nextViaGraph(page, 5, 120_000)
 })
 
+test('Overthinking memories: at most five fragments at once, Right reaches them after the disturbances, a dispelled one returns', async ({ page }) => {
+  // the scene and its memories run on frame time (<= 0.05 s per frame): under software GL a return takes minutes of wall time
+  test.setTimeout(480_000)
+  await enter(page, 4)
+  await until(page, 'memories', (m) => m.visible >= 1, 60_000)
+  // never more than five on screen (sampled while they accumulate)
+  for (let i = 0; i < 16; i++) {
+    expect((await B(page, 'memories')).visible).toBeLessThanOrEqual(5)
+    await page.waitForTimeout(250)
+  }
+  const taps = async () => (await events(page)).filter((e) => e.type === 'tap' && e.target === 'disturbance').length
+  // keyboard: Right cycles the seven disturbances first; Enter there soothes a disturbance, not a memory
+  for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await until(page, 'overthinking', (o) => o.acts === 1)
+  expect((await B(page, 'memories')).dispelled).toBe(0)
+  // ...then the fragments on screen: the next Right selects one, Enter dissipates it (an act, the same `tap` event)
+  await until(page, 'memories', (m) => m.list.some((f: { phase: string; vis: number }) => (f.phase === 'hold' || f.phase === 'in') && f.vis > 0.5), 60_000)
+  const t0 = await taps()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await until(page, 'memories', (m) => m.dispelled === 1 && m.touched)
+  await until(page, 'overthinking', (o) => o.acts === 2)
+  expect(await taps()).toBe(t0 + 1)
+  // it cannot be put away for good: the first one dispelled comes back (4.5-8 s of scene time later)
+  await until(page, 'memories', (m) => m.returned >= 1, 400_000)
+  expect((await B(page, 'memories')).visible).toBeLessThanOrEqual(5)
+  expect((await B(page, 'overthinking')).done).toBe(false)
+  // pointer: drag a fragment off (away from the Pet): it is carried off and dissipates
+  const m = await B(page, 'memories')
+  const f = m.list.find((x: { phase: string; vis: number }) => x.phase === 'hold' && x.vis > 0.6) ?? m.list.find((x: { phase: string; vis: number }) => x.vis > 0.5)
+  expect(f).toBeTruthy()
+  await page.mouse.move(f.x, f.y)
+  await page.mouse.down()
+  await page.mouse.move(f.x + Math.sign(f.x - 720 || 1) * 160, f.y, { steps: 6 })
+  await page.mouse.up()
+  await until(page, 'memories', (x) => x.dispelled === 2)
+  await nextViaGraph(page, 5, 240_000)
+})
+
 test('Rejection then Darkness: the other withdraws, the accent fades, a hold on the triangle goes on to Withdrawal', async ({ page }) => {
   await enter(page, 5)
   await page.keyboard.down('ArrowRight') // reach: the harder, the further it drifts away
   await hasEvent(page, (e) => e.type === 'beat-enter' && e.beat === 'darkness', 120_000)
   await page.keyboard.up('ArrowRight')
+  // the revised scene 5 beats, in order: unanswered convergence, rejection, social comparison, darkness
+  const order = (await events(page)).filter((e) => e.type === 'beat-enter').map((e) => e.beat)
+  const at = (b: string) => order.indexOf(b)
+  expect(at('convergence')).toBeGreaterThanOrEqual(0)
+  expect(at('convergence')).toBeLessThan(at('rejection'))
+  expect(at('rejection')).toBeLessThan(at('comparison'))
+  expect(at('comparison')).toBeLessThan(at('darkness'))
   expect((await dbg(page)).relational.accent).toBeLessThan(0.1)
   await expect.poll(async () => (await dbg(page)).relational.individual, { timeout: 30_000 }).toBeLessThan(0.3)
   // the hold target on the triangle: progress accumulates, releasing keeps most of it
@@ -188,9 +236,17 @@ test('Withdrawal: holding restores the Pet’s own light progressively, then the
   await page.waitForTimeout(1500)
   // releasing pauses the progress: no loss beyond a small decay
   expect((await dbg(page)).relational.individual).toBeGreaterThan(kept - 0.1)
-  await page.keyboard.down('Space')
-  await hasEvent(page, (e) => e.type === 'hold-complete' && e.target === 'withdrawal-pet', 120_000)
-  await page.keyboard.up('Space')
+  // under software GL the polls above overshoot by seconds, and the first hold may already have restored the light in full
+  // (hold-complete). Then the scene hands over to the graph 3.2 s later and the Reflection takes focus on Yes: a second
+  // Space press at that moment is a fresh press on Yes and rightly answers the question (scene 7 opens). Hold again only
+  // while the light is not yet complete.
+  const holdDone = async () => (await events(page)).some((e) => e.type === 'hold-complete' && e.target === 'withdrawal-pet')
+  if (!(await holdDone())) {
+    await page.keyboard.down('Space')
+    await hasEvent(page, (e) => e.type === 'hold-complete' && e.target === 'withdrawal-pet', 120_000)
+    await page.keyboard.up('Space')
+  }
+  expect(await holdDone()).toBe(true)
   await expect.poll(async () => (await dbg(page)).phase, { timeout: 60_000 }).toBe('graph')
   await expect(page.getByTestId('reflection')).toBeVisible({ timeout: 30_000 }) // the graph screen shows once the curtain lifts
   expect((await dbg(page)).relational.accent).toBeLessThan(0.1)
