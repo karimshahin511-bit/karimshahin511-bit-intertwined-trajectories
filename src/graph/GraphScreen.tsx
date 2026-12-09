@@ -12,10 +12,11 @@ import { subscribeGesture, subscribePinch, subscribeWheel } from '../engine/inpu
 import { loadSceneLight } from './sceneLight'
 import { dbgB } from '../debug'
 import { settleForGraph } from '../narrative/relationalBeats'
+import { SCENE_AFFECT, travelPose, type LineAffect } from './affectLine'
 
 /** The trajectory grows after every scene: a short beat on the lived node, then the stretch is drawn (s). */
 export const GROW_DELAY = 0.7
-export const GROW_S = 2.6
+export const GROW_S = 3.2
 
 /** Screen row (Figma px) where the head rests, per the Figma graph frames. */
 export const HEAD_SCREEN_Y = 519
@@ -46,7 +47,7 @@ export function GraphScreen() {
   const grown = useRef(false)
   const endTo = useRef({ pet: 1, partner: 1 })
   /** The stretch just lived, drawn on arrival: the Pet travels it from the scene's node to the next one. */
-  const grow = useRef<{ t: number; wall: number; pa: number; pb: number; qa: number; qb: number; to: Pt; off: Pt; done: boolean } | null>(null)
+  const grow = useRef<{ affect: LineAffect; t: number; wall: number; pa: number; pb: number; qa: number; qb: number; to: Pt; off: Pt; done: boolean } | null>(null)
 
   // mounted behind the dissolve: the black hole's darkness never follows the player out of its scene
   useEffect(() => settleForGraph(), [])
@@ -79,7 +80,7 @@ export function GraphScreen() {
       p.petEnd = pa
       p.partnerEnd = qa
       p.growing = last
-      grow.current = { t: 0, wall: 0, pa, pb: petTo, qa, qb: partnerTo, to: { x: head.x, y: head.y }, off: otherOff, done: false }
+      grow.current = { affect: SCENE_AFFECT[last] ?? 'neutral', t: 0, wall: 0, pa, pb: petTo, qa, qb: partnerTo, to: { x: head.x, y: head.y }, off: otherOff, done: false }
     } else if (!grown.current) {
       p.petEnd = petTo
       p.partnerEnd = partnerTo
@@ -219,13 +220,23 @@ export function GraphScreen() {
       if (g.wall && !useJourney.getState().paused) g.t += Math.min(w - g.wall, 0.25)
       g.wall = w
       const u = reduced ? 1 : Math.min(1, Math.max(0, (g.t - GROW_DELAY) / GROW_S))
-      const e = u * u * (3 - 2 * u)
-      p.petEnd = g.pa + (g.pb - g.pa) * e
-      p.partnerEnd = g.qa + (g.qb - g.qa) * e
+      // the Pet travels the stretch with the emotion of the scene just lived (affectLine.ts): wave, jump-shake-return, or
+      // a plain translation. The drawn line follows how far along it is; the line itself never bends.
+      const pose = travelPose(g.affect, u, reduced)
+      p.petEnd = g.pa + (g.pb - g.pa) * pose.along
+      p.partnerEnd = g.qa + (g.qb - g.qa) * pose.along
       const on = pointAt(PET_LINE, p.petEnd)
+      const ahead = pointAt(PET_LINE, Math.min(1, p.petEnd + 0.002))
+      const back = pointAt(PET_LINE, Math.max(0, p.petEnd - 0.002))
+      const tl = Math.hypot(ahead.x - back.x, ahead.y - back.y) || 1
+      const nx = -(ahead.y - back.y) / tl
+      const ny = (ahead.x - back.x) / tl
       // the last stretch settles exactly on the node
+      const e = pose.along
       const s = e * e * e * e
-      const at = { x: on.x + (g.to.x - on.x) * s, y: on.y + (g.to.y - on.y) * s }
+      const ox = on.x + nx * pose.side
+      const oy = on.y + ny * pose.side
+      const at = { x: ox + (g.to.x - ox) * s, y: oy + (g.to.y - oy) * s }
       p.pet.pt = at
       if (p.other.pt) p.other.pt = { x: at.x + g.off.x, y: at.y + g.off.y }
       graphUi.head = at
@@ -236,7 +247,7 @@ export function GraphScreen() {
         p.growing = null
         fieldRipple(graphView.ax, HEAD_SCREEN_Y, 0.6)
       }
-      dbgB('graphGrow', { u, petEnd: p.petEnd, done: g.done })
+      dbgB('graphGrow', { u, petEnd: p.petEnd, done: g.done, affect: g.affect, side: pose.side })
     }
     const focus = graphUi.focus
     const s = FRAME_SCALE * graphNav.zoom
