@@ -6,7 +6,7 @@ import { fieldRipple, fieldState } from '../../engine/field'
 import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
 import { getStage } from '../../engine/metrics'
 import { FRACTURE_MS, FractureTransition, LightDisturbance, runProgress } from '../../engine/optics'
-import { setRelational } from '../../engine/relational'
+import { relational, setRelational } from '../../engine/relational'
 import { createRng } from '../../motion/rng'
 import { emitNarrative } from '../../narrative/events'
 import { petStateOf } from '../../narrative/compose'
@@ -14,6 +14,8 @@ import { useSceneBeats } from '../../narrative/useBeat'
 import { usePhysics } from '../../physics'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
+import { useJourney } from '../../state/store'
+import { MemoryField } from './memories'
 import { GlowLayer, RelationalAura, Ripples, dbgB, damp, useRewindState } from '../kit'
 
 const meta = SCENE_META[3]
@@ -26,6 +28,10 @@ const meta = SCENE_META[3]
  * Each action answers locally (a ring of light at that disturbance). Full control is impossible by design: calm decays,
  * every calm one excites others, and the total never settles. Restrained: seven disturbances, one colour, no sound.
  * Hold-nothing, tap / drag only. Complete after enough attempts (or by itself), then the story moves on.
+ * Memories (./memories.ts): coloured light fragments of the previous connection (the other's violet field, its personal
+ * space, the follow, the shared orbit, the threads, the Pet's own light with the accent) recur around the Pet as brief,
+ * overlapping afterimages, at most five at once. Tap one to dissipate it, or drag it off; most come back after a while.
+ * Hierarchy: the Pet first, the memories second, the disturbances and the background last.
  * INTEGRATE(motion): the Pet's irregular kinematics are authored here with a few seeded sines; the 'fear' AffectMover profile
  * replaces them. The optics LightDisturbance adds the bokeh and spiky glow, driven by the chaos.
  */
@@ -36,6 +42,8 @@ const PET_AT = { x: 720, y: 450 }
 const MIN_ACTS = 3
 const MIN_TIME = 6
 const MAX_TIME = 20 // owner review: the crisis says what it has to say quickly; it never drags on
+/** Dots for the memory layer: 6 fragments x (pattern + 2 ghosts) x <= 37 dots. */
+const MEMORY_DOTS = 6 * 3 * 37 + 6
 
 interface Orb {
   x: number
@@ -66,7 +74,11 @@ function Overthinking(_props: SceneProps) {
       return { x: hx, y: hy, vx: 0, vy: 0, hx, hy, calm: 0, flare: 0, size: 150 + (i % 3) * 36, ph: i * 1.7 }
     }),
   )
-  const S = useRef({ t: 0, acts: 0, grab: -1, sel: -1, hover: -1, done: false, first: false, kick: 0, hesT: 0, hes: 0, discovered: false, lastLight: 0, chaos: 1 })
+  // sel / hover / grab: 0..N-1 a disturbance, N + k memory fragment k
+  const S = useRef({ t: 0, acts: 0, grab: -1, sel: -1, hover: -1, done: false, first: false, kick: 0, hesT: 0, hes: 0, discovered: false, lastLight: 0, chaos: 1, memTouched: false, idle: 0 })
+  const mem = useMemo(() => new MemoryField(createRng(77), { pet: PET_AT, bounds: BOUNDS, rMin: 230, rMax: 400 }), [])
+  const [memCue, setMemCue] = useState(false)
+  const memCueAt = useRef({ x: PET_AT.x + 300, y: PET_AT.y, dx: 1, dy: 0 })
   const ripples = useMemo(() => new Ripples(), [])
   const fracP = useRef(0)
   const disturbance = useRef({ current: 0 }).current
@@ -81,6 +93,7 @@ function Overthinking(_props: SceneProps) {
       v.orbs.forEach((o, i) => Object.assign(orbs.current[i], o))
     },
   )
+  useRewindState('memories', () => mem.snapshot(), (v) => mem.restore(v))
 
   useEffect(() => {
     api.narrate(meta.narrative.quiet ?? null)
@@ -101,18 +114,50 @@ function Overthinking(_props: SceneProps) {
     })
     return best
   }
-  const act = (i: number, kind: 'tap' | 'drop') => {
+  /** Disturbance or memory under (x, y): 0..N-1 a disturbance, N + k memory k, -1 none. The nearer one wins. */
+  const pick = (x: number, y: number): number => {
+    const o = nearest(x, y)
+    const st = getStage()
+    const m = mem.hit(x, y, Math.max(84, 30 / st.scale), st.compress)
+    if (m.i < 0) return o
+    if (o < 0) return N + m.i
+    const od = Math.hypot((orbs.current[o].x - x) * st.compress, orbs.current[o].y - y)
+    return m.d <= od ? N + m.i : o
+  }
+  const noteAct = () => {
     const s = S.current
-    if (s.done) return
-    const o = orbs.current[i]
     s.acts++
     s.discovered = true
+    s.idle = 0
     setCue(false)
     if (!s.first) {
       s.first = true
       apiRef.current.setStage('acting')
       apiRef.current.narrate(meta.narrative['tangle-1'] ?? null)
     } else if (s.acts === 4) apiRef.current.narrate(meta.narrative['tangle-3'] ?? null)
+  }
+  /** Dissipate memory k (tap: it scatters; drag / keys: carried off along (dx, dy)). It comes back later, most of the time. */
+  const dispelMemory = (k: number, dx = 0, dy = 0) => {
+    const s = S.current
+    if (s.done) return
+    const m = mem.list[k]
+    if (!mem.dispel(k, dx, dy)) return
+    noteAct()
+    s.memTouched = true
+    setMemCue(false)
+    ripples.spawn(m.x, m.y, 0.45, '#cfc8ff', 140, 1.4)
+    fieldRipple(m.x, m.y, 0.3)
+    emitNarrative({ type: 'tap', beat: 'overthinking', target: 'disturbance' })
+    // the mind does not quiet down: one disturbance stirs
+    const q = orbs.current[Math.floor(rng.next() * N)]
+    q.flare = Math.max(q.flare, 0.6)
+    q.calm = Math.max(0, q.calm - 0.3)
+  }
+  const act = (i: number, kind: 'tap' | 'drop') => {
+    const s = S.current
+    if (s.done) return
+    const o = orbs.current[i]
+    noteAct()
     o.calm = kind === 'tap' ? 1 : 0.7
     o.flare = 0
     ripples.spawn(o.x, o.y, kind === 'tap' ? 0.6 : 0.4, '#cfc8ff', kind === 'tap' ? 170 : 120, 1.3)
@@ -146,8 +191,17 @@ function Overthinking(_props: SceneProps) {
       if (apiRef.current.paused || s.done) return
       if (e.type === 'down') {
         downAt = { x: e.x, y: e.y }
-        s.grab = nearest(e.x, e.y)
+        s.grab = pick(e.x, e.y)
         s.sel = s.grab
+        if (s.grab >= N) mem.grab(s.grab - N)
+      } else if (e.type === 'move' && s.grab >= N) {
+        if (Math.hypot(e.x - downAt.x, e.y - downAt.y) > 12) mem.dragTo(s.grab - N, e.x, e.y)
+      } else if (e.type === 'up' && s.grab >= N) {
+        const k = s.grab - N
+        s.grab = -1
+        const moved = Math.hypot(e.x - downAt.x, e.y - downAt.y) > 12
+        dispelMemory(k, moved ? e.x - downAt.x : 0, moved ? e.y - downAt.y : 0)
+        mem.release(k)
       } else if (e.type === 'move' && s.grab >= 0) {
         const o = orbs.current[s.grab]
         if (Math.hypot(e.x - downAt.x, e.y - downAt.y) > 12) {
@@ -165,10 +219,15 @@ function Overthinking(_props: SceneProps) {
       const s = S.current
       if (e.type !== 'down' || e.repeat || apiRef.current.paused || s.done) return
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-        s.sel = (s.sel < 0 ? 0 : s.sel + (e.key === 'ArrowRight' ? 1 : -1) + N) % N
+        // one ring of targets: the disturbances, then the memories on screen
+        const ring = [...orbs.current.map((_, i) => i), ...mem.touchable().map((k) => N + k)]
+        const at = ring.indexOf(s.sel)
+        s.sel = ring[at < 0 ? 0 : (at + (e.key === 'ArrowRight' ? 1 : -1) + ring.length) % ring.length]
         s.discovered = true
         setCue(false)
-      } else if (e.key === 'Enter' && s.sel >= 0) act(s.sel, 'tap')
+      } else if (e.key === 'Enter' && s.sel >= N) dispelMemory(s.sel - N)
+      else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && s.sel >= N) dispelMemory(s.sel - N, 0, e.key === 'ArrowUp' ? -1 : 1)
+      else if (e.key === 'Enter' && s.sel >= 0) act(s.sel, 'tap')
       else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && s.sel >= 0) {
         const o = orbs.current[s.sel]
         o.y += e.key === 'ArrowUp' ? -90 : 90
@@ -232,8 +291,25 @@ function Overthinking(_props: SceneProps) {
     drive.current.x = PET_AT.x + amp * (Math.sin(s.t * 3.1) + 0.6 * Math.sin(s.t * 7.3 + 1))
     drive.current.y = PET_AT.y + amp * (Math.cos(s.t * 2.3) + 0.5 * Math.sin(s.t * 5.9))
     drive.current.size = 250
+    // ---- memories of the connection: recurring afterimages around the Pet
+    mem.update(dt, reduced)
+    if (s.sel >= N && mem.list[s.sel - N].vis <= 0.05) s.sel = -1
+    // signifier: once the player has acted, show how to put a memory away (drag it off), until they do; again when idle
+    s.idle += dt
+    const showMemCue = !s.done && !s.memTouched && s.first && (s.acts < 2 || s.idle > 5)
+    if (showMemCue) {
+      const ks = mem.touchable().filter((k) => mem.list[k].phase === 'hold' || (mem.list[k].phase === 'in' && mem.list[k].vis > 0.6))
+      if (ks.length) {
+        const m = mem.list[ks[0]]
+        const dx = m.x - PET_AT.x
+        const dy = m.y - PET_AT.y
+        const d = Math.hypot(dx, dy) || 1
+        memCueAt.current = { x: m.x, y: m.y, dx: dx / d, dy: dy / d }
+      }
+      if (ks.length && !memCue) setMemCue(true)
+    } else if (memCue) setMemCue(false)
     // ---- hover feedback (the discoverable target) and light
-    s.hover = input.seen ? nearest(input.x, input.y) : -1
+    s.hover = input.seen ? pick(input.x, input.y) : -1
     fieldState.energy = 0.3 + 0.5 * s.chaos
     fieldState.tension = 0.5 * s.chaos
     fieldState.mood = 'tense'
@@ -254,8 +330,21 @@ function Overthinking(_props: SceneProps) {
       apiRef.current.transition('fracture', FRACTURE_MS)
     }
     disturbance.current = s.chaos
+    dbgB('memories', { visible: mem.visible, dispelled: mem.dispelled, returned: mem.returned, touched: s.memTouched, list: mem.list.map((m) => ({ kind: m.kind, phase: m.phase, vis: Math.round(m.vis * 100) / 100, x: Math.round(m.x), y: Math.round(m.y) })) })
     dbgB('overthinking', { t: s.t, acts: s.acts, chaos: s.chaos, calm: calmSum, grab: s.grab, hover: s.hover, done: s.done, orbs: orbs.current.map((o) => [Math.round(o.x), Math.round(o.y), Math.round(o.calm * 100) / 100]), ripples: ripples.total })
   })
+
+  const fillMemories = (put: (x: number, y: number, size: number, alpha: number, color?: string) => void) => {
+    const s = S.current
+    const hot = [s.grab, s.sel, s.hover].find((v) => v >= N)
+    mem.draw(put, {
+      t: s.t,
+      compress: getStage().compress,
+      reduced: reducedMotion,
+      colours: { own: useJourney.getState().petColor ?? relational.ownColor, accent: relational.accentColor },
+      hot: hot == null ? -1 : hot - N,
+    })
+  }
 
   const fill = (put: (x: number, y: number, size: number, alpha: number, color?: string) => void) => {
     const s = S.current
@@ -275,8 +364,10 @@ function Overthinking(_props: SceneProps) {
       <FractureTransition progress={fracP} centre={PET_AT} />
       <RelationalAura pet={() => drive.current} size={290} />
       <GlowLayer count={Ripples.CAPACITY + N * 2} fill={fill} renderOrder={4} />
+      <GlowLayer count={MEMORY_DOTS} fill={fillMemories} renderOrder={6} additive />
       <Pet drive={drive} size={250} x={PET_AT.x} y={PET_AT.y} state={petStateOf('overthinking') ?? 'agitated'} />
       <GestureCue gesture="tap" at={() => ({ x: first.x, y: first.y })} on={cue} />
+      <GestureCue gesture="drag" at={() => memCueAt.current} dir={{ x: memCueAt.current.dx, y: memCueAt.current.dy }} size={240} on={memCue && !cue} />
     </>
   )
 }

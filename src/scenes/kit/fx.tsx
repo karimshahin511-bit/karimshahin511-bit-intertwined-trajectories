@@ -1,5 +1,6 @@
 /** Shared light effects for scenes: a glow-dot pool, a live ribbon thread, expanding ripples and a segment distance. */
 import { useEffect, useMemo } from 'react'
+import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { GlowPoints } from '../../graph/GlowPoints'
 import { RibbonGeometry, createTrajectoryLineMaterial } from '../../shaders'
@@ -12,10 +13,15 @@ export type Put = (x: number, y: number, size: number, alpha: number, color?: st
 
 /**
  * A pool of soft light dots drawn from one Points object. `fill` runs every frame (dt = 0 while paused) and
- * calls `put` for each dot it wants; unused slots go dark.
+ * calls `put` for each dot it wants; unused slots go dark. `additive` adds the light instead of laying it over.
  */
-export function GlowLayer({ count, fill, soft = 0.7, renderOrder = 9 }: { count: number; fill: (put: Put, dt: number) => void; soft?: number; renderOrder?: number }) {
-  const gp = useMemo(() => new GlowPoints(count, soft), [count, soft])
+export function GlowLayer({ count, fill, soft = 0.7, renderOrder = 9, additive = false }: { count: number; fill: (put: Put, dt: number) => void; soft?: number; renderOrder?: number; additive?: boolean }) {
+  const gp = useMemo(() => {
+    const g = new GlowPoints(count, soft)
+    // additive: light adds to what is behind it and never veils it (memories, afterimages)
+    if (additive) g.material.blendDst = THREE.OneFactor
+    return g
+  }, [count, soft, additive])
   useEffect(() => () => gp.dispose(), [gp])
   useFrame((_, dt) => {
     const st = getStage()
