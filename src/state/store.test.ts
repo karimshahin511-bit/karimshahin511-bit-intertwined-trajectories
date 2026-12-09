@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { initialState, stepLock, useJourney, snapshot, graphHeadIndex, LAST_GENESIS, GENESIS_START } from './store'
 import { GENESIS_STEPS, genesisIndex } from '../data/journey'
+import { endState, startState } from '../narrative/relationalBeats'
 
 const st = () => useJourney.getState()
 beforeEach(() => {
@@ -208,5 +209,16 @@ describe('journey store', () => {
     st().setGenesisStep(genesisIndex('0d'))
     st().advanceGenesis()
     expect(GENESIS_STEPS[st().genesisStep]).toBe('0d')
+  })
+
+  it('scene 5 opens on the unanswered convergence: one graph node, its light starts where Overthinking left it', () => {
+    expect(st().lightBefore(5)).toEqual(startState('convergence'))
+    expect(st().lightBefore(5)).toEqual(endState('overthinking'))
+    expect(st().lightBefore(5).absorb).toBe(0)
+    st().enterScene(5)
+    expect(st().sceneId).toBe(5)
+    st().completeScene(5)
+    expect(st().completed).toEqual([5])
+    expect(st().lightBefore(6)).toEqual(st().lightAfter[5])
   })
 })

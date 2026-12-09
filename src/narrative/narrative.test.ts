@@ -4,25 +4,28 @@ import { afterScene, arcComplete, nextSceneId, nodeState, reflectionPending } fr
 import { endState, startState } from './relationalBeats'
 import { emitNarrative, narrativeLog, onNarrative, resetNarrativeLog } from './events'
 import { petStateOf } from './compose'
-import { petComponent } from './assets'
+import { background, petComponent } from './assets'
 import { fitToRect, makeSampler } from './trajectory'
 
 describe('storyboard', () => {
-  it('has the 15 beats of the brief, in order, with unique ids', () => {
-    expect(STORYBOARD).toHaveLength(15)
-    expect(new Set(BEAT_ORDER).size).toBe(15)
-    expect(BEAT_ORDER.slice(0, 11)).toEqual(['prologue', 'crowd', 'curiosity', 'following', 'connection', 'blackhole', 'overthinking', 'rejection', 'darkness', 'withdrawal', 'reflection'])
+  it('has the 17 beats of the brief (with the revised unanswered convergence and social comparison), in order, with unique ids', () => {
+    expect(STORYBOARD).toHaveLength(17)
+    expect(new Set(BEAT_ORDER).size).toBe(17)
+    expect(BEAT_ORDER.slice(0, 13)).toEqual(['prologue', 'crowd', 'curiosity', 'following', 'connection', 'blackhole', 'overthinking', 'convergence', 'rejection', 'comparison', 'darkness', 'withdrawal', 'reflection'])
   })
   it('maps every scene to its beats', () => {
     expect(beatsOfScene(2)).toEqual(['curiosity', 'following'])
     expect(beatsOfScene(3)).toEqual(['connection', 'blackhole'])
-    expect(beatsOfScene(5)).toEqual(['rejection', 'darkness'])
+    expect(beatsOfScene(5)).toEqual(['convergence', 'rejection', 'comparison', 'darkness'])
+    expect(firstBeatOfScene(5)).toBe('convergence')
     expect(beatsOfScene(1)).toEqual(['crowd'])
     expect(firstBeatOfScene(6)).toBe('withdrawal')
   })
   it('resolves the original Pet components to existing character files', () => {
     expect(petStateOf('overthinking')).toBe('agitated')
+    expect(petStateOf('convergence')).toBe('agitated')
     expect(petStateOf('rejection')).toBe('rejected')
+    expect(petStateOf('comparison')).toBe('rejected')
     expect(petStateOf('withdrawal')).toBe('withdrawn')
     expect(petStateOf('crowd')).toBeNull()
     expect(petComponent('hexagon')).toBe('/assets/characters/pet-withdrawn.svg')
@@ -55,8 +58,46 @@ describe('relational light per beat', () => {
   })
   it('a beat start equals the previous beat on the same path (replays start there)', () => {
     expect(startState('following')).toEqual(endState('curiosity'))
-    expect(startState('rejection')).toEqual(endState('overthinking'))
+    expect(startState('convergence')).toEqual(endState('overthinking'))
+    expect(startState('rejection')).toEqual(endState('convergence'))
+    expect(startState('comparison')).toEqual(endState('rejection'))
+    expect(startState('darkness')).toEqual(endState('comparison'))
     expect(beatById('reflection').interaction).toBe('choice')
+  })
+})
+
+describe('revised beats inside scene 5 (one graph node)', () => {
+  it('unanswered convergence recalls the shared light, keeps the accent, never opens the black hole', () => {
+    const b = beatById('convergence')
+    expect(b.host).toEqual({ kind: 'scene', id: 5 })
+    expect(b.graph).toBe('node-5')
+    expect(b.interaction).toBe('drag')
+    expect(endState('convergence').shared).toBeGreaterThan(startState('convergence').shared)
+    expect(endState('convergence').accent).toBeGreaterThan(0.2)
+    expect(endState('convergence').absorb).toBe(0)
+    expect(endState('convergence').otherPresence).toBeGreaterThan(0)
+  })
+  it('the point of convergence is gone once the rejection begins; the shared light never leaks into Darkness', () => {
+    expect(endState('rejection').shared).toBe(0)
+    expect(endState('rejection').otherPresence).toBe(0)
+    expect(endState('comparison').shared).toBe(0)
+    expect(endState('darkness').shared).toBe(0)
+    expect(startState('withdrawal').shared).toBe(0)
+  })
+  it('social comparison is non-interactive, between rejection and Darkness, and dims the own light on the way down', () => {
+    const b = beatById('comparison')
+    expect(b.interaction).toBe('auto')
+    expect(b.graph).toBe('node-5')
+    expect(BEAT_ORDER.indexOf('comparison')).toBe(BEAT_ORDER.indexOf('rejection') + 1)
+    expect(BEAT_ORDER.indexOf('darkness')).toBe(BEAT_ORDER.indexOf('comparison') + 1)
+    expect(endState('comparison').individual).toBeLessThan(endState('rejection').individual)
+    expect(endState('comparison').individual).toBeGreaterThan(endState('darkness').individual)
+    expect(endState('comparison').absorb).toBe(0)
+  })
+  it('every beat of scene 5 keeps the black hole out (absorb 0) and opens on the rejection background', () => {
+    for (const id of beatsOfScene(5)) expect(endState(id).absorb).toBe(0)
+    expect(background('convergence')?.poster).toBe(background('rejection')?.poster)
+    expect(background('comparison')?.poster).toBe(background('rejection')?.poster)
   })
 })
 
