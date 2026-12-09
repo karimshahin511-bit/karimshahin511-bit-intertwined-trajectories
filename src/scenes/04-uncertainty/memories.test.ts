@@ -75,4 +75,12 @@ describe('overthinking memories', () => {
       }
     }
   })
+  it('portrait stages: the clear radius around the Pet holds as seen (x drawn at `compress`)', () => {
+    const c = 0.5
+    const f = new MemoryField(createRng(77), { ...AREA, compress: () => c })
+    for (let t = 0; t < 30; t += 1 / 30) {
+      f.update(1 / 30, false)
+      for (const m of f.list) if (m.vis > 0.05 && m.phase !== 'dispel') expect(Math.hypot((m.x - 720) * c, m.y - 450)).toBeGreaterThanOrEqual(AREA.rMin - 1)
+    }
+  })
 })

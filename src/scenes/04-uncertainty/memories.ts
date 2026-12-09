@@ -71,6 +71,11 @@ export interface MemoryArea {
   rMax: number
   /** Figma-px rect kept clear of the fragments' bright cores (the narrative copy), or null when there is none. */
   avoid?: () => Rect | null
+  /**
+   * The stage's horizontal compression (portrait stages draw x offsets from the centre at `compress`). The clear radius
+   * around the Pet and the spacing between fragments are kept as seen, so on a phone they do not crowd into its aura.
+   */
+  compress?: () => number
 }
 
 /** Clearance (Figma px) between the copy and a fragment's centre: its bright core never sits behind the text. */
@@ -145,15 +150,16 @@ export class MemoryField {
   private place(m: Memory): void {
     const { pet, bounds, rMin, rMax } = this.area
     const zone = clearZone(this.area)
+    const c = Math.max(0.2, this.area.compress?.() ?? 1)
     let best = { x: pet.x + rMax, y: pet.y, score: -Infinity }
     for (let k = 0; k < 10; k++) {
       const a = this.rng.next() * Math.PI * 2
       const r = rMin + (rMax - rMin) * (0.25 + 0.75 * this.rng.next())
-      const x = Math.min(bounds.x1, Math.max(bounds.x0, pet.x + Math.cos(a) * r * 1.35))
+      const x = Math.min(bounds.x1, Math.max(bounds.x0, pet.x + (Math.cos(a) * r * 1.35) / c))
       const y = Math.min(bounds.y1, Math.max(bounds.y0, pet.y + Math.sin(a) * r * 0.85))
       // keep a little room from the others, but allow some overlap (overlapping ghosts)
       let near = Infinity
-      for (const o of this.list) if (o !== m && o.vis > 0.05) near = Math.min(near, Math.hypot(o.x - x, o.y - y))
+      for (const o of this.list) if (o !== m && o.vis > 0.05) near = Math.min(near, Math.hypot((o.x - x) * c, o.y - y))
       // never behind the copy (legibility first; the drift below keeps it out too)
       const score = Math.min(near, 260) + this.rng.next() * 40 - (zone && inside(zone, x, y) ? 1e4 : 0)
       if (score > best.score) best = { x, y, score }
@@ -184,6 +190,7 @@ export class MemoryField {
   update(dt: number, reduced: boolean): void {
     const { pet, bounds, rMin } = this.area
     const zone = clearZone(this.area)
+    const c = Math.max(0.2, this.area.compress?.() ?? 1)
     for (const m of this.list) {
       m.t += dt
       switch (m.phase) {
@@ -226,12 +233,12 @@ export class MemoryField {
       if (!reduced && m.phase !== 'dispel') {
         m.x += m.vx * dt
         m.y += m.vy * dt
-        // stay in the band around the Pet, inside the frame
-        const ax = m.x - pet.x
+        // stay in the band around the Pet (as seen), inside the frame
+        const ax = (m.x - pet.x) * c
         const ay = m.y - pet.y
         const d = Math.hypot(ax, ay) || 1
         if (d < rMin) {
-          m.x = pet.x + (ax / d) * rMin
+          m.x = pet.x + (ax / d) * (rMin / c)
           m.y = pet.y + (ay / d) * rMin
         }
         m.x = Math.min(bounds.x1, Math.max(bounds.x0, m.x))

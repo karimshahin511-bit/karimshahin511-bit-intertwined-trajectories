@@ -79,7 +79,7 @@ function Overthinking(_props: SceneProps) {
   const S = useRef({ t: 0, acts: 0, grab: -1, sel: -1, hover: -1, done: false, first: false, kick: 0, hesT: 0, hes: 0, discovered: false, lastLight: 0, chaos: 1, memTouched: false, idle: 0 })
   // the narrative copy (DOM) in Figma px, refreshed a few times a second: memories keep their bright cores off the text
   const copy = useRef<{ rect: Rect | null; at: number }>({ rect: null, at: -1 })
-  const mem = useMemo(() => new MemoryField(createRng(77), { pet: PET_AT, bounds: BOUNDS, rMin: 230, rMax: 400, avoid: () => copy.current.rect }), [])
+  const mem = useMemo(() => new MemoryField(createRng(77), { pet: PET_AT, bounds: BOUNDS, rMin: 230, rMax: 400, avoid: () => copy.current.rect, compress: () => getStage().compress }), [])
   const [memCue, setMemCue] = useState(false)
   const memCueAt = useRef({ x: PET_AT.x + 300, y: PET_AT.y, dx: 1, dy: 0 })
   const ripples = useMemo(() => new Ripples(), [])
