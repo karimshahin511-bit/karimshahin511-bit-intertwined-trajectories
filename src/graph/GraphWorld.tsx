@@ -11,6 +11,19 @@ import { GlowPoints } from './GlowPoints'
 import { graphView } from './view'
 import { CONTRIBUTIONS } from '../narrative/graphContrib'
 import { fractionAlong, GRAPH_NODES as NODES } from './data'
+import { SCENE_AFFECT, arcFractions, shapeLine, type Stretch } from './affectLine'
+
+/** The stretch lived in scene s runs from its node to the next one (where the Pet goes after it). */
+export function livedStretches(line: Pt[], completed: number[]): Stretch[] {
+  const out: Stretch[] = []
+  for (const sc of completed) {
+    if (sc < 1 || sc > 8) continue
+    const a = fractionAlong(line, NODES[sc - 1])
+    const b = fractionAlong(line, NODES[sc])
+    if (b > a) out.push({ a, b, affect: SCENE_AFFECT[sc] ?? 'neutral' })
+  }
+  return out
+}
 
 export interface GraphParams {
   /** Which regions are lit ('reached') or previewed ('next'). */
@@ -176,6 +189,11 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
     g.setPoints(flip(PARTNER_LINE))
     return g
   }, [])
+  // the lived stretches are drawn as their emotion's path (affectLine.ts); redrawn only when the story moves on
+  const shaped = useMemo(() => {
+    const mk = (line: Pt[]) => ({ line, frac: arcFractions(line), out: line.map((p) => ({ ...p })), key: '' })
+    return { pet: mk(PET_LINE), partner: mk(PARTNER_LINE) }
+  }, [])
   const petMat = useMemo(() => createTrajectoryLineMaterial({ color: '#dbebff', glow: '#cfe3ff' }), [])
   const partnerMat = useMemo(() => createTrajectoryLineMaterial({ color: '#f7b55c', glow: '#ffad45' }), [])
   // the faint full-length roadmap (locked part) and the light each completed beat adds along the lines
@@ -237,6 +255,16 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
       m.uniforms.uTime.value = t
       m.uniforms.uShimmer.value = reduced ? 0 : 0.5
       m.uniforms.uHaloAmount.value = 0.55
+    }
+    {
+      const key = pr.completed.join(',')
+      for (const [k, geo] of [['pet', petGeo], ['partner', partnerGeo]] as const) {
+        const S = shaped[k]
+        if (S.key === key) continue
+        S.key = key
+        shapeLine(S.line, S.frac, livedStretches(S.line, pr.completed), S.out)
+        geo.setPoints(flip(S.out))
+      }
     }
     petMat.uniforms.uProgress.value = pr.petEnd
     petMat.uniforms.uStart.value = pr.petStart

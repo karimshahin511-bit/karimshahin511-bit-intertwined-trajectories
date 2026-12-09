@@ -12,7 +12,7 @@ export interface Pt {
 }
 
 const cubic = (l: { path: { start: number[]; cubicSegments: number[][][] } }): Pt[] =>
-  sampleCubics(l.path.start as [number, number], l.path.cubicSegments as unknown as [number, number][][], 12)
+  sampleCubics(l.path.start as [number, number], l.path.cubicSegments as unknown as [number, number][][], 24)
 
 export const PET_LINE: Pt[] = cubic(graph.lines.petLine as never)
 export const PARTNER_LINE: Pt[] = cubic(graph.lines.partnerLine as never)
