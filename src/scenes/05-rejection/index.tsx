@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { GestureCue, HoldProgress, OtherFigure, Pet, RopeTrail, useFirstInputPending, useDraggableBody, type CharacterHandle, type OtherState, type PetState } from '../../characters'
 import { SCENE_META } from '../../data/journey'
 import { fieldState } from '../../engine/field'
-import { createBody, usePhysics } from '../../physics'
+import { useBody, useField, usePhysics } from '../../physics'
 import { subscribeKeys } from '../../engine/input'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
@@ -89,8 +89,8 @@ function Rejection(_props: SceneProps) {
   const api = useScene(5)
   const world = usePhysics()
   const { reducedMotion, paused, complete } = api
-  const pet = useMemo(() => world.add(createBody({ id: 'pet', x: 504, y: 359, radius: 110, stiffness: 14, damping: 7 })), [world])
-  const other = useMemo(() => world.add(createBody({ id: 'other', x: 864, y: 313, radius: 80, stiffness: 6, damping: 4.6, drag: 1.6, magnet: 0 })), [world])
+  const pet = useBody(world, { id: 'pet', x: 504, y: 359, radius: 110, stiffness: 14, damping: 7 })
+  const other = useBody(world, { id: 'other', x: 864, y: 313, radius: 80, stiffness: 6, damping: 4.6, drag: 1.6, magnet: 0 })
   const petRef = useRef<CharacterHandle>(null)
   const pulse = useRef(0)
   const ripples = useMemo(() => new Ripples(), [])
@@ -137,7 +137,7 @@ function Rejection(_props: SceneProps) {
   const cmpProgress = useMemo(() => () => (stepRef.current === 'compare' ? clamp01(m.time.current / COMPARE_S) : 0), [stepRef, m.time])
 
   // the violet figure keeps its distance: repulsion that grows as the Pet closes in
-  const field = useMemo(() => world.addField({ a: other, b: pet, strength: 0, softening: 70, maxForce: 700, range: 520, oneWay: true }), [world, other, pet])
+  const field = useField(world, { a: other, b: pet, strength: 0, softening: 70, maxForce: 700, range: 520, oneWay: true })
   useEffect(() => {
     const p = PET_AT[step]
     const o = OTHER_AT[step]
