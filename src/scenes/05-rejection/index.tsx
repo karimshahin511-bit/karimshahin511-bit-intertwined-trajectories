@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { GestureCue, HoldProgress, OtherFigure, Pet, RopeTrail, useFirstInputPending, useDraggableBody, type CharacterHandle, type OtherState, type PetState } from '../../characters'
+import { GestureCue, HoldProgress, OtherFigure, Pet, useFirstInputPending, useDraggableBody, type CharacterHandle, type OtherState, type PetState } from '../../characters'
 import { SCENE_META } from '../../data/journey'
 import { fieldState } from '../../engine/field'
 import { useBody, useField, usePhysics } from '../../physics'
@@ -15,10 +15,7 @@ import { FadeToDark } from '../../engine/optics'
 import { subscribeGesture } from '../../engine/input'
 import { relational, setRelational } from '../../engine/relational'
 import { GlowDot, LiveAura, clamp01, damp, smooth, useHintDelay, useIntents, useRewindRef, useRewindState, useStageSync, useStepMachine, wallDt, GlowLayer, Ripples, Thread, dbgB, type Intent, type QuadState, type Timer, type ThreadState } from '../kit'
-import { advanceTimeFlow, createTimeFlow, fastOf } from '../kit/timeFlow'
-import { Crowd } from '../../motion/crowd'
-import { FLIGHT_K } from '../../motion/path'
-import { CrowdLayer } from '../00-genesis/crowd'
+import { advanceTimeFlow, createTimeFlow } from '../kit/timeFlow'
 import { SocialComparison } from './SocialComparison'
 
 const meta = SCENE_META[4]
@@ -47,11 +44,12 @@ const HOLD_S = 1.2
  * UNANSWERED CONVERGENCE (beat `convergence`, the `start` step): the final approach opens on a memory. Where the two lights
  * once shared one orbit (Connection's point of convergence: the shared colour, the accent, two lights turning opposite each
  * other) a glow is recalled between the Pet and the other. The Pet reaches toward it (drag, Right / Enter, tap ahead of it)
- * and its own light pulses out to it; nothing answers. Around the Pet the world runs ahead: the crowd of the first encounter
- * (genesis), first in the slowed time in which the Pet once found the other, picks up speed into streaks and beyond while the
- * Pet stays (the genesis time flow in reverse, kit/timeFlow). The environmental light fades, the point of convergence goes
- * out, and the rejection follows (acting if the Pet is still reaching, else alt). Short and wall-clock: CONV_S whatever the
- * player does. Reduced motion: no crowd and no acceleration, a calm crossfade and dim.
+ * and its own light pulses out to it; nothing answers. Around the Pet the DAYS go by: a warm light crosses the sky like a
+ * sun, then a cool one like a moon, again and again, each day quicker and fainter than the last (the genesis time flow in
+ * reverse, kit/timeFlow: there time slowed as the Pet found the other; here it runs ahead while the Pet stays, waiting). The
+ * environmental light fades, the point of convergence goes out, and the rejection follows (acting if the Pet is still
+ * reaching, else alt). Short and wall-clock: CONV_S whatever the player does. No people, no calendar, no text. Never a
+ * flash: a day is a light travelling an arc, at most ~1.5 days per second. Reduced motion: no passing days, a calm dim.
  */
 const CONV_S = 6.5
 /** The recalled point of convergence (Figma px): between the Pet's and the other's homes, where their orbit was shared. */
@@ -63,6 +61,10 @@ const SIGNALS = [1.4, 3.0]
 const TS_FROM = 0.1
 const TS_TO = 3.4
 const TS_MAX = 3.6
+/** One day (sun arc + moon arc) at time factor 1, in seconds; the sky's arc in Figma px. */
+const DAY_S = 2.2
+const SKY = { x0: 110, x1: 1330, horizon: 760, top: 140 }
+const skyAt = (f: number) => ({ x: SKY.x0 + (SKY.x1 - SKY.x0) * f, y: SKY.horizon - (SKY.horizon - SKY.top) * Math.sin(Math.PI * f) })
 
 /**
  * SOCIAL COMPARISON (beat `comparison`, the `compare` step): non-interactive. After the consequence the environment keeps
@@ -80,10 +82,12 @@ const NARRATIVE: Record<string, string> = { ...meta.narrative, ...(meta.narrativ
 
 /** Figma px centres (frame top-left + half size from scenes.json). */
 const PET_AT: Record<Step, [number, number]> = { start: [504, 359], acting: [648, 319], alt: [504, 359], consequence: [648, 350], compare: [648, 350], dark: [720, 450] }
-const OTHER_AT: Record<Step, [number, number]> = { start: [864, 313], acting: [979, 239], alt: [945, 285], consequence: [1040, 215], compare: [1040, 215], dark: [1040, 215] }
+const OTHER_AT: Record<Step, [number, number]> = { start: [864, 313], acting: [979, 239], alt: [945, 285], consequence: [1580, 140], compare: [1580, 140], dark: [1580, 140] }
 const PET: Record<Step, PetState> = { start: 'agitated', acting: 'agitated', alt: 'agitated', consequence: 'rejected', compare: 'rejected', dark: 'rejected' }
 const OTHER: Record<Step, OtherState> = { start: 'present', acting: 'turning-away', alt: 'turning-away', consequence: 'turning-away', compare: 'turning-away', dark: 'turning-away' }
-const OTHER_OPACITY: Record<Step, number> = { start: 1, acting: 0.75, alt: 0.8, consequence: 0, compare: 0, dark: 0 }
+// it does not vanish in place: it LEAVES, its light travelling out of the frame toward the top-right (where it will be
+// glimpsed again in the comparison), leaving a fading trail of its colour behind it
+const OTHER_OPACITY: Record<Step, number> = { start: 1, acting: 0.75, alt: 0.8, consequence: 0.85, compare: 0, dark: 0 }
 
 function Rejection(_props: SceneProps) {
   const api = useScene(5)
@@ -100,13 +104,8 @@ function Rejection(_props: SceneProps) {
   const tether = useRef<ThreadState>({ pts: Array.from({ length: 10 }, () => ({ x: 0, y: 0 })), opacity: 0, width: 3 })
 
   /** Unanswered convergence: clock, time flow, the recalled point's light, the Pet's signals (one travelling at a time). */
-  const conv = useRef({ t: 0, done: false, reached: false, tf: createTimeFlow(TS_FROM), cp: 0, crowd: 0, orbit: 0, sched: 0, signals: 0, cool: 0, travel: -1, released: false })
-  const crowd = useMemo(() => new Crowd(29), [])
-  const crowdCentre = useMemo(() => ({ x: 504, y: 359 }), [])
-  const crowdPetR = useRef(80)
-  const crowdFast = useRef(TS_FROM)
-  const crowdOp = useRef(0)
-  useEffect(() => crowd.start(), [crowd])
+  const leave = useRef({ trail: [] as Array<{ x: number; y: number; age: number }>, acc: 0 })
+  const conv = useRef({ t: 0, done: false, reached: false, tf: createTimeFlow(TS_FROM), cp: 0, days: 0, day: 0, orbit: 0, sched: 0, signals: 0, cool: 0, travel: -1, released: false })
   useRewindRef('conv', conv)
   useRewindRef('tug', tug, { omit: ['keyHeld'] })
   useRewindRef('warm', warm)
@@ -146,8 +145,8 @@ function Rejection(_props: SceneProps) {
     const q = reducedMotion ? 3 : 1
     pet.stiffness = 14 * q
     pet.damping = 7 * Math.sqrt(q)
-    other.stiffness = (step === 'acting' ? 9 : step === 'alt' ? 3 : 5) * q
-    other.damping = 4.6 * Math.sqrt(q)
+    other.stiffness = (step === 'acting' ? 9 : step === 'alt' ? 3 : step === 'consequence' ? 1.6 : 5) * q
+    other.damping = (step === 'consequence' ? 2.6 : 4.6) * Math.sqrt(q)
     field.strength = step === 'start' || step === 'acting' ? -2.2e7 : 0
   }, [step, pet, other, field, reducedMotion])
   useEffect(
@@ -285,7 +284,7 @@ function Rejection(_props: SceneProps) {
       else advanceTimeFlow(C.tf, tsT, d, { max: TS_MAX })
       // the recalled point blooms, holds while the Pet signals, then goes out; every unanswered signal leaves it fainter
       C.cp = smooth(t / 1.1) * (1 - smooth((u - 0.5) / 0.42)) * Math.max(0.45, 1 - 0.12 * C.signals)
-      C.crowd = reducedMotion ? 0 : smooth(t / 0.9) * (1 - smooth((u - 0.7) / 0.28))
+      C.days = reducedMotion ? 0 : smooth(t / 0.9) * (1 - smooth((u - 0.7) / 0.28))
       if (!reducedMotion) C.orbit += d * 0.9
       C.cool = Math.max(0, C.cool - d)
       if (C.sched < SIGNALS.length && t >= SIGNALS[C.sched]) {
@@ -299,25 +298,33 @@ function Rejection(_props: SceneProps) {
       if (t >= CONV_S) {
         C.done = true
         C.cp = 0
-        C.crowd = 0
+        C.days = 0
         const reaching = C.reached || tug.current.keyHeld || world.isDragging
         go(reaching ? 'acting' : 'alt')
       }
     } else {
       // left the beat any other way (rewind, skip): its lights go out, never left hanging in the dark
-      C.crowd = Math.max(0, C.crowd - d * 2)
+      C.days = Math.max(0, C.days - d * 2)
       C.cp = Math.max(0, C.cp - d * 2)
     }
     if (C.travel >= 0) {
       C.travel += d / 0.9
       if (C.travel >= 1) C.travel = -1
     }
-    // the world: the genesis crowd streams past the waiting Pet
-    crowdCentre.x = pet.pos.x
-    crowdCentre.y = pet.pos.y
-    crowdFast.current = fastOf(C.tf.ts)
-    crowdOp.current = 0.45 * C.crowd
-    if (C.crowd > 0) crowd.update(Math.min(d, 0.1), C.tf.ts, crowdPetR.current / FLIGHT_K)
+    // the other's departure: a trail of its own light marks the way it went, fading behind it
+    const Lv = leave.current
+    for (const q of Lv.trail) q.age += d
+    while (Lv.trail.length && Lv.trail[0].age > 1.6) Lv.trail.shift()
+    if (st === 'consequence' && !reducedMotion) {
+      Lv.acc += d
+      if (Lv.acc > 0.08 && other.pos.x < 1500) {
+        Lv.acc = 0
+        Lv.trail.push({ x: other.pos.x, y: other.pos.y, age: 0 })
+        if (Lv.trail.length > 18) Lv.trail.shift()
+      }
+    }
+    // the days go by while the Pet waits: their pace follows the time flow (never below a slow first day)
+    if (st === 'start' && !C.done && C.days > 0) C.day += (d * Math.max(0.35, C.tf.ts)) / DAY_S
     dbgB('convergence', { t: C.t, timeScale: C.tf.ts, answered: false, done: C.done, reached: C.reached, signals: C.signals, point: C.cp, pet: { x: pet.pos.x, y: pet.pos.y } })
     if (st === 'compare' || st === 'dark') {
       // the pair's own progress returns to 0 when the beat ends (SocialComparison contract); the beat itself is complete
@@ -437,7 +444,6 @@ function Rejection(_props: SceneProps) {
   return (
     <>
       <FadeToDark progress={fadeP} />
-      <CrowdLayer crowd={crowd} tsRef={crowdFast} petR={crowdPetR} centre={crowdCentre} opacityRef={crowdOp} />
       <LiveAura get={convShared} color="#ffd9f0" renderOrder={3} />
       <LiveAura get={convAccent} color={relational.accentColor} renderOrder={3} />
       <GlowDot state={warm} renderOrder={3} />
@@ -448,6 +454,35 @@ function Rejection(_props: SceneProps) {
         fill={(put) => {
           ripples.draw(put)
           const C = conv.current
+          for (const q of leave.current.trail) {
+            const a = 1 - q.age / 1.6
+            put(q.x, q.y, 150 * (0.6 + 0.4 * a), 0.3 * a * a, relational.accentColor)
+          }
+          if (C.days > 0.002) {
+            // the passing days: a warm sun-light crosses the sky, then a cool moon-light; each day fainter (the light fades)
+            const n = Math.floor(C.day)
+            const f = C.day - n
+            const fade = C.days * Math.max(0.25, 1 - 0.16 * n)
+            const sun = f < 0.5
+            const ph = sun ? f / 0.5 : (f - 0.5) / 0.5
+            const p = skyAt(ph)
+            const lift = Math.sin(Math.PI * ph)
+            // the sky answers softly: brighter by day, darker by night (a slow wash, not a flash)
+            put(720, 380, 1500, (sun ? 0.07 : 0.02) * lift * fade, sun ? '#ffe2b0' : '#a9c7e8')
+            // a short afterimage when the days run fast: the light smears along its arc
+            const smear = clamp01((C.tf.ts - 1) / 2.4)
+            for (let k = 3; k >= 1; k--) {
+              const q = skyAt(Math.max(0, ph - k * 0.035 * smear))
+              put(q.x, q.y, sun ? 110 : 80, (sun ? 0.16 : 0.08) * smear * fade * (1 - k / 4), sun ? '#ffd9a0' : '#a9c7e8')
+            }
+            if (sun) {
+              put(p.x, p.y, 170, 0.42 * fade * (0.5 + 0.5 * lift), '#ffd9a0')
+              put(p.x, p.y, 54, 0.75 * fade * (0.5 + 0.5 * lift), '#fff6e0')
+            } else {
+              put(p.x, p.y, 110, 0.26 * fade * (0.5 + 0.5 * lift), '#a9c7e8')
+              put(p.x, p.y, 36, 0.5 * fade * (0.5 + 0.5 * lift), '#eef4ff')
+            }
+          }
           if (C.cp > 0.002) {
             // the point of convergence: a core and, as a memory, the two lights on their shared orbit (Connection)
             put(CONV_AT.x, CONV_AT.y, 96, 0.9 * C.cp, '#fff2f8')
@@ -469,10 +504,9 @@ function Rejection(_props: SceneProps) {
         }}
         renderOrder={4}
       />
-      <RopeTrail body={pet} />
       <Thread get={() => tether.current} capacity={10} color="#fff2d6" glow="#ffd9a0" renderOrder={7} />
       <Pet body={pet} size={192} state={PET[step]} handleRef={petRef} />
-      <OtherFigure body={other} size={210} variant="other-rejects-pet" state={OTHER[step]} opacity={OTHER_OPACITY[step]} ease={step === 'consequence' ? 2.4 : 5} />
+      <OtherFigure body={other} size={210} variant="other-rejects-pet" state={OTHER[step]} opacity={OTHER_OPACITY[step]} ease={step === 'consequence' ? 1.2 : 5} />
       <SocialComparison progress={cmpProgress} corner={CORNER} petAt={() => pet.pos} />
       {step === 'dark' && <HoldProgress at={() => pet.pos} progress={() => dark.current.p} size={250} />}
       <GestureCue gesture="hold" at={() => pet.pos} on={cue && step === 'dark' && !dark.current.holding} />
