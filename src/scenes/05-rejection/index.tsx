@@ -320,8 +320,8 @@ function Rejection(_props: SceneProps) {
     if (C.crowd > 0) crowd.update(Math.min(d, 0.1), C.tf.ts, crowdPetR.current / FLIGHT_K)
     dbgB('convergence', { t: C.t, timeScale: C.tf.ts, answered: false, done: C.done, reached: C.reached, signals: C.signals, point: C.cp, pet: { x: pet.pos.x, y: pet.pos.y } })
     if (st === 'compare' || st === 'dark') {
-      const p = cmpProgress()
-      dbgB('comparison', { p, done: st === 'dark' })
+      // the pair's own progress returns to 0 when the beat ends (SocialComparison contract); the beat itself is complete
+      dbgB('comparison', { p: st === 'dark' ? 1 : cmpProgress(), done: st === 'dark' })
     }
   })
 
