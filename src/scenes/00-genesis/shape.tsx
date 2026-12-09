@@ -120,9 +120,9 @@ export function ShapeLayer() {
           contour.wobble(0.9 + Math.min(1.5, contour.pulled * 0.3))
           setGrabbed(false)
           useShape.setState({ grabbed: false })
-        } else if (!e.moved && contour.pulled > SHAPED_AT) {
+        } else if (!e.moved) {
+          // a tap is not a confirmation (choosing a colour or the name must never end the step): Done / Enter decide
           c.taps++
-          confirm(e.t)
         }
       }
     })
@@ -159,8 +159,7 @@ export function ShapeLayer() {
     drive.current.opacity = reduced ? 1 : Math.min(1, e * 1.6)
     drive.current.size = BIG_PET * (0.45 + 0.55 * e)
     contour.step(dt, reduced)
-    // nobody shapes it: the Pet settles as it is (or as far as it was pulled) and the journey goes on
-    if (!c.confirmed && !c.grab && c.t > 6 && performance.now() - c.act > 8000 && !j.paused) shapeBus.confirm()
+    // the player decides when the Pet is theirs (Done / Enter): personalising has no time limit
     let vmax = 0
     let vi = 0
     for (let i = 0; i < contour.n; i++) {
