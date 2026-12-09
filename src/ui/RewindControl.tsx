@@ -12,6 +12,7 @@ export function RewindControl({ sceneKey }: { sceneKey: string }) {
   const depth = useRewind((s) => s.depth)
   const active = useRewind((s) => s.active)
   const [acted, setActed] = useState<string>('')
+  const [holding, setHolding] = useState(false)
   const down = useRef(0)
 
   useEffect(() => {
@@ -24,12 +25,15 @@ export function RewindControl({ sceneKey }: { sceneKey: string }) {
     }
   }, [sceneKey])
 
-  const shown = active || (depth >= REWIND_MIN_DEPTH && acted === sceneKey)
+  // while pressed the pill stays: a hold that reaches the start of the history ends the replay (active false, depth 0), and
+  // a pill unmounted under the finger never got its pointerup, which left 'btn' held and the scene rewinding forever
+  const shown = holding || active || (depth >= REWIND_MIN_DEPTH && acted === sceneKey)
   if (!shown) return null
   const stop = () => {
     if (!down.current) return
     const held = performance.now() - down.current
     down.current = 0
+    setHolding(false)
     rewindInput.held.delete('btn')
     if (held < 260) rewindInput.jump += 2.5
   }
@@ -48,7 +52,16 @@ export function RewindControl({ sceneKey }: { sceneKey: string }) {
           /* synthetic */
         }
         down.current = performance.now()
+        setHolding(true)
         rewindInput.held.add('btn')
+        // the release is heard wherever it happens (capture can be lost if the pointer leaves the window)
+        const up = () => {
+          window.removeEventListener('pointerup', up, true)
+          window.removeEventListener('pointercancel', up, true)
+          stop()
+        }
+        window.addEventListener('pointerup', up, true)
+        window.addEventListener('pointercancel', up, true)
       }}
       onPointerUp={stop}
       onPointerCancel={stop}
