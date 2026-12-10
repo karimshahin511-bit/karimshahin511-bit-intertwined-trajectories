@@ -82,6 +82,11 @@ export interface CharacterSpriteProps {
   squintRef?: { current: number | null }
   /** Extra phase-coupling (rad/s) a scene pushes (the soul flight). */
   syncBoost?: number
+  /**
+   * How brightly this character shines, read every frame (1 = its ordinary light). Affection is told by light intensity:
+   * below 1 the body dims and lights the world less, above 1 it lights the world more (scenes add a halo for the glow).
+   */
+  light?: () => number
 }
 
 const PROX_TMP = new Float64Array(CONTOUR_LIMITS.n * 2)
@@ -124,6 +129,7 @@ export function CharacterSprite(props: CharacterSpriteProps) {
   }, [])
   const accentRef = useRef<THREE.Mesh>(null)
   const received = useRef(0)
+  const lit = useRef(1)
   const orbMat = useMemo(() => createGlassOrbMaterial(), [])
   const storeShape = useJourney((s) => (props.kind === 'pet' ? s.petShape : null))
   const ownContour = useMemo(() => {
@@ -277,7 +283,9 @@ export function CharacterSprite(props: CharacterSpriteProps) {
     const hb = (cp.kind ?? 'pet') === 'pet' ? heartbeatDeform(heartbeat.pulse, relational.intensity, reduced, HB) : heartbeatDeform(0, 0, true, HB)
     const w = figmaToWorld(ps.x, ps.y, m)
     g.position.set(w.x + mo.ox, w.y - mo.oy, 0)
-    fieldLights.set(lightId, { x: w.x, y: w.y, s: cp.look.energy * (cp.opacity ?? 1) * cp.look.opacity * hb.light * (cp.kind === 'pet' ? relational.individual : 1), color: cp.look.glow })
+    const lv = cp.light ? Math.max(0, cp.light()) : 1
+    lit.current += (lv - lit.current) * (1 - Math.exp(-4 * dt))
+    fieldLights.set(lightId, { x: w.x, y: w.y, s: lit.current * cp.look.energy * (cp.opacity ?? 1) * cp.look.opacity * hb.light * (cp.kind === 'pet' ? relational.individual : 1), color: cp.look.glow })
     // mutual illumination: each other light tints the facing side of this surface (inverse-square softened, bounded)
     let mx = 0
     let my = 0
@@ -332,6 +340,9 @@ export function CharacterSprite(props: CharacterSpriteProps) {
     const curA = ready ? base * e : 0
     const prevA = ready && st.fade < 1 ? base * (1 - e) : 0
     cur.body.opacity = curA
+    // dimmer light: the body darkens toward its own shadow (never below 35 %); brighter light is the scene's halo
+    const dimK = 0.35 + 0.65 * Math.min(1, lit.current)
+    for (const sl of slots) sl.body.color.setScalar(dimK)
     const eyeK = cp.kind === 'pet' ? 0.3 + 0.7 * relational.individual : 1
     cur.eyes.opacity = curA * eyeK
     prev.body.opacity = prevA
@@ -397,7 +408,7 @@ export function CharacterSprite(props: CharacterSpriteProps) {
       paint.tint = own ?? look.glow
       paint.halo = own ?? look.glow
       paint.rim = '#d6e6f8'
-      paint.haloAmount = Math.min(0.9, Math.max(0.12, look.energy))
+      paint.haloAmount = Math.min(0.9, Math.max(0.12, look.energy * lit.current))
       paint.time = frame.current.dt ? paint.time + dt : paint.time
       paint.motion = reduced ? 0 : 1
       paint.gx = mo.gx * Math.min(1.4, look.gaze / 5)

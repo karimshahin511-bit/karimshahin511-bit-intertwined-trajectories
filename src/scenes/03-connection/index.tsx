@@ -1,13 +1,10 @@
-import { useEffect, useMemo, useRef } from 'react'
-import * as THREE from 'three'
+import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { GestureCue, HoldProgress, OtherFigure, Pet, useFirstInputPending, type OtherState, type PetState } from '../../characters'
+import { GestureCue, HoldProgress, OtherFigure, PET_STATES, Pet, useFirstInputPending, type OtherState, type PetState } from '../../characters'
+import { affectionLight, type AffectionLight } from './affection'
 import { SCENE_META } from '../../data/journey'
 import { fieldRipple, fieldState } from '../../engine/field'
 import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
-import { getStage } from '../../engine/metrics'
-import { figmaToWorld } from '../../engine/stage'
-import { createTrajectoryLineMaterial, RibbonGeometry } from '../../shaders'
 import { useBody, useField, usePhysics } from '../../physics'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
@@ -120,6 +117,8 @@ function Connection(_props: SceneProps) {
     },
   )
 
+  /** Affection told by light: each light's level and how far their colours meet (smoothed; see affection.ts). */
+  const aff = useRef<AffectionLight>({ pet: 1, other: 1, align: 0, overshadow: 0, smother: 0 })
   const fin = useRef(false)
   const finish = () => {
     if (fin.current) return
@@ -302,6 +301,19 @@ function Connection(_props: SceneProps) {
         }
       }
     }
+    // affection as light intensity: a steady hold lights both equally, a hard pull lets the Pet outshine the Other,
+    // merging for too long dims them both
+    {
+      const want = s === 'blackhole' ? { pet: 0.8, other: 0.4, align: 0, overshadow: 0, smother: 0 } : affectionLight({ bond: GLOW[s], tension: w.tension, braid: w.braid })
+      const a = aff.current
+      const k = 1 - Math.exp(-2.5 * Math.min(dt, 0.1))
+      a.pet += (want.pet - a.pet) * k
+      a.other += (want.other - a.other) * k
+      a.align += (want.align - a.align) * k
+      a.overshadow = want.overshadow
+      a.smother = want.smother
+      dbgB('affection', { ...a })
+    }
     fieldState.tension = w.tension * 0.85
     dbgB('orbit', { step: s, th: orbit.current.th, gap: Math.hypot(other.pos.x - pet.pos.x, other.pos.y - pet.pos.y), pet: [pet.pos.x, pet.pos.y], other: [other.pos.x, other.pos.y] })
     if (weaving && w.tension > 0.62) fieldState.mood = 'tense'
@@ -310,7 +322,16 @@ function Connection(_props: SceneProps) {
 
   const idleHint = useHintDelay(m.idle, 9)
   const firstInput = useFirstInputPending()
-  const glow = () => ({ x: (pet.pos.x + other.pos.x) / 2, y: (pet.pos.y + other.pos.y) / 2, size: 760, opacity: GLOW[stepRef.current] * 0.7, radius: 0.32, fill: 0.55, ring: 0 })
+  // the light where their colours meet: as bright as the two lights are aligned
+  const glow = () => ({ x: (pet.pos.x + other.pos.x) / 2, y: (pet.pos.y + other.pos.y) / 2, size: 760, opacity: aff.current.align * 0.7, radius: 0.32, fill: 0.55, ring: 0 })
+  // each light's own halo: its size and brightness ARE its affection; as the colours align, each halo takes the shared hue
+  const halo = (b: { pos: { x: number; y: number } }, lv: () => number, own: boolean) => () => {
+    const l = lv()
+    const al = aff.current.align
+    return { x: b.pos.x, y: b.pos.y, size: 300 + 260 * l, opacity: Math.min(0.9, 0.45 * l * l) * (own ? 1 - 0.6 * al : al * 0.9), radius: 0.3, fill: 0.55, ring: 0 }
+  }
+  const petLight = () => aff.current.pet
+  const otherLight = () => aff.current.other
   // hold progress along the shared orbit itself: held-1 fills the first half, held-2 the second, held-3 is complete
   const holdP = () => {
     const s = stepRef.current
@@ -324,92 +345,17 @@ function Connection(_props: SceneProps) {
       <RelationalAura pet={() => pet.pos} other={() => other.pos} size={300} />
       <LiveAura get={glow} color="#bfe6e0" renderOrder={3} />
       <BlackHoleLensing centre={{ x: 760, y: 450 }} />
-      <Threads pet={pet} other={other} weave={weave} visible={() => GLOW[stepRef.current]} />
+      <LiveAura get={halo(pet, petLight, true)} color={PET_STATES[PET[step]].glow} renderOrder={4} />
+      <LiveAura get={halo(pet, petLight, false)} color="#ffd9c0" renderOrder={4} />
+      <LiveAura get={halo(other, otherLight, true)} color="#7a70d6" renderOrder={4} />
+      <LiveAura get={halo(other, otherLight, false)} color="#ffd9c0" renderOrder={4} />
       <GrabHalo body={pet} grab={grab} size={380} />
       <HoldProgress at={() => pet.pos} progress={holdP} visible={() => (stepRef.current.startsWith('held') ? 0.9 : 0)} size={270} color="#bfe6e0" renderOrder={5} />
-      <Pet body={pet} size={260} state={PET[step]} />
-      <OtherFigure body={other} size={240} variant="other-rejects-pet" state={OTHER[step]} opacity={step === 'blackhole' ? 0 : 1} ease={step === 'blackhole' ? 1.1 : 5} />
+      <Pet body={pet} size={260} state={PET[step]} light={petLight} />
+      <OtherFigure body={other} size={240} variant="other-rejects-pet" state={OTHER[step]} light={otherLight} opacity={step === 'blackhole' ? 0 : 1} ease={step === 'blackhole' ? 1.1 : 5} />
       <GestureCue gesture="drag" at={() => ({ x: pet.pos.x + 210, y: pet.pos.y })} size={300} on={step === 'apart' && (firstInput || idleHint)} />
       <GestureCue gesture="hold" at={() => pet.pos} on={step === 'touch' || (step === 'loose' && idleHint)} />
       <GestureCue gesture="tap" at={() => other.pos} on={step === 'pulse'} />
-    </>
-  )
-}
-
-const THREAD_POINTS = 44
-
-/** The two lines between the lights: they braid as the player weaves and shiver as the tension rises. */
-function Threads({ pet, other, weave, visible }: { pet: { pos: { x: number; y: number } }; other: { pos: { x: number; y: number } }; weave: React.MutableRefObject<{ braid: number; phase: number; turns: number; tension: number }>; visible: () => number }) {
-  const geoA = useMemo(() => new RibbonGeometry(THREAD_POINTS), [])
-  const geoB = useMemo(() => new RibbonGeometry(THREAD_POINTS), [])
-  const matA = useMemo(() => createTrajectoryLineMaterial({ color: '#cfe0ff', glow: '#8fb4ff' }), [])
-  const matB = useMemo(() => createTrajectoryLineMaterial({ color: '#e1d4ff', glow: '#a98cff' }), [])
-  useEffect(
-    () => () => {
-      geoA.dispose()
-      geoB.dispose()
-      matA.dispose()
-      matB.dispose()
-    },
-    [geoA, geoB, matA, matB],
-  )
-  const buf = useMemo(() => [Array.from({ length: THREAD_POINTS }, () => new THREE.Vector2()), Array.from({ length: THREAD_POINTS }, () => new THREE.Vector2())], [])
-  const t = useRef(0)
-  const lvl = useRef(0)
-  useFrame((_, dt) => {
-    const w = weave.current
-    t.current += dt
-    const ax = pet.pos.x
-    const ay = pet.pos.y
-    const bx = other.pos.x
-    const by = other.pos.y
-    const dx = bx - ax
-    const dy = by - ay
-    const d = Math.hypot(dx, dy) || 1
-    const ux = dx / d
-    const uy = dy / d
-    // the braid runs from one light to the other (no loose tips trailing past them)
-    const sx = ax
-    const sy = ay
-    const L = d
-    w.turns += (0.75 + Math.min(w.braid, 8) * 0.32 - w.turns) * (1 - Math.exp(-3.2 * dt))
-    const amp = 34 + 40 * (1 - w.tension) + Math.min(24, w.braid * 3)
-    const st = getStage()
-    for (let i = 0; i < THREAD_POINTS; i++) {
-      const u = i / (THREAD_POINTS - 1)
-      const env = Math.pow(Math.sin(Math.PI * u), 0.75)
-      const jit = 1 + w.tension * 0.35 * Math.sin(t.current * 23 + u * 31)
-      const off = amp * env * jit * Math.sin(w.phase + w.turns * Math.PI * 2 * u)
-      for (let j = 0; j < 2; j++) {
-        const sgn = j === 0 ? 1 : -1
-        const px = sx + ux * L * u - uy * off * sgn
-        const py = sy + uy * L * u + ux * off * sgn
-        const wp = figmaToWorld(px, py, st)
-        buf[j][i].set(wp.x, wp.y)
-      }
-    }
-    geoA.setPoints(buf[0])
-    geoB.setPoints(buf[1])
-    const want = Math.max(0, visible() - 0.35) * 1.1
-    lvl.current += (want - lvl.current) * (1 - Math.exp(-4 * dt))
-    for (const m of [matA, matB]) {
-      m.uniforms.uHalfWidth.value = 7 + w.tension * 3
-      m.uniforms.uCoreFrac.value = 0.3
-      m.uniforms.uHaloAmount.value = 0.3 + w.tension * 0.4
-      m.uniforms.uTaper.value = 0
-      m.uniforms.uStart.value = 0
-      m.uniforms.uProgress.value = 1
-      m.uniforms.uOpacity.value = Math.min(0.9, lvl.current)
-    }
-  })
-  return (
-    <>
-      <mesh geometry={geoA} renderOrder={8} frustumCulled={false}>
-        <primitive object={matA} attach="material" />
-      </mesh>
-      <mesh geometry={geoB} renderOrder={8} frustumCulled={false}>
-        <primitive object={matB} attach="material" />
-      </mesh>
     </>
   )
 }

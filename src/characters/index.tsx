@@ -112,7 +112,8 @@ uniform float uP; uniform float uVis; uniform float uDone; uniform vec3 uCol; un
 void main(){
   vec2 p = vUv - 0.5;
   float r = length(p);
-  float ring = 0.46;
+  // the band sits well inside the quad so its glow never reaches the quad's edge (no square cut-off)
+  float ring = 0.34;
   float w = max(uPx * 1.6, 0.004);
   float band = 1.0 - smoothstep(w, w + uPx * 1.5, abs(r - ring));
   // angle from 12 o'clock, clockwise, 0..1
@@ -120,14 +121,14 @@ void main(){
   float edge = uPx * 1.5 / (6.2831853 * ring);
   float fill = 1.0 - smoothstep(uP - edge, uP + edge, a);
   fill *= step(0.0005, uP);
-  float glow = exp(-pow((r - ring) / (w * 10.0), 2.0)) * fill * 0.4;
+  float glow = exp(-pow((r - ring) / (w * 7.0), 2.0)) * fill * 0.3;
   float head = exp(-pow(length(p - ring * vec2(sin(uP * 6.2831853), cos(uP * 6.2831853))) / (w * 3.0), 2.0)) * step(0.0005, uP) * (1.0 - uDone);
   // no drawn track (faculty review 2026-12-10): only the light that the hold has gathered, as a soft glowing band
   float soft = exp(-pow((r - ring) / (w * 4.0), 2.0));
   float track = 0.0;
   float lit = soft * fill;
-  float bloom = uDone * exp(-pow((r - ring) / (w * 9.0), 2.0)) * 0.6;
-  float alpha = (track + lit * 0.95 + glow + head * 0.8 + bloom) * uVis;
+  float bloom = uDone * exp(-pow((r - ring) / (w * 7.0), 2.0)) * 0.35;
+  float alpha = (track + lit * 0.6 + glow + head * 0.6 + bloom) * uVis * (1.0 - smoothstep(0.42, 0.5, r));
   gl_FragColor = vec4(mix(vec3(1.0), uCol, 0.35) * (0.9 + 0.3 * lit), clamp(alpha, 0.0, 1.0));
 }`
 
@@ -159,7 +160,8 @@ export function HoldProgress({ at, progress, size = 240, color = '#dbe6ff', visi
     const c = at()
     const w = figmaToWorld(c.x, c.y, getStage())
     m.position.set(w.x, w.y, 0)
-    m.scale.set(size, size * aspect, 1)
+    // the band is drawn at 0.34 of the quad (was 0.46): scale up so the ring keeps its diameter
+    m.scale.set(size * (0.46 / 0.34), size * aspect * (0.46 / 0.34), 1)
     const target = Math.max(0, Math.min(1, progress()))
     const s = sm.current
     const d = Math.min(dt, 0.1)
@@ -170,7 +172,7 @@ export function HoldProgress({ at, progress, size = 240, color = '#dbe6ff', visi
     u.uP.value = s.p
     u.uVis.value = s.vis
     u.uDone.value = s.done
-    u.uPx.value = 1 / size
+    u.uPx.value = 1 / (size * (0.46 / 0.34))
   })
   return (
     <mesh ref={ref} geometry={QUAD} renderOrder={renderOrder}>
