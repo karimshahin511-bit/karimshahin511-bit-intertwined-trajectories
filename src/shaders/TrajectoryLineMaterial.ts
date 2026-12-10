@@ -41,7 +41,11 @@ export class RibbonGeometry extends THREE.BufferGeometry {
    * Update the centreline; pts are world-space xy. Extra capacity is ignored. `widths` (optional, one multiplier per
    * point) lets a ribbon swell and taper along its length (the comet); omitted = constant width.
    */
-  setPoints(pts: ReadonlyArray<{ x: number; y: number }>, widths?: ArrayLike<number>, count = pts.length): void {
+  /**
+   * `ts` (optional): the parameter (0..1) of each point. A displaced copy of a line (an emotion's path drawn over it) must
+   * keep the BASE line's parameter, or every progress / start / fade mask lands off the node it was computed for.
+   */
+  setPoints(pts: ReadonlyArray<{ x: number; y: number }>, widths?: ArrayLike<number>, count = pts.length, ts?: ArrayLike<number>): void {
     const n = Math.min(count, pts.length, this.capacity)
     this.count = n
     let total = 0
@@ -58,7 +62,7 @@ export class RibbonGeometry extends THREE.BufferGeometry {
       const l = Math.hypot(tx, ty) || 1
       tx /= l
       ty /= l
-      const t = total > 0 ? cum[i] / total : 0
+      const t = ts ? ts[i] : total > 0 ? cum[i] / total : 0
       for (let s = 0; s < 2; s++) {
         const k = i * 2 + s
         this.ctr[k * 2] = pts[i].x
@@ -103,6 +107,8 @@ precision highp float;
 varying float vSide; varying float vT;
 uniform vec3 uColor; uniform vec3 uGlow; uniform float uOpacity; uniform float uCoreFrac; uniform float uHaloAmount;
 uniform float uProgress; uniform float uStart; uniform float uTime; uniform float uShimmer; uniform float uHeadGlow;
+// the part of the line before uFadeTo fades by uFadeK (an old relationship fading as a new connection forms)
+uniform float uFadeTo; uniform float uFadeK;
 void main(){
   float r = abs(vSide);
   float aa = 0.08;
@@ -110,7 +116,8 @@ void main(){
   float halo = exp(-pow(r * 2.1, 2.0)) * uHaloAmount;
   float endMask = uProgress >= 0.999 ? 1.0 : smoothstep(uProgress, uProgress - 0.015, vT);
   float startMask = uStart <= 0.001 ? 1.0 : smoothstep(uStart - 0.001, uStart + 0.02, vT);
-  float mask = endMask * startMask;
+  float fadeMask = 1.0 - uFadeK * (1.0 - smoothstep(uFadeTo - 0.03, uFadeTo, vT));
+  float mask = endMask * startMask * fadeMask;
   float shimmer = 1.0 + uShimmer * 0.25 * sin(vT * 90.0 - uTime * 2.2);
   float head = uHeadGlow * exp(-pow((uProgress - vT) * 18.0, 2.0));
   vec3 col = uColor * core * shimmer + uGlow * (halo + head * (1.0 - r));
@@ -152,6 +159,8 @@ export function createTrajectoryLineMaterial(opts: TrajectoryOptions = {}) {
       uTime: { value: 0 },
       uShimmer: { value: 0 },
       uHeadGlow: { value: 0 },
+      uFadeTo: { value: 0 },
+      uFadeK: { value: 0 },
     },
   })
 }

@@ -12,6 +12,10 @@ import { graphView } from './view'
 import { CONTRIBUTIONS } from '../narrative/graphContrib'
 import { fractionAlong, GRAPH_NODES as NODES } from './data'
 import { SCENE_AFFECT, arcFractions, shapeLine, type Stretch } from './affectLine'
+import { dbgB } from '../debug'
+
+/** Where the old relationship's stretch of the partner line ends (the Withdrawal node): it fades on a new connection. */
+const OLD_RELATION_END = fractionAlong(PARTNER_LINE, GRAPH_NODES[5])
 
 /** The stretch lived in scene s runs from its node to the next one (where the Pet goes after it). */
 export function livedStretches(line: Pt[], completed: number[]): Stretch[] {
@@ -105,7 +109,7 @@ function RegionLayer({ name, params }: { name: RegionName; params: MutableRefObj
   const dims = useRef({ w: 450, h: 3050 })
   useEffect(() => {
     let alive = true
-    paddedSvgTexture(REGION_FILES[name], 0.5, REGION_PAD)
+    paddedSvgTexture(REGION_FILES[name], 0.5, REGION_PAD, ['Rim'])
       .then((p) => {
         if (!alive) return
         dims.current = { w: p.w, h: p.h }
@@ -124,7 +128,8 @@ function RegionLayer({ name, params }: { name: RegionName; params: MutableRefObj
   useEffect(() => () => mat.dispose(), [mat])
   useFrame((_, dt) => {
     const pr = params.current
-    const target = (pr.reached.includes(name) ? 1 : pr.next === name ? 0.22 : 0) * pr.regionOpacity
+    // faculty review (2026-12-10): the timeline's colours were too bright; regions are a quiet wash of light, no rim
+    const target = (pr.reached.includes(name) ? 0.55 : pr.next === name ? 0.14 : 0) * pr.regionOpacity
     alpha.current += (target - alpha.current) * (1 - Math.exp(-3 * dt))
     mat.opacity = mat.map ? alpha.current : 0
     if (mesh.current) mesh.current.visible = mat.opacity > 0.003
@@ -155,7 +160,7 @@ function FacetsLayer({ params }: { params: MutableRefObject<GraphParams> }) {
   }, [mat])
   useEffect(() => () => mat.dispose(), [mat])
   useFrame((_, dt) => {
-    const on = params.current.reached.includes('Instability') ? params.current.regionOpacity : 0
+    const on = params.current.reached.includes('Instability') ? params.current.regionOpacity * 0.45 : 0
     mat.opacity += (on - mat.opacity) * (1 - Math.exp(-3 * dt))
     if (mesh.current) mesh.current.visible = !!mat.map && mat.opacity > 0.003
   })
@@ -263,13 +268,23 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
         if (S.key === key) continue
         S.key = key
         shapeLine(S.line, S.frac, livedStretches(S.line, pr.completed), S.out)
-        geo.setPoints(flip(S.out))
+        // the shaped line keeps the base line's parameter (see RibbonGeometry.setPoints)
+        geo.setPoints(flip(S.out), undefined, S.out.length, S.frac)
       }
     }
     petMat.uniforms.uProgress.value = pr.petEnd
     petMat.uniforms.uStart.value = pr.petStart
     partnerMat.uniforms.uProgress.value = pr.partnerEnd
     partnerMat.uniforms.uStart.value = 0
+    // Faculty review (2026-12-10): as the player opens to a new connection, the line of the old relationship (up to the
+    // rejection) fades; the new one carries on from Recovery
+    {
+      const newConn = useJourney.getState().choice === 'yes' && pr.completed.includes(6)
+      const u = partnerMat.uniforms
+      u.uFadeTo.value = OLD_RELATION_END
+      u.uFadeK.value += ((newConn ? 0.82 : 0) - u.uFadeK.value) * (1 - Math.exp(-(reduced ? 20 : 0.8) * dt))
+      dbgB('oldLineFade', { k: u.uFadeK.value })
+    }
     // roadmap ghost (the lines not yet reached) and the contributions of completed beats
     for (const [m, op] of [[ghostPet, pr.ghost], [ghostPartner, pr.ghost * 0.8]] as const) {
       m.uniforms.uHalfWidth.value = half * 0.8
@@ -287,10 +302,14 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
       const m = q.mat
       m.uniforms.uHalfWidth.value = half * q.c.width
       m.uniforms.uCoreFrac.value = Math.min(0.5, coreFrac * 0.8)
-      m.uniforms.uOpacity.value = q.alpha * q.c.opacity * v.opacity
+      // quieter than before (faculty review: the timeline's colours were too bright); the old relationship's light
+      // fades with its line
+      m.uniforms.uOpacity.value = q.alpha * q.c.opacity * v.opacity * 0.6
       m.uniforms.uTime.value = t
-      m.uniforms.uShimmer.value = reduced ? 0 : 0.4
-      m.uniforms.uHaloAmount.value = 0.7
+      m.uniforms.uShimmer.value = reduced ? 0 : 0.25
+      m.uniforms.uHaloAmount.value = 0.45
+      m.uniforms.uFadeTo.value = OLD_RELATION_END
+      m.uniforms.uFadeK.value = q.c.line === 'partner' ? partnerMat.uniforms.uFadeK.value : 0
       m.uniforms.uStart.value = q.a
       // revealed progressively along the stretch as it fades in (chronological: the line fills as the beat is remembered)
       m.uniforms.uProgress.value = q.a + (q.b - q.a) * Math.min(1, q.alpha * 1.05)

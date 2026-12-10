@@ -109,13 +109,14 @@ export interface PaddedTexture {
 
 const paddedCache = new Map<string, Promise<PaddedTexture>>()
 
-/** Rasterise an SVG with `pad` extra units on every side so blurs/glows are not clipped. */
-export function paddedSvgTexture(url: string, scale = 0.6, pad = 120): Promise<PaddedTexture> {
-  const key = `${url}@${scale}@${pad}`
+/** Rasterise an SVG with `pad` extra units on every side so blurs/glows are not clipped. `drop`: element ids to leave out. */
+export function paddedSvgTexture(url: string, scale = 0.6, pad = 120, drop: string[] = []): Promise<PaddedTexture> {
+  const key = `${url}@${scale}@${pad}@${drop.join('|')}`
   let p = paddedCache.get(key)
   if (!p) {
     p = fetchSvg(url).then(async (txt) => {
       const doc = new DOMParser().parseFromString(txt, 'image/svg+xml')
+      for (const id of drop) doc.querySelectorAll(`[id="${id}"]`).forEach((el) => el.remove())
       const { w, h } = viewBoxOf(doc)
       doc.documentElement.setAttribute('viewBox', `${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}`)
       const cw = (w + pad * 2) * scale
