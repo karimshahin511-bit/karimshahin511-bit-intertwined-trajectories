@@ -281,11 +281,11 @@ test.describe('05 Rejection', () => {
     expect(errors, errors.join('\n')).toEqual([])
   })
 
-  test('the social comparison plays out by itself: input has no effect, its progress completes, Darkness follows', async ({ page }) => {
+  test('jealousy plays out by itself: input has no effect, its progress completes, Darkness follows', async ({ page }) => {
     const errors: string[] = []
     await enter(page, 5, errors)
     await expect.poll(async () => (await B(page, 'rejection'))?.step, { timeout: 90_000, intervals: [50] }).toBe('compare')
-    expect(await beatEntered(page, 'comparison')).toBe(true)
+    expect(await beatEntered(page, 'jealousy')).toBe(true)
     const r0 = await B(page, 'rejection')
     const c0 = await B(page, 'convergence')
     // try everything that acts elsewhere in the scene: reach (Right, Enter), let go (Left), drag the Pet
@@ -303,7 +303,7 @@ test.describe('05 Rejection', () => {
     expect(r1.recoils).toBe(r0.recoils)
     expect(c1.signals).toBe(c0.signals)
     expect(Math.hypot(c1.pet.x - (c0.pet.x - 220), c1.pet.y - (c0.pet.y + 200))).toBeGreaterThan(150) // the Pet did not follow the drag
-    await expect.poll(async () => { const p = await B(page, 'comparison'); return p != null && p.done && p.p >= 1 }, { timeout: 60_000 }).toBe(true)
+    await expect.poll(async () => { const p = await B(page, 'jealousy'); return p != null && p.done && p.p >= 1 }, { timeout: 60_000 }).toBe(true)
     await expect.poll(() => beatEntered(page, 'darkness'), { timeout: 60_000 }).toBe(true)
     expect(errors, errors.join('\n')).toEqual([])
   })

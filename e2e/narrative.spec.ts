@@ -207,13 +207,13 @@ test('Rejection then Darkness: the other withdraws, the accent fades, a hold on 
   await page.keyboard.down('ArrowRight') // reach: the harder, the further it drifts away
   await hasEvent(page, (e) => e.type === 'beat-enter' && e.beat === 'darkness', 120_000)
   await page.keyboard.up('ArrowRight')
-  // the revised scene 5 beats, in order: unanswered convergence, rejection, social comparison, darkness
+  // the revised scene 5 beats, in order: unanswered convergence, rejection, jealousy, darkness
   const order = (await events(page)).filter((e) => e.type === 'beat-enter').map((e) => e.beat)
   const at = (b: string) => order.indexOf(b)
   expect(at('convergence')).toBeGreaterThanOrEqual(0)
   expect(at('convergence')).toBeLessThan(at('rejection'))
-  expect(at('rejection')).toBeLessThan(at('comparison'))
-  expect(at('comparison')).toBeLessThan(at('darkness'))
+  expect(at('rejection')).toBeLessThan(at('jealousy'))
+  expect(at('jealousy')).toBeLessThan(at('darkness'))
   expect((await dbg(page)).relational.accent).toBeLessThan(0.1)
   await expect.poll(async () => (await dbg(page)).relational.individual, { timeout: 30_000 }).toBeLessThan(0.3)
   // the hold target on the triangle: progress accumulates, releasing keeps most of it
