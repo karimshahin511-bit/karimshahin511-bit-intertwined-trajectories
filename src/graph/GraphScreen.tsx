@@ -47,7 +47,9 @@ export function GraphScreen() {
   const target = useRef({ fx: 262, fy: 330, s: 1.5 })
   const headIdx = useRef(0)
   const sxView = useRef(0)
-  const grown = useRef(false)
+  /** How many scenes were completed when the last stretch was drawn (-1: none yet). The screen can stay mounted while a
+   * short scene plays (the dissolve back is quicker than the unmount): a scene completed since then draws a new stretch. */
+  const grown = useRef(-1)
   const endTo = useRef({ pet: 1, partner: 1 })
   /** The stretch just lived, drawn on arrival: the Pet travels it from the scene's node to the next one. */
   const grow = useRef<{ affect: LineAffect; a0: number; b0: number; t: number; wall: number; pa: number; pb: number; qa: number; qb: number; to: Pt; off: Pt; done: boolean } | null>(null)
@@ -62,16 +64,18 @@ export function GraphScreen() {
    */
   const autoAt = useRef(0)
   useEffect(() => {
+    // capture phase: read the phase BEFORE the input is handled, so the key that leaves a scene for the graph (n) does
+    // not count as looking around on it
     const cancel = () => {
-      autoAt.current = -1
+      if (useJourney.getState().phase === 'graph') autoAt.current = -1
     }
-    window.addEventListener('pointerdown', cancel)
-    window.addEventListener('keydown', cancel)
-    window.addEventListener('wheel', cancel)
+    window.addEventListener('pointerdown', cancel, true)
+    window.addEventListener('keydown', cancel, true)
+    window.addEventListener('wheel', cancel, true)
     return () => {
-      window.removeEventListener('pointerdown', cancel)
-      window.removeEventListener('keydown', cancel)
-      window.removeEventListener('wheel', cancel)
+      window.removeEventListener('pointerdown', cancel, true)
+      window.removeEventListener('keydown', cancel, true)
+      window.removeEventListener('wheel', cancel, true)
     }
   }, [])
 
@@ -96,19 +100,21 @@ export function GraphScreen() {
     const partnerTo = done ? 1 : Math.min(1, fractionAlong(PARTNER_LINE, head) + 0.004)
     const last = completed[completed.length - 1]
     const otherOff: Pt = n < 5 ? { x: 0.8, y: 0 } : n === 5 ? { x: 60, y: 27 } : { x: 0.8, y: 0 }
-    if (!grown.current && !done && last != null && last >= 1 && last <= 8 && GRAPH_NODES[last - 1] !== head) {
+    const fresh = grown.current !== completed.length
+    if (fresh && !done && last != null && last >= 1 && last <= 8 && GRAPH_NODES[last - 1] !== head) {
       const from = GRAPH_NODES[last - 1]
       const pa = Math.min(petTo, fractionAlong(PET_LINE, from) + 0.004)
       const qa = Math.min(partnerTo, fractionAlong(PARTNER_LINE, from) + 0.004)
       p.petEnd = pa
       p.partnerEnd = qa
       p.growing = last
+      autoAt.current = 0 // a new stretch: an earlier look-around (which cancelled the continuation) does not carry over
       grow.current = { affect: SCENE_AFFECT[last] ?? 'neutral', a0: fractionAlong(PET_LINE, from), b0: fractionAlong(PET_LINE, head), t: 0, wall: 0, pa, pb: petTo, qa, qb: partnerTo, to: { x: head.x, y: head.y }, off: otherOff, done: false }
-    } else if (!grown.current) {
+    } else if (fresh) {
       p.petEnd = petTo
       p.partnerEnd = partnerTo
     }
-    grown.current = true
+    grown.current = completed.length
     endTo.current = { pet: petTo, partner: partnerTo }
     const g = grow.current
     // while the stretch is drawn, the Pet (and the camera) start on the node of the scene just lived
