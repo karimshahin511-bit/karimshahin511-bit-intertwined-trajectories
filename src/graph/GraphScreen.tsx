@@ -37,6 +37,9 @@ export const NODE_REACH = 64
  * player can take it over: drag to pan with inertia, wheel / pinch to zoom (limits), nodes pull toward the pointer.
  * It drifts back to the resting camera after a while without input.
  */
+/** Seconds the graph rests on the newly drawn stretch before the story continues by itself. */
+export const AUTO_CONTINUE_S = 1.6
+
 export function GraphScreen() {
   const completed = useJourney((s) => s.completed)
   const choice = useJourney((s) => s.choice)
@@ -51,6 +54,26 @@ export function GraphScreen() {
 
   // mounted behind the dissolve: the black hole's darkness never follows the player out of its scene
   useEffect(() => settleForGraph(), [])
+  /**
+   * Faculty review (2026-12-10): stopping after every chapter felt like turning pages. When the graph opens to draw the
+   * stretch just lived, the story then CONTINUES on its own into the next scene (the graph stays reachable from the
+   * menu). Any input on the graph (a click, a drag, a key) means the player wants to look around: it cancels the
+   * continuation. The Reflection choice after Withdrawal is the one stop that stays: it is a real choice.
+   */
+  const autoAt = useRef(0)
+  useEffect(() => {
+    const cancel = () => {
+      autoAt.current = -1
+    }
+    window.addEventListener('pointerdown', cancel)
+    window.addEventListener('keydown', cancel)
+    window.addEventListener('wheel', cancel)
+    return () => {
+      window.removeEventListener('pointerdown', cancel)
+      window.removeEventListener('keydown', cancel)
+      window.removeEventListener('wheel', cancel)
+    }
+  }, [])
 
   useEffect(() => {
     const next = nextSceneId(completed, choice)
@@ -247,8 +270,19 @@ export function GraphScreen() {
         g.done = true
         p.growing = null
         fieldRipple(graphView.ax, HEAD_SCREEN_Y, 0.6)
+        if (autoAt.current === 0) autoAt.current = now() + (reduced ? 0.6 : AUTO_CONTINUE_S)
       }
       dbgB('graphGrow', { u, petEnd: p.petEnd, done: g.done, affect: g.affect, side })
+    }
+    if (autoAt.current > 0 && now() >= autoAt.current) {
+      const js = useJourney.getState()
+      if (js.paused || js.settingsOpen) autoAt.current = now() + 0.4
+      else {
+        autoAt.current = -1
+        const next = nextSceneId(js.completed, js.choice)
+        dbgB('graphAuto', { next })
+        if (js.phase === 'graph' && next != null) js.enterScene(next)
+      }
     }
     const focus = graphUi.focus
     const s = FRAME_SCALE * graphNav.zoom

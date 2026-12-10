@@ -41,7 +41,7 @@ test('landing -> genesis -> skip intro -> graph -> scene 2 -> back to graph', as
   await node.click()
 
   await expect(page.getByTestId('scene-ui')).toBeVisible()
-  await expect(page.getByTestId('narrative')).toContainText('Something draws the Pet closer.', { timeout: 30_000 })
+  await expect(page.getByTestId('narrative')).toContainText('Something draws you closer.', { timeout: 30_000 })
   expect(await dbg(page)).toMatchObject({ phase: 'scene', sceneId: 2 })
 
   // pause overlay: Esc opens, Esc... Resume closes

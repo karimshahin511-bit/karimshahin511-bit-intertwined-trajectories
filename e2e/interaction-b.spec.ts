@@ -190,7 +190,7 @@ test.describe('interaction B: genesis and scenes 5-10', () => {
 
   test('07 Real meeting: the Partner follows your height, sustained nearness warms the light, then hold to meet', async ({ page }) => {
     const errors = watchErrors(page)
-    await gotoScene(page, 7, 'A warm light, already turning toward the Pet.')
+    await gotoScene(page, 7, 'A warm light, already turning toward you.')
     const rest = await B(page, 'meeting')
     await page.mouse.move(300, 460)
     await page.mouse.down()
@@ -215,7 +215,7 @@ test.describe('interaction B: genesis and scenes 5-10', () => {
 
   test('07 Real meeting: by keyboard, nearness accumulates warmth on its own', async ({ page }) => {
     const errors = watchErrors(page)
-    await gotoScene(page, 7, 'A warm light, already turning toward the Pet.')
+    await gotoScene(page, 7, 'A warm light, already turning toward you.')
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('ArrowRight')
     await waitNarrative(page, 'There you are.', 30_000)

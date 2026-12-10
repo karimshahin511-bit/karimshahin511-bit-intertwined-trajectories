@@ -63,7 +63,7 @@ const sceneIs = (page: Page, id: number, timeout = 90_000) => expect.poll(async 
 const nextViaGraph = async (page: Page, id: number, timeout = 90_000) => {
   await expect.poll(async () => { const d = await dbg(page); return d.phase === 'graph' && d.completed.includes(id - 1) }, { timeout, intervals: [400] }).toBe(true)
   await expect.poll(() => page.evaluate(() => (window as unknown as { __IT_B?: { graphGrow?: { done: boolean } } }).__IT_B?.graphGrow?.done ?? false), { timeout: 60_000 }).toBe(true)
-  await page.getByTestId('graph-continue').click()
+  // faculty review (2026-12-10): no page-turn stop; once the stretch is drawn the next scene starts by itself
   await sceneIs(page, id, 30_000)
 }
 

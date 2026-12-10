@@ -17,7 +17,7 @@ export type BeatId =
   | 'overthinking' // Uncertainty background; spiky Pet; user tries to reorganise disturbances
   | 'convergence' // unanswered convergence: the shared point of convergence is recalled, the Pet's signal goes unanswered, the world runs ahead, the lights fade
   | 'rejection' // final approach; other withdraws; accent fades; shattered background; sad triangle Pet
-  | 'comparison' // social comparison: as the environment collapses, the other is glimpsed in a corner, coordinated with someone else
+  | 'jealousy' // jealousy (faculty review 2026-12-10: not "comparison" / "ghosting"): as the environment collapses, the other is glimpsed in a corner, coordinated with someone else, and the Pet's light flares, then sinks
   | 'darkness' // light fades; faint internal gradient; discoverable hold target
   | 'withdrawal' // hold: hexagon Withdrawal Pet + background; continued hold restores own light
   | 'reflection' // Graph World reveals the trajectories; "Open to a new connection?" Yes / No
@@ -74,7 +74,7 @@ export const STORYBOARD: Beat[] = [
   { id: 'convergence', sketch: 'revision-12.2026 (before p2.1)', host: { kind: 'scene', id: 5 }, pet: 'spiky', background: 'scene-5-rejection', paths: [], motion: 'fear', interaction: 'drag', transition: 'optical-dissolve', light: { absorb: 0, shared: 0.3, accent: 0.45, otherPresence: 0.8, coherence: 0, intensity: 0.75, individual: 0.85 }, graph: 'node-5' },
   { id: 'rejection', sketch: 'p2.1', host: { kind: 'scene', id: 5 }, pet: 'sad-triangle', background: 'scene-5-rejection', paths: [], motion: 'rejection', interaction: 'drag', transition: 'optical-dissolve', light: { shared: 0, accent: 0, otherPresence: 0, intensity: 0.4, individual: 0.7 }, graph: 'node-5' },
   // Social comparison: non-interactive; the environment keeps collapsing, the Pet's own light dims on the way into Darkness.
-  { id: 'comparison', sketch: 'revision-12.2026 (after p2.1)', host: { kind: 'scene', id: 5 }, pet: 'sad-triangle', background: 'scene-5-rejection', paths: [], motion: 'rejection', interaction: 'auto', transition: 'fade-to-dark', light: { shared: 0, accent: 0, otherPresence: 0, intensity: 0.3, individual: 0.4 }, graph: 'node-5' },
+  { id: 'jealousy', sketch: 'revision-12.2026 (after p2.1)', host: { kind: 'scene', id: 5 }, pet: 'sad-triangle', background: 'scene-5-rejection', paths: [], motion: 'rejection', interaction: 'auto', transition: 'fade-to-dark', light: { shared: 0, accent: 0, otherPresence: 0, intensity: 0.3, individual: 0.4 }, graph: 'node-5' },
   { id: 'darkness', sketch: 'p2.3', host: { kind: 'scene', id: 5 }, pet: 'sad-triangle', background: null, paths: [], motion: 'rejection', interaction: 'hold', signifier: 'Hold', transition: 'hold-bloom', light: { individual: 0.05, intensity: 0.08, accent: 0, shared: 0 }, graph: 'node-5' },
   { id: 'withdrawal', sketch: 'p2.4-p3.1', host: { kind: 'scene', id: 6 }, pet: 'hexagon', background: 'scene-6-withdrawal', paths: [], motion: 'recovery', interaction: 'hold', transition: 'graph-reveal', light: { individual: 0.05, intensity: 0.2 }, graph: 'node-6' },
   { id: 'reflection', sketch: 'p3.2', host: { kind: 'graph' }, pet: 'custom-contour', background: null, paths: ['graph.petLine', 'graph.partnerLine'], motion: 'neutral', interaction: 'choice', transition: 'cut', light: { individual: 1, intensity: 0.25, accent: 0, shared: 0, absorb: 0 }, graph: 'graph' },

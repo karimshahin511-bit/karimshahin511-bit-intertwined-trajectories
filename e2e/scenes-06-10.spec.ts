@@ -82,7 +82,7 @@ test.describe('scenes 6-9 and the final reveal', () => {
 
   test('07 Real meeting: drag to meet halfway, hold 2 s together (mouse), Continue appears', async ({ page }) => {
     const errors = watchErrors(page)
-    await gotoScene(page, 7, 'A warm light, already turning toward the Pet.')
+    await gotoScene(page, 7, 'A warm light, already turning toward you.')
     await page.screenshot({ path: QA + 'scenes-07-start.png' })
     await page.mouse.move(300, 460)
     await page.mouse.down()
@@ -106,7 +106,7 @@ test.describe('scenes 6-9 and the final reveal', () => {
 
   test('07 Real meeting: keyboard (Right x2, then hold Space)', async ({ page }) => {
     const errors = watchErrors(page)
-    await gotoScene(page, 7, 'A warm light, already turning toward the Pet.')
+    await gotoScene(page, 7, 'A warm light, already turning toward you.')
     await page.keyboard.press('ArrowRight')
     await waitNarrative(page, 'Every step is seen. They move too.', 10_000)
     await page.keyboard.press('ArrowRight')

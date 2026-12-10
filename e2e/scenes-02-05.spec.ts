@@ -58,7 +58,7 @@ test.describe.skip('02 Curiosity (pre-rebuild mechanics)', () => {
   test('mouse drag approaches, their lights meet, Continue appears', async ({ page }) => {
     const errors: string[] = []
     await enter(page, 2, errors)
-    await said(page, /Something draws the Pet closer/)
+    await said(page, /Something draws you closer/)
     await shot(page, 'scenes-02-curiosity-start')
     await page.mouse.move(440, 418)
     await page.mouse.down()

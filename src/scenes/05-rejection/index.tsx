@@ -67,7 +67,9 @@ const SKY = { x0: 110, x1: 1330, horizon: 760, top: 140 }
 const skyAt = (f: number) => ({ x: SKY.x0 + (SKY.x1 - SKY.x0) * f, y: SKY.horizon - (SKY.horizon - SKY.top) * Math.sin(Math.PI * f) })
 
 /**
- * SOCIAL COMPARISON (beat `comparison`, the `compare` step): non-interactive. After the consequence the environment keeps
+ * JEALOUSY (beat `jealousy`, the `compare` step; faculty review 2026-12-10: the emotion is jealousy, not comparison
+ * or ghosting): non-interactive. It is told in light: when the pair is glimpsed the Pet flares, sharp and spiky (its
+ * agitated form), then its light sinks below what it was. After the consequence the environment keeps
  * collapsing while the other is glimpsed in a peripheral corner with someone else (SocialComparison, optical work); the
  * Pet's attention turns toward it, then the Darkness takes over. Inputs do nothing here.
  */
@@ -83,7 +85,7 @@ const NARRATIVE: Record<string, string> = { ...meta.narrative, ...(meta.narrativ
 /** Figma px centres (frame top-left + half size from scenes.json). */
 const PET_AT: Record<Step, [number, number]> = { start: [504, 359], acting: [648, 319], alt: [504, 359], consequence: [648, 350], compare: [648, 350], dark: [720, 450] }
 const OTHER_AT: Record<Step, [number, number]> = { start: [864, 313], acting: [979, 239], alt: [945, 285], consequence: [1580, 140], compare: [1580, 140], dark: [1580, 140] }
-const PET: Record<Step, PetState> = { start: 'agitated', acting: 'agitated', alt: 'agitated', consequence: 'rejected', compare: 'rejected', dark: 'rejected' }
+const PET: Record<Step, PetState> = { start: 'agitated', acting: 'agitated', alt: 'agitated', consequence: 'rejected', compare: 'agitated', dark: 'rejected' }
 const OTHER: Record<Step, OtherState> = { start: 'present', acting: 'turning-away', alt: 'turning-away', consequence: 'turning-away', compare: 'turning-away', dark: 'turning-away' }
 // it does not vanish in place: it LEAVES, its light travelling out of the frame toward the top-right (where it will be
 // glimpsed again in the comparison), leaving a fading trail of its colour behind it
@@ -127,12 +129,18 @@ function Rejection(_props: SceneProps) {
   const [cue, setCue] = useState(false)
   const m = useStepMachine<Step>({ initial: 'start', timers: TIMERS, onDone: finish, paused, gate: (s) => (s === 'start' ? !world.isDragging : s === 'acting' ? !((world.isDragging || tug.current.keyHeld) && tug.current.holdT < 6) : true) })
   const { step, stepRef, go, touch, done, time } = m
-  useSceneBeats(5, step === 'start' ? 'convergence' : step === 'compare' ? 'comparison' : step === 'dark' ? 'darkness' : 'rejection')
+  useSceneBeats(5, step === 'start' ? 'convergence' : step === 'compare' ? 'jealousy' : step === 'dark' ? 'darkness' : 'rejection')
   useStageSync(api, step, (s) => STAGE[s], NARRATIVE)
   // attention: toward the recalled point while it is there, toward the glimpsed corner in the comparison, then inward
   useEffect(() => {
     petRef.current?.lookAt(step === 'start' ? CONV_AT : step === 'compare' ? CORNER : null)
   }, [step])
+  /** Jealousy as light: a flare as the pair is seen (first ~40 % of the beat), then the light sinks below its rest. */
+  const petLight = () => {
+    if (stepRef.current !== 'compare') return 1
+    const u = clamp01(m.time.current / COMPARE_S)
+    return u < 0.4 ? 1 + 0.6 * Math.sin((Math.PI * u) / 0.4) ** 2 : 1 - 0.55 * smooth((u - 0.4) / 0.6)
+  }
   const cmpProgress = useMemo(() => () => (stepRef.current === 'compare' ? clamp01(m.time.current / COMPARE_S) : 0), [stepRef, m.time])
 
   // the violet figure keeps its distance: repulsion that grows as the Pet closes in
@@ -328,7 +336,7 @@ function Rejection(_props: SceneProps) {
     dbgB('convergence', { t: C.t, timeScale: C.tf.ts, answered: false, done: C.done, reached: C.reached, signals: C.signals, point: C.cp, pet: { x: pet.pos.x, y: pet.pos.y } })
     if (st === 'compare' || st === 'dark') {
       // the pair's own progress returns to 0 when the beat ends (SocialComparison contract); the beat itself is complete
-      dbgB('comparison', { p: st === 'dark' ? 1 : cmpProgress(), done: st === 'dark' })
+      dbgB('jealousy', { p: st === 'dark' ? 1 : cmpProgress(), done: st === 'dark' })
     }
   })
 
@@ -505,7 +513,7 @@ function Rejection(_props: SceneProps) {
         renderOrder={4}
       />
       <Thread get={() => tether.current} capacity={10} color="#fff2d6" glow="#ffd9a0" renderOrder={7} />
-      <Pet body={pet} size={192} state={PET[step]} handleRef={petRef} />
+      <Pet body={pet} size={192} state={PET[step]} light={petLight} handleRef={petRef} />
       <OtherFigure body={other} size={210} variant="other-rejects-pet" state={OTHER[step]} opacity={OTHER_OPACITY[step]} ease={step === 'consequence' ? 1.2 : 5} />
       <SocialComparison progress={cmpProgress} corner={CORNER} petAt={() => pet.pos} />
       {step === 'dark' && <HoldProgress at={() => pet.pos} progress={() => dark.current.p} size={250} />}

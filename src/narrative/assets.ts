@@ -65,7 +65,7 @@ const BG_DEFS: Partial<Record<BeatId, BgDef>> = {
   overthinking: { id: 'uncertainty', poster: 'scene-4-uncertainty-video-poster.png' }, // 59:8729 "unceartantity"
   convergence: { id: 'rejection', poster: 'scene-5-rejection-video-poster.png' }, // scene 5 opens on the same background
   rejection: { id: 'rejection', poster: 'scene-5-rejection-video-poster.png' }, // 59:8735
-  comparison: { id: 'rejection', poster: 'scene-5-rejection-video-poster.png' },
+  jealousy: { id: 'rejection', poster: 'scene-5-rejection-video-poster.png' },
   withdrawal: { id: 'withdrawal', poster: 'scene-6-withdrawal-video-poster.png' }, // 59:8734 "withdrawn"
   'partner-meeting': { id: 'real-meeting', poster: 'scene-7-real-meeting-video-poster.png' }, // 59:8728
   'partner-moments': { id: 'shared-moments', poster: 'scene-8-shared-moments-video-poster.png' }, // 59:8731

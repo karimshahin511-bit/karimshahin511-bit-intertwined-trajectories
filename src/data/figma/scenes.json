@@ -642,7 +642,7 @@
     "followed"
    ],
    "narrative": {
-    "rest": "Something draws the Pet closer.",
+    "rest": "Something draws you closer.",
     "near": "Closer. Violet light, cool to the touch.",
     "noticed": "They notice. Their light pulls in a little.",
     "stay": "You stayed. Their light turns, briefly, toward yours.",
@@ -901,7 +901,7 @@
     "pulse"
    ],
    "narrative": {
-    "start": "A warm light, already turning toward the Pet.",
+    "start": "A warm light, already turning toward you.",
     "acting": "Every step is seen. They move too.",
     "alt": "You hesitate. They wait, unhurried.",
     "meet": "There you are.",

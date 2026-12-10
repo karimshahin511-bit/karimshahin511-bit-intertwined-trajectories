@@ -172,7 +172,7 @@ test.describe('Rewind', () => {
   test('hold Z returns the scene to an earlier moment; try again without restarting', async ({ page }) => {
     const errors: string[] = []
     await enter(page, 2, errors)
-    await said(page, /Something draws the Pet closer/)
+    await said(page, /Something draws you closer/)
     // progressive disclosure: no rewind control before the player has acted
     await expect(page.getByTestId('rewind')).toHaveCount(0)
     await page.keyboard.press('ArrowRight')
@@ -182,7 +182,7 @@ test.describe('Rewind', () => {
     // hold Z: the world replays backwards
     await page.keyboard.down('z')
     await expect(page.getByTestId('ui')).toHaveAttribute('data-rewinding', 'true')
-    await expect.poll(() => nowSaying(page), { timeout: 12_000 }).toMatch(/Something draws the Pet closer/)
+    await expect.poll(() => nowSaying(page), { timeout: 12_000 }).toMatch(/Something draws you closer/)
     await shot(page, 'rewind-active')
     await page.keyboard.up('z')
     await expect(page.getByTestId('ui')).toHaveAttribute('data-rewinding', 'false')
@@ -191,7 +191,7 @@ test.describe('Rewind', () => {
     // hands over to `noticed` by its timer (rest -> noticed after 4 s, no input involved). At ~1 fps (software GL) one
     // frame advances that clock by up to 1 s, so `noticed` can legitimately be showing by the time we read: both are the
     // pre-approach steps (stage 'start'); what must be gone is the approach itself (`near`, stage 'acting').
-    expect(await nowSaying(page)).toMatch(/Something draws the Pet closer|They notice/)
+    expect(await nowSaying(page)).toMatch(/Something draws you closer|They notice/)
     expect((await debug(page)).stage[2]).toBe('start')
     await page.keyboard.press('ArrowLeft')
     await said(page, /You step away/)
@@ -204,7 +204,7 @@ test.describe('Rewind', () => {
     const errors: string[] = []
     // scene 2 (scene 4's old ring is gone with the rebuild): act, then rewind to the opening line
     await enter(page, 2, errors)
-    await said(page, /Something draws the Pet closer/)
+    await said(page, /Something draws you closer/)
     await page.keyboard.press('ArrowRight')
     await said(page, /Closer\. Violet light/)
     const pill = page.getByTestId('rewind')
@@ -217,7 +217,7 @@ test.describe('Rewind', () => {
     await expect(page.getByTestId('ui')).toHaveAttribute('data-rewinding', 'true')
     // the replay is frame-paced (<= 0.24 s of history per frame): at < 1 fps under software GL, going back over the
     // approach takes well over 12 s of wall time
-    await expect.poll(() => nowSaying(page), { timeout: 45_000 }).toMatch(/Something draws the Pet closer/)
+    await expect.poll(() => nowSaying(page), { timeout: 45_000 }).toMatch(/Something draws you closer/)
     await page.mouse.up()
     await expect(page.getByTestId('ui')).toHaveAttribute('data-rewinding', 'false')
     // keyboard activation of the same control jumps back a few seconds
@@ -231,7 +231,7 @@ test.describe('Rewind', () => {
     // was near its 4 s hand-over: see the hold-Z test). The approach (`near`/`met`, stages acting/consequence) is undone.
     await expect.poll(() => page.evaluate(() => document.querySelector('[data-testid="ui"]')?.getAttribute('data-rewinding')), { timeout: 10_000, intervals: [50] }).toBe('true')
     await expect.poll(() => page.evaluate(() => document.querySelector('[data-testid="ui"]')?.getAttribute('data-rewinding')), { timeout: 40_000 }).toBe('false')
-    expect(await nowSaying(page)).toMatch(/Something draws the Pet closer|They notice/)
+    expect(await nowSaying(page)).toMatch(/Something draws you closer|They notice/)
     expect((await debug(page)).stage[2]).toBe('start')
     expect(errors, errors.join('\n')).toEqual([])
   })
