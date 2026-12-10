@@ -40,11 +40,17 @@ export interface LiveAuraState {
   radius?: number
   fill?: number
   ring?: number
+  /** With `mixTo`: how far the colour has moved from `color` toward `mixTo` (0..1). */
+  mix?: number
 }
 
-/** Aura (radial fill + hairline ring) whose placement is read from `get()` every frame. */
-export function LiveAura({ get, color = '#a9c7e8', renderOrder = 5 }: { get: () => LiveAuraState; color?: string; renderOrder?: number }) {
+/**
+ * Aura (radial fill + hairline ring) whose placement is read from `get()` every frame. With `mixTo` one quad shifts its
+ * hue between two colours (cheaper than two overlapping auras crossfading).
+ */
+export function LiveAura({ get, color = '#a9c7e8', mixTo, renderOrder = 5 }: { get: () => LiveAuraState; color?: string; mixTo?: string; renderOrder?: number }) {
   const mat = useMemo(() => createAuraMaterial(color), [color])
+  const hues = useMemo(() => (mixTo ? { a: new THREE.Color(color), b: new THREE.Color(mixTo) } : null), [color, mixTo])
   const geo = useMemo(() => new THREE.PlaneGeometry(1, 1), [])
   useEffect(
     () => () => {
@@ -54,7 +60,7 @@ export function LiveAura({ get, color = '#a9c7e8', renderOrder = 5 }: { get: () 
     [mat, geo],
   )
   const ref = useRef<THREE.Mesh>(null)
-  const cur = useRef({ x: 0, y: 0, size: 1, o: 0, r: 0.34, f: 0.3, ring: 0.3, init: false })
+  const cur = useRef({ x: 0, y: 0, size: 1, o: 0, r: 0.34, f: 0.3, ring: 0.3, mix: 0, init: false })
   const own = useRef({ b: 0.5 })
   useFrame((_, dt) => {
     const m = ref.current
@@ -70,6 +76,8 @@ export function LiveAura({ get, color = '#a9c7e8', renderOrder = 5 }: { get: () 
     c.r += ((t.radius ?? 0.34) - c.r) * k
     c.f += ((t.fill ?? 0.35) - c.f) * k
     c.ring += ((t.ring ?? 0.4) - c.ring) * k
+    c.mix += ((t.mix ?? 0) - c.mix) * k
+    if (hues) (mat.uniforms.uColor.value as THREE.Color).copy(hues.a).lerp(hues.b, c.mix)
     const w = figmaToWorld(c.x, c.y, getStage())
     m.position.set(w.x, w.y, 0)
     m.scale.set(c.size, c.size, 1)

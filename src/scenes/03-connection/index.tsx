@@ -325,10 +325,13 @@ function Connection(_props: SceneProps) {
   // the light where their colours meet: as bright as the two lights are aligned
   const glow = () => ({ x: (pet.pos.x + other.pos.x) / 2, y: (pet.pos.y + other.pos.y) / 2, size: 760, opacity: aff.current.align * 0.7, radius: 0.32, fill: 0.55, ring: 0 })
   // each light's own halo: its size and brightness ARE its affection; as the colours align, each halo takes the shared hue
-  const halo = (b: { pos: { x: number; y: number } }, lv: () => number, own: boolean) => () => {
+  // (one quad per light whose hue shifts, not two crossfading: the overdraw is what costs on slow GPUs)
+  const halo = (b: { pos: { x: number; y: number } }, lv: () => number) => () => {
     const l = lv()
     const al = aff.current.align
-    return { x: b.pos.x, y: b.pos.y, size: 300 + 260 * l, opacity: Math.min(0.9, 0.45 * l * l) * (own ? 1 - 0.6 * al : al * 0.9), radius: 0.3, fill: 0.55, ring: 0 }
+    const own = 1 - 0.6 * al
+    const shared = 0.9 * al
+    return { x: b.pos.x, y: b.pos.y, size: 300 + 260 * l, opacity: Math.min(0.9, 0.45 * l * l) * (own + shared), mix: shared / (own + shared), radius: 0.3, fill: 0.55, ring: 0 }
   }
   const petLight = () => aff.current.pet
   const otherLight = () => aff.current.other
@@ -345,10 +348,8 @@ function Connection(_props: SceneProps) {
       <RelationalAura pet={() => pet.pos} other={() => other.pos} size={300} />
       <LiveAura get={glow} color="#bfe6e0" renderOrder={3} />
       <BlackHoleLensing centre={{ x: 760, y: 450 }} />
-      <LiveAura get={halo(pet, petLight, true)} color={PET_STATES[PET[step]].glow} renderOrder={4} />
-      <LiveAura get={halo(pet, petLight, false)} color="#ffd9c0" renderOrder={4} />
-      <LiveAura get={halo(other, otherLight, true)} color="#7a70d6" renderOrder={4} />
-      <LiveAura get={halo(other, otherLight, false)} color="#ffd9c0" renderOrder={4} />
+      <LiveAura get={halo(pet, petLight)} color={PET_STATES[PET[step]].glow} mixTo="#ffd9c0" renderOrder={4} />
+      <LiveAura get={halo(other, otherLight)} color="#7a70d6" mixTo="#ffd9c0" renderOrder={4} />
       <GrabHalo body={pet} grab={grab} size={380} />
       <HoldProgress at={() => pet.pos} progress={holdP} visible={() => (stepRef.current.startsWith('held') ? 0.9 : 0)} size={270} color="#bfe6e0" renderOrder={5} />
       <Pet body={pet} size={260} state={PET[step]} light={petLight} />
