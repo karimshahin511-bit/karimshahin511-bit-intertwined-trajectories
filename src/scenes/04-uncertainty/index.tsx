@@ -17,7 +17,7 @@ import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
 import { useJourney } from '../../state/store'
 import { MemoryField, type Rect } from './memories'
-import { GlowLayer, RelationalAura, Ripples, dbgB, damp, useRewindState } from '../kit'
+import { Flick, GlowLayer, RelationalAura, Ripples, dbgB, damp, useRewindState } from '../kit'
 
 const meta = SCENE_META[3]
 
@@ -76,7 +76,7 @@ function Overthinking(_props: SceneProps) {
     }),
   )
   // sel / hover / grab: 0..N-1 a disturbance, N + k memory fragment k
-  const S = useRef({ t: 0, acts: 0, grab: -1, sel: -1, hover: -1, done: false, first: false, kick: 0, hesT: 0, hes: 0, discovered: false, lastLight: 0, chaos: 1, memTouched: false, idle: 0 })
+  const S = useRef({ t: 0, acts: 0, grab: -1, sel: -1, hover: -1, done: false, first: false, kick: 0, hesT: 0, hes: 0, discovered: false, lastLight: 0, chaos: 1, memTouched: false, idle: 0, letGo: 0 })
   // the narrative copy (DOM) in Figma px, refreshed a few times a second: memories keep their bright cores off the text
   const copy = useRef<{ rect: Rect | null; at: number }>({ rect: null, at: -1 })
   const mem = useMemo(() => new MemoryField(createRng(77), { pet: PET_AT, bounds: BOUNDS, rMin: 230, rMax: 400, avoid: () => copy.current.rect, compress: () => getStage().compress }), [])
@@ -140,11 +140,15 @@ function Overthinking(_props: SceneProps) {
     } else if (s.acts === 4) apiRef.current.narrate(meta.narrative['tangle-3'] ?? null)
   }
   /** Dissipate memory k (tap: it scatters; drag / keys: carried off along (dx, dy)). It comes back later, most of the time. */
-  const dispelMemory = (k: number, dx = 0, dy = 0) => {
+  const dispelMemory = (k: number, dx = 0, dy = 0, letGo = false) => {
     const s = S.current
     if (s.done) return
     const m = mem.list[k]
-    if (!mem.dispel(k, dx, dy)) return
+    if (!mem.dispel(k, dx, dy, letGo)) return
+    if (letGo) {
+      s.letGo++
+      dbgB('flick', { k, letGo: s.letGo })
+    }
     noteAct()
     s.memTouched = true
     setMemCue(false)
@@ -189,9 +193,13 @@ function Overthinking(_props: SceneProps) {
 
   useEffect(() => {
     let downAt = { x: 0, y: 0 }
+    const fl = new Flick()
     const offG = subscribeGesture((e) => {
       const s = S.current
       if (apiRef.current.paused || s.done) return
+      const now = e.t ?? performance.now()
+      if (e.type === 'down') fl.down(e.x, e.y, now)
+      else if (e.type === 'move') fl.move(e.x, e.y, now)
       if (e.type === 'down') {
         downAt = { x: e.x, y: e.y }
         s.grab = pick(e.x, e.y)
@@ -203,7 +211,10 @@ function Overthinking(_props: SceneProps) {
         const k = s.grab - N
         s.grab = -1
         const moved = Math.hypot(e.x - downAt.x, e.y - downAt.y) > 12
-        dispelMemory(k, moved ? e.x - downAt.x : 0, moved ? e.y - downAt.y : 0)
+        // a flick (thrown, still moving fast as it is released) lets the memory go for good; a drag only puts it away
+        const f = fl.up(e.x, e.y, now)
+        if (moved && f.flick) dispelMemory(k, f.vx, f.vy, true)
+        else dispelMemory(k, moved ? e.x - downAt.x : 0, moved ? e.y - downAt.y : 0)
         mem.release(k)
       } else if (e.type === 'move' && s.grab >= 0) {
         const o = orbs.current[s.grab]
@@ -309,7 +320,7 @@ function Overthinking(_props: SceneProps) {
     // ---- memories of the connection: recurring afterimages around the Pet
     mem.update(dt, reduced)
     if (s.sel >= N && mem.list[s.sel - N].vis <= 0.05) s.sel = -1
-    // signifier: once the player has acted, show how to put a memory away (drag it off), until they do; again when idle
+    // signifier: once the player has acted, show how to let a memory go (flick it away), until they do; again when idle
     s.idle += dt
     const showMemCue = !s.done && !s.memTouched && s.first && (s.acts < 2 || s.idle > 5)
     if (showMemCue) {
@@ -382,7 +393,7 @@ function Overthinking(_props: SceneProps) {
       <GlowLayer count={MEMORY_DOTS} fill={fillMemories} renderOrder={6} additive />
       <Pet drive={drive} size={250} x={PET_AT.x} y={PET_AT.y} state={petStateOf('overthinking') ?? 'agitated'} />
       <GestureCue gesture="tap" at={() => ({ x: first.x, y: first.y })} on={cue} />
-      <GestureCue gesture="drag" at={() => memCueAt.current} dir={{ x: memCueAt.current.dx, y: memCueAt.current.dy }} size={240} on={memCue && !cue} />
+      <GestureCue gesture="flick" at={() => memCueAt.current} dir={{ x: memCueAt.current.dx, y: memCueAt.current.dy }} size={240} on={memCue && !cue} />
     </>
   )
 }

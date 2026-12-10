@@ -83,4 +83,19 @@ describe('overthinking memories', () => {
       for (const m of f.list) if (m.vis > 0.05 && m.phase !== 'dispel') expect(Math.hypot((m.x - 720) * c, m.y - 450)).toBeGreaterThanOrEqual(AREA.rMin - 1)
     }
   })
+
+  it('a flicked memory is let go for good: it never returns', () => {
+    const f = new MemoryField(createRng(77), AREA)
+    run(f, 8)
+    const k = f.touchable()[0]
+    expect(k).toBeDefined()
+    // two flicks in a row: by the "two of three return" rule the first would have come back
+    expect(f.dispel(k, 1, 0, true)).toBe(true)
+    expect(f.list[k].returning).toBe(false)
+    const j = f.touchable()[0]
+    if (j != null) {
+      f.dispel(j, 0, 1, true)
+      expect(f.list[j].returning).toBe(false)
+    }
+  })
 })

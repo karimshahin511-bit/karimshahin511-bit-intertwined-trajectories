@@ -15,7 +15,8 @@ import { useJourney } from '../state/store'
  * A one-word caption ("Tap", "Hold", "Drag") says the same in words, for clarity and for screen readers.
  * Reduced motion: a still pose of the same gesture.
  */
-export type Gesture = 'tap' | 'hold' | 'drag'
+/** flick: a quick throw (letting go); circle: loops traced around the target (holding yourself). */
+export type Gesture = 'tap' | 'hold' | 'drag' | 'flick' | 'circle'
 
 /* ---------------------------------------------------------------- caption: one word, shown by the UI layer */
 const captions = new Map<number, Gesture>()
@@ -86,6 +87,26 @@ void main(){
     // holding gathers light: a halo that widens and brightens with the hold (no progress arc)
     float halo = exp(-pow(length(p - tip) / (0.07 + 0.2 * f), 2.0));
     a += halo * (0.12 + 0.55 * f) * press;
+  } else if (uKind > 3.5) {           // circle: the fingertip draws a loop around the target, a fading arc behind it
+    float r = 0.3;
+    float t = uStill > 0.5 ? 0.62 : ease(ph / 0.9);
+    float A = t * TAU;
+    tip = r * vec2(sin(A), cos(A));
+    press = uStill > 0.5 ? 1.0 : ease(ph / 0.1) * (1.0 - ease((ph - 0.9) / 0.1));
+    float ang = fract(atan(p.x, p.y) / TAU + 1.0);
+    float behind = fract(t - ang);
+    float tail = exp(-pow((length(p) - r) / 0.02, 2.0)) * step(ang, t) * (1.0 - smoothstep(0.0, 0.7, behind)) * 0.55;
+    a += tail * press;
+  } else if (uKind > 2.5) {           // flick: a short pull, then a fast throw that leaves a streak and is gone
+    vec2 u = normalize(uDir);
+    float s = uStill > 0.5 ? 0.8 : ph < 0.35 ? -0.08 * ease(ph / 0.35) : -0.08 + 0.5 * pow(clamp((ph - 0.35) / 0.3, 0.0, 1.0), 2.0);
+    press = uStill > 0.5 ? 0.7 : ease(ph / 0.1) * (1.0 - ease((ph - 0.62) / 0.06));
+    tip = u * s;
+    vec2 from = u * max(-0.08, s - 0.28);
+    float dl = seg(p, from, tip);
+    float h = clamp(dot(p - from, tip - from) / max(dot(tip - from, tip - from), 1e-5), 0.0, 1.0);
+    float fast = smoothstep(0.35, 0.5, ph);
+    a += exp(-pow(dl / 0.02, 2.0)) * h * fast * 0.7 * (1.0 - smoothstep(0.62, 0.8, ph));
   } else {                            // drag: press, slide 0.15-0.75 with tail, lift
     float s = uStill > 0.5 ? 0.7 : ease((ph - 0.15) / 0.6);
     press = uStill > 0.5 ? 1.0 : ease(ph / 0.12) * (1.0 - ease((ph - 0.8) / 0.12));
@@ -108,8 +129,8 @@ void main(){
   gl_FragColor = vec4(vec3(0.92, 0.95, 1.0), clamp(a, 0.0, 1.0) * uOp);
 }`
 const QUAD = new THREE.PlaneGeometry(1, 1)
-const PERIOD: Record<Gesture, number> = { tap: 1.8, hold: 2.8, drag: 2.0 }
-const KIND: Record<Gesture, number> = { tap: 0, hold: 1, drag: 2 }
+const PERIOD: Record<Gesture, number> = { tap: 1.8, hold: 2.8, drag: 2.0, flick: 1.6, circle: 2.6 }
+const KIND: Record<Gesture, number> = { tap: 0, hold: 1, drag: 2, flick: 3, circle: 4 }
 
 export interface GestureCueProps {
   gesture: Gesture

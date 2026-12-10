@@ -307,8 +307,11 @@ export class MemoryField {
     m.y = Math.min(bounds.y1 + 80, Math.max(bounds.y0 - 80, y))
   }
 
-  /** Dissipate fragment i (tap) or carry it off along (dx, dy) (drag / keyboard). Returns false if it could not be. */
-  dispel(i: number, dx = 0, dy = 0): boolean {
+  /**
+   * Dissipate fragment i (tap) or carry it off along (dx, dy) (drag / keyboard). Returns false if it could not be.
+   * `letGo` (a flick): the memory is let go for good and does not come back.
+   */
+  dispel(i: number, dx = 0, dy = 0, letGo = false): boolean {
     const m = this.list[i]
     if (!m || m.phase === 'dispel' || m.phase === 'idle' || m.phase === 'away') return false
     m.held = false
@@ -322,7 +325,7 @@ export class MemoryField {
     const l = Math.hypot(ux, uy) || 1
     m.dx = ux / l
     m.dy = uy / l
-    m.returning = this.dispelled % 3 !== 2 // two of every three come back soon
+    m.returning = letGo ? false : this.dispelled % 3 !== 2 // two of every three come back soon; a flicked one never
     m.vis = Math.max(m.vis, 0.5)
     this.dispelled++
     this.enter(m, 'dispel', DISPEL)

@@ -10,7 +10,7 @@ import { setRelational } from '../../engine/relational'
 import { emitNarrative } from '../../narrative/events'
 import { useSceneBeats } from '../../narrative/useBeat'
 import type { SceneModule, SceneProps } from '../types'
-import { GlowDot, RefAura, RelationalAura, clamp01, damp, smooth, useBody, useRewindRef, useStageClock, GlowLayer, Ripples, dbgB, type AuraState, type QuadState } from '../kit'
+import { CircleTrace, GlowDot, RefAura, RelationalAura, clamp01, damp, smooth, useBody, useRewindRef, useStageClock, GlowLayer, Ripples, dbgB, type AuraState, type QuadState } from '../kit'
 
 const meta = SCENE_META[5]
 
@@ -21,6 +21,8 @@ const SHRUNK = { x: 634, y: 405 } // alt (tap): Pet 83.2, curled in
 const HOLD_TOTAL = 8 // acting 4s + acting-2 4s
 const TAP_MAX = 0.28
 const HIT = 170
+/** Seconds of breath one loop traced around the Pet is worth (about four loops bring the light back). */
+const CIRCLE_S = 2
 
 /**
  * Scene 6 · Withdrawal (Figma "Scene 1"). Press and hold the Pet (pointer or Space) to breathe: the first
@@ -126,8 +128,38 @@ function Withdrawal(_props: SceneProps) {
     }
   }
 
+  /** Loops traced around the Pet: holding yourself. Each loop gathers light, like a breath (faculty review: more gestures). */
+  const trace = useMemo(() => new CircleTrace(HOME.x, HOME.y, 90, 360), [])
+  const circleRef = useRef(0)
+  const traceAdd = (add: number) => {
+    const a = apiRef.current
+    const st = s.current
+    if (add <= 0 || a.paused || st.done || a.stage === 'alt' || a.stage === 'consequence') return
+    if (a.stage === 'start') a.setStage('acting')
+    st.hold = Math.min(HOLD_TOTAL, st.hold + add * CIRCLE_S)
+    st.idle = 0
+    circleRef.current += add
+    // every quarter loop leaves a small ring of warmth where the hand passed
+    if (circleRef.current >= 0.25) {
+      circleRef.current = 0
+      ripples.spawn(pet.pos.x, pet.pos.y, 0.3, '#ffe9c0', 130, 1.4)
+      st.spawned++
+    }
+    dbgB('circle', { turns: trace.turns, hold: st.hold })
+    if (st.hold >= HOLD_TOTAL) a.setStage('consequence')
+  }
+
   useEffect(() => {
+    let down = false
     const offG = subscribeGesture((e) => {
+      if (e.type === 'down') {
+        down = true
+        trace.cx = pet.pos.x
+        trace.cy = pet.pos.y
+        trace.reset()
+        trace.step(e.x, e.y)
+      } else if (e.type === 'move' && down) traceAdd(trace.step(e.x, e.y))
+      else if (e.type === 'up') down = false
       if (e.type === 'down' && Math.hypot(e.x - pet.pos.x, e.y - pet.pos.y) <= HIT) press()
       else if (e.type === 'down' && Math.hypot(e.x - pet.pos.x, e.y - pet.pos.y) > HIT + 90) s.current.farDown = { x: e.x, y: e.y, t: performance.now() }
       else if (e.type === 'up') {
@@ -299,7 +331,9 @@ function Withdrawal(_props: SceneProps) {
       <RelationalAura pet={() => pet.pos} size={260} />
       <RefAura state={aura} />
       <HoldProgress at={() => HOME} progress={() => (s.current.done ? 1 : s.current.hold / HOLD_TOTAL)} visible={() => (!s.current.done && (s.current.hold > 0 || s.current.holding) ? 1 : 0)} size={200} />
-      <GestureCue gesture="hold" at={HOME} on={(stage === 'start' && (hint || firstInput)) || (stage === 'acting' && hint)} />
+      <GestureCue gesture="hold" at={HOME} on={(stage === 'start' && (hint || firstInput) && s.current.segs.length === 0) || (stage === 'acting' && hint && s.current.segs.length === 0)} />
+      {/* after a first breath, the other way to gather light: trace loops around yourself */}
+      <GestureCue gesture="circle" at={HOME} size={420} on={(stage === 'start' || stage === 'acting') && hint && s.current.segs.length > 0} />
       <Pet drive={drive} size={102.4} x={HOME.x} y={HOME.y} state={petState} />
     </>
   )
