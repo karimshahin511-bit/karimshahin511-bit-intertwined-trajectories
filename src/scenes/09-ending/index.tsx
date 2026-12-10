@@ -8,7 +8,7 @@ import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
 import { usePhysics } from '../../physics'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
-import { GlowDot, Rect, clamp01, damp, smooth, useBody, useRewindRef, GlowLayer, Thread, dbgB, type QuadState, type ThreadState } from '../kit'
+import { GlowDot, clamp01, damp, smooth, useBody, useRewindRef, GlowLayer, dbgB, type QuadState, type ThreadState } from '../kit'
 
 const meta = SCENE_META[8]
 
@@ -231,13 +231,7 @@ function Ending(_props: SceneProps) {
   const fillTrack = (put: (x: number, y: number, size: number, alpha: number, color?: string) => void) => {
     const st = s.current
     const hx = STATION_X(st.t)
-    // the walked part of the track glows, the part ahead waits
-    const total = STEPS * DOTS_PER_SEG
-    for (let k = 0; k < total; k++) {
-      const x = STATION_X(0) + ((STATION_X(STEPS) - STATION_X(0)) * k) / total
-      const lit = smooth((hx - x) / 36 + 0.5)
-      put(x, TRACK_Y, 8 + 4 * lit, 0.05 + 0.24 * lit, '#dbe6ff')
-    }
+    // no dotted track between the stations (owner: no lines inside the scenes): the moments are lights in a row
     // stations: one per moment; they flash as the playhead crosses them
     for (let i = 0; i <= STEPS; i++) {
       const passed = smooth((st.t - i) / 0.5 + 0.5)
@@ -253,9 +247,6 @@ function Ending(_props: SceneProps) {
   return (
     <>
       <GlowLayer count={STEPS * DOTS_PER_SEG + 9 + 10} fill={fillTrack} renderOrder={5} />
-      <Thread get={() => petTrail.current} capacity={14} renderOrder={5} />
-      <Thread get={() => partnerTrail.current} capacity={14} color="#ffe2b0" glow="#f2c27a" renderOrder={5} />
-      <Rect state={playhead} />
       <GlowDot state={handle} color="#ffffff" hard={0.3} renderOrder={7} />
       <GestureCue gesture="drag" at={{ x: petX(0) + 92, y: Y }} on={hint} size={200} />
       <Partner drive={partnerDrive} size={96} state={PARTNER_STATES[pos]} />

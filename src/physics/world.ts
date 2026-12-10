@@ -212,6 +212,54 @@ export interface SoftCollisions {
   damping: number
 }
 
+/** The two characters of the story: the Pet and the one it meets (the Other, later the Partner). */
+const isPetId = (id: string) => id === 'pet'
+const isCompanionId = (id: string) => id === 'other' || id === 'partner'
+
+/**
+ * Personal space (owner feedback: the two characters may share an orbit but never touch or overlap). A hard positional
+ * constraint between the Pet and its companion, whatever the scene's targets, fields or a drag ask: closer than
+ * `scale * (ra + rb)` they are moved apart along the line between them (a grabbed or pinned body stays put, the other
+ * takes the whole correction) and their closing speed is removed. Returns the correction applied (px).
+ */
+export function keepApart(a: Body, b: Body, scale: number, fixedA = false, fixedB = false): number {
+  const min = (a.radius + b.radius) * scale
+  let dx = b.pos.x - a.pos.x
+  let dy = b.pos.y - a.pos.y
+  let d = Math.hypot(dx, dy)
+  if (d >= min) return 0
+  if (d < 1e-3) {
+    dx = 1
+    dy = 0
+    d = 1e-3
+  }
+  const nx = dx / d
+  const ny = dy / d
+  const over = min - d
+  const fa = fixedA || a.pinned
+  const fb = fixedB || b.pinned
+  if (fa && fb) return 0
+  const wa = fa ? 0 : fb ? 1 : 0.5
+  const wb = 1 - wa
+  a.pos.x -= nx * over * wa
+  a.pos.y -= ny * over * wa
+  b.pos.x += nx * over * wb
+  b.pos.y += ny * over * wb
+  // no closing speed along the contact normal
+  const rv = (b.vel.x - a.vel.x) * nx + (b.vel.y - a.vel.y) * ny
+  if (rv < 0) {
+    if (!fa) {
+      a.vel.x += nx * rv * wa
+      a.vel.y += ny * rv * wa
+    }
+    if (!fb) {
+      b.vel.x -= nx * rv * wb
+      b.vel.y -= ny * rv * wb
+    }
+  }
+  return over
+}
+
 /** Smooth 0..1 pull profile of the Proximity field: 0 at `range`, ~1 around a third of the range, soft near 0. */
 export function proximityFalloff(d: number, range: number): number {
   if (d >= range) return 0
@@ -278,6 +326,9 @@ export class PhysicsWorld {
    * with damping along the contact normal. A grabbed body pushes others but is never pushed itself.
    */
   collisions: SoftCollisions = { enabled: false, scale: 0.5, stiffness: 60, damping: 11 }
+  /** Personal space between the Pet and its companion (see keepApart); always on. Multiple of the summed radii: a body's
+   * radius is about its drawn body, so 1.3 leaves a visible gap of light between them in every scene. */
+  personalSpace = { enabled: true, scale: 1.3 }
   /** True while a rewind is replaying history: the world (and step machines) must not advance. */
   rewinding = false
   /** Bodies a hook registered as draggable (cursor / hover feedback). */
@@ -453,6 +504,10 @@ export class PhysicsWorld {
         if (b.pos.y < bd.minY) { b.pos.y = bd.minY; b.vel.y = Math.abs(b.vel.y) * 0.4 }
         if (b.pos.y > bd.maxY) { b.pos.y = bd.maxY; b.vel.y = -Math.abs(b.vel.y) * 0.4 }
       }
+    }
+    if (this.personalSpace.enabled) {
+      const pet = this.bodies.find((b) => isPetId(b.id))
+      if (pet) for (const o of this.bodies) if (isCompanionId(o.id)) keepApart(pet, o, this.personalSpace.scale, pet === this.grabbed, o === this.grabbed)
     }
     for (const r of this.ropes) stepRope(r.rope, r.head.pos, dt)
   }

@@ -93,8 +93,8 @@ function SharedMoments(_props: SceneProps) {
   const [draw, setDraw] = useState(false)
   const [cue, setCue] = useState(false)
 
-  const pet = useBody(world, { id: 'pet', x: PET_HOME.x, y: PET_HOME.y, radius: 64, stiffness: 14, damping: 7, magnet: 0, collide: false })
-  const partner = useBody(world, { id: 'partner', x: PARTNER_HOME.x, y: PARTNER_HOME.y, radius: 64, stiffness: 11, damping: 6.5, magnet: 0, collide: false })
+  const pet = useBody(world, { id: 'pet', x: PET_HOME.x, y: PET_HOME.y, radius: 80, stiffness: 14, damping: 7, magnet: 0, collide: false })
+  const partner = useBody(world, { id: 'partner', x: PARTNER_HOME.x, y: PARTNER_HOME.y, radius: 80, stiffness: 11, damping: 6.5, magnet: 0, collide: false })
   const b0 = useBody(world, { id: 'bead0', x: BEADS_RHYTHM[0].x, y: BEADS_RHYTHM[0].y + 30, radius: 9, stiffness: 18, damping: 5, drag: 0.8, magnet: 0, collide: false })
   const b1 = useBody(world, { id: 'bead1', x: BEADS_RHYTHM[1].x, y: BEADS_RHYTHM[1].y + 30, radius: 9, stiffness: 18, damping: 5, drag: 0.8, magnet: 0, collide: false })
   const b2 = useBody(world, { id: 'bead2', x: BEADS_RHYTHM[2].x, y: BEADS_RHYTHM[2].y + 30, radius: 9, stiffness: 18, damping: 5, drag: 0.8, magnet: 0, collide: false })
@@ -468,7 +468,7 @@ function SharedMoments(_props: SceneProps) {
   return (
     <>
       <GlowDot state={lightDot} renderOrder={6} />
-      <GlowLayer count={Ripples.CAPACITY + 24} fill={(put) => { ripples.draw(put); for (const d of chainDots.current) put(d.x, d.y, d.s, d.a, '#fff2d6') }} renderOrder={6} />
+      <GlowLayer count={Ripples.CAPACITY + 24} fill={(put) => ripples.draw(put)} renderOrder={6} />
       {beadDots.map((d, i) => (
         <GlowDot key={i} state={{ current: d }} renderOrder={7} />
       ))}

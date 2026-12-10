@@ -9,7 +9,7 @@ import { usePhysics } from '../../physics'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
-import { GlowDot, clamp01, damp, smooth, useBody, useField, useRewindRef, useRewindState, useStageClock, GlowLayer, dbgB, type QuadState } from '../kit'
+import { GlowDot, clamp01, damp, smooth, useBody, useField, useRewindRef, useRewindState, useStageClock, dbgB, type QuadState } from '../kit'
 
 const meta = SCENE_META[6]
 
@@ -20,9 +20,9 @@ const PARTNER_OF: Record<Phase, PartnerState> = { start: 'default', acting: 'def
 
 // Figma centres (frame px, exported frames sit 40px lower than the raw layer data).
 const PET0 = { x: 300, y: 460 }
-const PET1 = { x: 616, y: 391 } // meet
+const PET1 = { x: 596, y: 391 } // meet (a gap of light stays between them: personal space, physics/world.ts)
 const PA0 = { x: 1296, y: 246 }
-const PA1 = { x: 824, y: 363 }
+const PA1 = { x: 846, y: 363 }
 const PA_WAIT = { x: 792, y: 294 } // alt: the Partner waits, unhurried, drifting a little closer
 const HOLD_SECONDS = 2
 const HIT = 135
@@ -219,26 +219,6 @@ function RealMeeting(_props: SceneProps) {
     dbgB('meeting', { near: st.near, prox: st.prox, dist, light: L.opacity, partnerY: partner.pos.y, petY: pet.pos.y })
   })
 
-  const fillField = (put: (x: number, y: number, size: number, alpha: number, color?: string) => void) => {
-    // field lines between the two bodies: dense and pulsing toward each other as they near
-    const st = s.current
-    const n = Math.min(20, Math.round(4 + 16 * st.near))
-    const ax = pet.pos.x
-    const ay = pet.pos.y
-    const bx = partner.pos.x
-    const by = partner.pos.y
-    const nx = -(by - ay)
-    const ny = bx - ax
-    const nl = Math.hypot(nx, ny) || 1
-    for (let i = 0; i < n; i++) {
-      const u = (i + 0.5) / n
-      const bow = Math.sin(Math.PI * u) * 34 * (1 - 0.6 * st.near)
-      const wave = Math.sin(u * 7 - st.t * 3.2) * 0.5 + 0.5
-      const x = ax + (bx - ax) * u + (nx / nl) * bow
-      const y = ay + (by - ay) * u + (ny / nl) * bow
-      put(x, y, 7 + 9 * wave * st.near, (0.04 + 0.4 * st.near) * (0.35 + 0.65 * wave) * Math.sin(Math.PI * u), i % 2 ? '#fff2d6' : '#cfe3ff')
-    }
-  }
 
   const firstInput = useFirstInputPending()
   // drag the Pet toward the Partner (up and to the right), then hold it once they meet
@@ -246,7 +226,6 @@ function RealMeeting(_props: SceneProps) {
   return (
     <>
       <GlowDot state={light} renderOrder={8} />
-      <GlowLayer count={20} fill={fillField} renderOrder={6} />
       <GestureCue gesture="drag" size={300} at={() => ({ x: pet.pos.x + 190, y: pet.pos.y - 45 })} dir={toPartner} on={(phase === 'start' && firstInput) || phase === 'alt'} />
       <GestureCue gesture="hold" at={() => pet.pos} on={phase === 'meet'} />
       <Partner body={partner} size={192} state={PARTNER_OF[phase]} />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PhysicsWorld, createBody, createRope, fieldForce, springForce, stepRope } from './world'
+import { PhysicsWorld, createBody, createRope, fieldForce, keepApart, springForce, stepRope } from './world'
 
 describe('springForce', () => {
   it('pulls toward target and damps velocity', () => {
@@ -126,5 +126,37 @@ describe('rope', () => {
       expect(d).toBeLessThan(14)
     }
     expect(rope.points[11].x).toBeGreaterThan(150)
+  })
+})
+
+describe('personal space: the Pet and its companion never overlap', () => {
+  it('a target on top of the other character is never reached; they settle at the rim', () => {
+    const w = new PhysicsWorld()
+    const pet = w.add(createBody({ id: 'pet', x: 0, y: 0, radius: 60, collide: false }))
+    const partner = w.add(createBody({ id: 'partner', x: 300, y: 0, radius: 60, collide: false }))
+    pet.target = { x: 300, y: 0 }
+    partner.target = { x: 300, y: 0 }
+    let closest = Infinity
+    for (let i = 0; i < 600; i++) {
+      w.step(1 / 60)
+      closest = Math.min(closest, Math.hypot(partner.pos.x - pet.pos.x, partner.pos.y - pet.pos.y))
+    }
+    expect(closest).toBeGreaterThanOrEqual(120 * w.personalSpace.scale - 0.5)
+  })
+
+  it('a dragged body stays under the finger: the other one makes room', () => {
+    const pet = createBody({ id: 'pet', x: 0, y: 0, radius: 50 })
+    const other = createBody({ id: 'other', x: 10, y: 0, radius: 50 })
+    keepApart(pet, other, 1, true, false)
+    expect(pet.pos).toEqual({ x: 0, y: 0 })
+    expect(other.pos.x).toBeCloseTo(100)
+  })
+
+  it('other bodies (memories, lights) are not affected', () => {
+    const w = new PhysicsWorld()
+    const pet = w.add(createBody({ id: 'pet', x: 0, y: 0, radius: 60 }))
+    const light = w.add(createBody({ id: 'moment-1', x: 5, y: 0, radius: 60 }))
+    w.step(1 / 60)
+    expect(Math.hypot(light.pos.x - pet.pos.x, light.pos.y - pet.pos.y)).toBeLessThan(20)
   })
 })

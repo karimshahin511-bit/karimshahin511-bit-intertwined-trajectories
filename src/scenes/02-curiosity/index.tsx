@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { GestureCue, OtherFigure, Pet, RopeTrail, useFirstInputPending, type OtherState, type PetState } from '../../characters'
+import { GestureCue, OtherFigure, Pet, useFirstInputPending, type OtherState, type PetState } from '../../characters'
 import { SCENE_META } from '../../data/journey'
 import { fieldState } from '../../engine/field'
 import { input } from '../../engine/input'
@@ -293,7 +293,7 @@ function Curiosity(_props: SceneProps) {
     <>
       <RelationalAura pet={() => pet.pos} other={() => other.pos} size={300} />
       <LiveAura get={glow} color="#a9c7e8" renderOrder={4} />
-      {step === 'follow' && <RopeTrail body={other} />}
+      {/* no rope or string while following (owner: no lines inside the scenes); the Other's light itself leads */}
       <LiveAura get={comfort} color="#b9a7ff" renderOrder={3} />
       <GrabHalo body={pet} grab={grab} size={360} />
       <Pet body={pet} size={270} state={PET[step]} />
