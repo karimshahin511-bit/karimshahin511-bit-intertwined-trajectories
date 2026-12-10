@@ -65,7 +65,8 @@ varying vec2 vUv;
 uniform float uKind; uniform float uPh; uniform vec2 uDir; uniform float uOp; uniform float uPx; uniform float uStill;
 const float TAU = 6.2831853;
 float disc(vec2 p, vec2 c, float r){ return 1.0 - smoothstep(r - uPx * 1.5, r + uPx * 1.5, length(p - c)); }
-float ring(vec2 p, vec2 c, float r, float w){ return 1.0 - smoothstep(w, w + uPx * 1.5, abs(length(p - c) - r)); }
+// a wave of light (soft, wide), never a drawn hairline (faculty review 2026-12-10: no outlines)
+float ring(vec2 p, vec2 c, float r, float w){ float x = (length(p - c) - r) / (w * 4.0 + 0.012); return exp(-x * x); }
 float seg(vec2 p, vec2 a, vec2 b){ vec2 ab = b - a; float h = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0); return length(p - a - ab * h); }
 float ease(float x){ x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
 void main(){
@@ -78,15 +79,13 @@ void main(){
   if (uKind < 0.5) {                  // tap: press at 0.15-0.3, ripple 0.3-0.9
     press = uStill > 0.5 ? 0.6 : ease((ph - 0.12) / 0.12) * (1.0 - ease((ph - 0.3) / 0.12));
     float q = uStill > 0.5 ? 0.55 : clamp((ph - 0.3) / 0.6, 0.0, 1.0);
-    if (q > 0.0 && q < 1.0) a += ring(p, tip, rd + q * 0.36, 0.006) * (1.0 - q) * 0.9;
+    if (q > 0.0 && q < 1.0) a += ring(p, tip, rd + q * 0.36, 0.006) * (1.0 - q) * 0.55;
   } else if (uKind < 1.5) {           // hold: press 0.1-0.2, ring fills 0.2-0.8, release
     press = uStill > 0.5 ? 1.0 : ease((ph - 0.08) / 0.1) * (1.0 - ease((ph - 0.84) / 0.1));
     float f = uStill > 0.5 ? 0.6 : clamp((ph - 0.2) / 0.6, 0.0, 1.0);
-    float r = 0.3;
-    float ang = fract(atan(p.x, p.y) / TAU + 1.0);
-    float band = ring(p, tip, r, 0.008);
-    a += band * 0.18 * press;
-    a += band * step(ang, f) * press * 0.95;
+    // holding gathers light: a halo that widens and brightens with the hold (no progress arc)
+    float halo = exp(-pow(length(p - tip) / (0.07 + 0.2 * f), 2.0));
+    a += halo * (0.12 + 0.55 * f) * press;
   } else {                            // drag: press, slide 0.15-0.75 with tail, lift
     float s = uStill > 0.5 ? 0.7 : ease((ph - 0.15) / 0.6);
     press = uStill > 0.5 ? 1.0 : ease(ph / 0.12) * (1.0 - ease((ph - 0.8) / 0.12));
@@ -95,12 +94,12 @@ void main(){
     tip = from + d * s;
     float dl = seg(p, from, tip);
     float h = clamp(dot(p - from, tip - from) / max(dot(tip - from, tip - from), 1e-5), 0.0, 1.0);
-    a += (1.0 - smoothstep(0.016, 0.016 + uPx * 2.0, dl)) * (0.15 + 0.6 * h) * press;
+    a += exp(-pow(dl / 0.022, 2.0)) * (0.1 + 0.55 * h) * press;
     // a chevron ahead of the path, pointing the way
     vec2 u = normalize(uDir); vec2 nrm = vec2(-u.y, u.x);
     vec2 head = from + d * 1.18;
     float chev = min(seg(p, head, head - u * 0.06 + nrm * 0.05), seg(p, head, head - u * 0.06 - nrm * 0.05));
-    a += (1.0 - smoothstep(0.009, 0.009 + uPx * 2.0, chev)) * 0.75;
+    a += exp(-pow(chev / 0.014, 2.0)) * 0.6;
   }
   float r0 = rd * (1.0 - 0.22 * press);
   float core = disc(p, tip, r0);

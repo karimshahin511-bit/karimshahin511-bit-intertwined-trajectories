@@ -120,10 +120,12 @@ void main(){
   float edge = uPx * 1.5 / (6.2831853 * ring);
   float fill = 1.0 - smoothstep(uP - edge, uP + edge, a);
   fill *= step(0.0005, uP);
-  float glow = exp(-pow((r - ring) / (w * 5.0), 2.0)) * fill * 0.45;
+  float glow = exp(-pow((r - ring) / (w * 10.0), 2.0)) * fill * 0.4;
   float head = exp(-pow(length(p - ring * vec2(sin(uP * 6.2831853), cos(uP * 6.2831853))) / (w * 3.0), 2.0)) * step(0.0005, uP) * (1.0 - uDone);
-  float track = band * 0.16;
-  float lit = band * fill;
+  // no drawn track (faculty review 2026-12-10): only the light that the hold has gathered, as a soft glowing band
+  float soft = exp(-pow((r - ring) / (w * 4.0), 2.0));
+  float track = 0.0;
+  float lit = soft * fill;
   float bloom = uDone * exp(-pow((r - ring) / (w * 9.0), 2.0)) * 0.6;
   float alpha = (track + lit * 0.95 + glow + head * 0.8 + bloom) * uVis;
   gl_FragColor = vec4(mix(vec3(1.0), uCol, 0.35) * (0.9 + 0.3 * lit), clamp(alpha, 0.0, 1.0));

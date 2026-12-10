@@ -22,7 +22,8 @@ void main(){
   float x = r / uRadius;
   float fill = (1.0 - smoothstep(0.0, 1.0, x)) * uFill;
   fill *= 1.0 - smoothstep(1.0, 1.0 + max(uSoft, 0.001), x);
-  float ring = (1.0 - smoothstep(0.0, uStroke, abs(r - uRadius))) * uRingAlpha;
+  // faculty review (2026-12-10): no outlines; the aura's edge is a soft rim of light, not a hairline
+  float ring = exp(-pow((r - uRadius) / (uRadius * 0.07 + uStroke), 2.0)) * uRingAlpha * 0.45;
   // The Pet's ORIGINAL aura follows its individual light (faint in Darkness), swells a little with the heartbeat and takes
   // some of the shared light; the accent is a thin ring of the OTHER's colour just outside it (uAccentRing = ring radius scale).
   float shareK = uRel.y * uRel2.y;
@@ -33,7 +34,7 @@ void main(){
   if (uAccentRing > 0.0) {
     float rr = uRadius * uAccentRing;
     float acc = uRel.z;
-    float ar = (1.0 - smoothstep(0.0, uStroke * 2.2, abs(r - rr))) * 0.7;
+    float ar = exp(-pow((r - rr) / (uRadius * 0.05 + uStroke), 2.0)) * 0.4;
     float ag = exp(-pow((r - rr) / (uRadius * 0.16), 2.0)) * 0.22;
     col = lin2srgb(uAccentLin);
     a = clamp(ar + ag, 0.0, 1.0) * acc * uOpacity * (1.0 + 0.4 * uRel2.w) * (1.0 - smoothstep(0.5, 0.5 + 0.02, r));
