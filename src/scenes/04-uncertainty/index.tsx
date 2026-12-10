@@ -57,6 +57,8 @@ interface Orb {
   flare: number
   size: number
   ph: number
+  /** Seconds until this disturbance flashes on its own (thoughts flaring up uninvited). */
+  next: number
 }
 
 function Overthinking(_props: SceneProps) {
@@ -72,7 +74,7 @@ function Overthinking(_props: SceneProps) {
       const a = (i / N) * Math.PI * 2 + 0.4
       const hx = PET_AT.x + Math.cos(a) * HOME_R * 1.25
       const hy = PET_AT.y + Math.sin(a) * HOME_R * 0.78
-      return { x: hx, y: hy, vx: 0, vy: 0, hx, hy, calm: 0, flare: 0, size: 150 + (i % 3) * 36, ph: i * 1.7 }
+      return { x: hx, y: hy, vx: 0, vy: 0, hx, hy, calm: 0, flare: 0, size: 150 + (i % 3) * 36, ph: i * 1.7, next: 1 + i * 0.9 }
     }),
   )
   // sel / hover / grab: 0..N-1 a disturbance, N + k memory fragment k
@@ -281,6 +283,13 @@ function Overthinking(_props: SceneProps) {
       const held = s.grab === i
       o.calm = Math.max(0, o.calm - dt * (held ? 0 : 0.32))
       o.flare = Math.max(0, o.flare - dt * 0.9)
+      // a restless one flashes now and then: a quick bright onset, a slow fade (>= 1 s). Seven of them at 2.5-6 s each stay
+      // far below three flashes a second (WCAG 2.3.1); reduced motion keeps only the flares the player causes.
+      o.next -= dt
+      if (o.next <= 0) {
+        o.next = 2.5 + rng.next() * 3.5
+        if (!reducedMotion && o.calm < 0.5) o.flare = Math.max(o.flare, 0.85)
+      }
       calmSum += o.calm
       if (held) continue
       const rest = 1 - 0.85 * o.calm
@@ -375,11 +384,15 @@ function Overthinking(_props: SceneProps) {
   const fill = (put: (x: number, y: number, size: number, alpha: number, color?: string) => void) => {
     const s = S.current
     ripples.draw(put)
+    // luminous disturbances (storyboard: light crisis), drawn as light: a halo and a bright core, both additive. A flash
+    // swells the halo and whitens the core; a calmed one turns a quiet cool blue.
     orbs.current.forEach((o, i) => {
       const hot = i === s.hover || i === s.sel || i === s.grab
-      const a = (0.2 + 0.3 * (1 - o.calm) + 0.3 * o.flare + (hot ? 0.25 : 0)) * (0.6 + 0.4 * Math.sin(s.t * (1.5 + 0.3 * i) + o.ph))
-      put(o.x, o.y, o.size * (1 + 0.25 * o.flare), Math.max(0.1, a), o.calm > 0.5 ? '#cfe0ff' : '#a58cff')
-      if (hot) put(o.x, o.y, o.size * 0.5, 0.55, '#ffffff')
+      const f = o.flare * o.flare
+      const tw = 0.75 + 0.25 * Math.sin(s.t * (1.5 + 0.3 * i) + o.ph)
+      const tint = o.calm > 0.5 ? '#9fc4ff' : '#b49cff'
+      put(o.x, o.y, o.size * (1.1 + 0.5 * f), (0.16 + 0.16 * (1 - o.calm) + 0.4 * f + (hot ? 0.12 : 0)) * tw, tint)
+      put(o.x, o.y, o.size * (0.32 + 0.12 * f), Math.min(1, 0.35 + 0.25 * (1 - o.calm) + 0.6 * f + (hot ? 0.2 : 0)), f > 0.3 ? '#ffffff' : '#efe6ff')
     })
   }
 
@@ -389,7 +402,7 @@ function Overthinking(_props: SceneProps) {
       <LightDisturbance amount={disturbance} centre={PET_AT} />
       <FractureTransition progress={fracP} centre={PET_AT} />
       <RelationalAura pet={() => drive.current} size={290} />
-      <GlowLayer count={Ripples.CAPACITY + N * 2} fill={fill} renderOrder={4} />
+      <GlowLayer count={Ripples.CAPACITY + N * 2} fill={fill} renderOrder={4} additive />
       <GlowLayer count={MEMORY_DOTS} fill={fillMemories} renderOrder={6} additive />
       <Pet drive={drive} size={250} x={PET_AT.x} y={PET_AT.y} state={petStateOf('overthinking') ?? 'agitated'} />
       <GestureCue gesture="tap" at={() => ({ x: first.x, y: first.y })} on={cue} />
