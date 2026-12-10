@@ -32,6 +32,9 @@ test('landing -> genesis -> skip intro -> graph -> scene 2 -> back to graph', as
 
   // Graph World is a roadmap: node 1 replays the prologue's crowd, so the first scene of its own is node 2 (opened here)
   await unlockTo(page, 2)
+  // the graph now continues into the next scene by itself once the new stretch is drawn (faculty review 2026-12-10);
+  // any input on it means the player wants to look around and stops that. Do so, then open the node by clicking it.
+  await page.keyboard.press('Shift')
   const node = page.getByTestId('node-2')
   await expect(node).toBeVisible()
   await expect(node).toHaveAttribute('data-state', 'available')
