@@ -852,3 +852,21 @@ button {
   .nav-long { display: none; }
   .info-cards--team, .info-cards--process { grid-template-columns: 1fr; }
 }
+
+/* sound board (?soundboard): a test page, words of light like the rest */
+.soundboard {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  padding: 64px var(--inset);
+  color: #fff;
+}
+.soundboard h1 { margin: 0 0 8px; font: 400 24px/32px var(--font); }
+.soundboard h2 { margin: 36px 0 8px; font: 500 13px/20px var(--font); letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 255, 255, 0.55); }
+.soundboard__lead { margin: 0; color: rgba(255, 255, 255, 0.7); max-width: 560px; }
+.soundboard ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.soundboard li { display: flex; align-items: center; gap: 16px; }
+.soundboard li .btn { min-width: 170px; text-align: left; }
+.soundboard__use { font: 400 14px/20px var(--font); color: rgba(255, 255, 255, 0.55); }
+.soundboard__level { display: flex; align-items: center; gap: 16px; margin-top: 36px; color: rgba(255, 255, 255, 0.7); }
+.soundboard__level input { accent-color: #cfe3ff; }
