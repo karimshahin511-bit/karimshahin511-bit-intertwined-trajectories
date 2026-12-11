@@ -1,77 +1,58 @@
-import { useEffect, useRef, useState } from 'react'
-import { VOICES, type Voice } from './voices'
+import { useEffect, useState } from 'react'
+import { sound } from './engine'
+import { SOUNDS, type SoundDef } from './library'
 
 /**
- * Sound board (open with `?soundboard`). A separate page to test an audio identity before any sound goes into the
- * experience (faculty review 2026-12-10). One ambient bed at a time, cues on demand, one master level.
+ * Sound board (open with `?soundboard`): the group's whole library ("music and sound effects v1"), grouped by its
+ * storyboard phase, played through the same engine as the experience. Beds and loops toggle (one bed and one loop at a
+ * time, crossfaded); cues play once. Each row says where the prototype uses the sound.
  */
 export function Soundboard() {
-  const ctxRef = useRef<AudioContext | null>(null)
-  const outRef = useRef<GainNode | null>(null)
-  const stopRef = useRef<(() => void) | null>(null)
-  const [bed, setBed] = useState<string | null>(null)
-  const [level, setLevel] = useState(0.7)
-
-  const ensure = () => {
-    if (!ctxRef.current) {
-      const ctx = new AudioContext()
-      const out = ctx.createGain()
-      out.gain.value = level
-      // a gentle limiter so nothing on the board can be loud
-      const comp = ctx.createDynamicsCompressor()
-      comp.threshold.value = -18
-      comp.ratio.value = 8
-      out.connect(comp).connect(ctx.destination)
-      ctxRef.current = ctx
-      outRef.current = out
-    }
-    void ctxRef.current.resume()
-    return { ctx: ctxRef.current, out: outRef.current! }
-  }
+  const [on, setOn] = useState<Record<'bed' | 'loop', string | null>>({ bed: null, loop: null })
+  const [level, setLevel] = useState(0.85)
   useEffect(() => {
-    if (outRef.current) outRef.current.gain.value = level
-  }, [level])
-  useEffect(
-    () => () => {
-      stopRef.current?.()
-      void ctxRef.current?.close()
-    },
-    [],
-  )
+    sound.setEnabled(true)
+    return () => {
+      sound.layer('board-bed', null)
+      sound.layer('board-loop', null)
+    }
+  }, [])
+  useEffect(() => sound.setVolume(level), [level])
 
-  const play = (v: Voice) => {
-    const { ctx, out } = ensure()
-    if (v.kind === 'cue') {
-      v.play(ctx, out)
+  const play = (d: SoundDef) => {
+    sound.unlock()
+    sound.setEnabled(true)
+    if (d.kind === 'cue') {
+      sound.cue(d.id)
       return
     }
-    stopRef.current?.()
-    stopRef.current = null
-    if (bed === v.id) {
-      setBed(null)
-      return
-    }
-    stopRef.current = v.play(ctx, out)
-    setBed(v.id)
+    const slot = d.kind
+    const next = on[slot] === d.id ? null : d.id
+    sound.layer(`board-${slot}`, next)
+    setOn((o) => ({ ...o, [slot]: next }))
   }
 
-  const group = (kind: Voice['kind']) => VOICES.filter((v) => v.kind === kind)
+  const groups = [...new Set(SOUNDS.map((s) => s.group))]
   return (
     <main className="soundboard" data-testid="soundboard">
       <h1>Sound board</h1>
-      <p className="soundboard__lead">An audio identity to test before sound enters the experience: one quiet bed, a few cues of light.</p>
-      {(['ambient', 'cue'] as const).map((k) => (
-        <section key={k}>
-          <h2>{k === 'ambient' ? 'Ambient (one at a time)' : 'Cues'}</h2>
+      <p className="soundboard__lead">The group’s library, as the prototype plays it. Beds and loops toggle, one of each at a time; cues play once.</p>
+      {groups.map((g) => (
+        <section key={g}>
+          <h2>{g}</h2>
           <ul>
-            {group(k).map((v) => (
-              <li key={v.id}>
-                <button type="button" className={`btn ${bed === v.id ? 'btn--primary' : 'btn--secondary'}`} aria-pressed={k === 'ambient' ? bed === v.id : undefined} onClick={() => play(v)} data-testid={`sb-${v.id}`}>
-                  {v.label}
-                </button>
-                <span className="soundboard__use">{v.use}</span>
-              </li>
-            ))}
+            {SOUNDS.filter((s) => s.group === g).map((d) => {
+              const pressed = d.kind !== 'cue' ? on[d.kind] === d.id : undefined
+              return (
+                <li key={d.id}>
+                  <button type="button" className={`btn ${pressed ? 'btn--primary' : 'btn--secondary'}`} aria-pressed={pressed} onClick={() => play(d)} data-testid={`sb-${d.id}`}>
+                    {d.label}
+                  </button>
+                  <span className="soundboard__kind">{d.kind}</span>
+                  <span className="soundboard__use">{d.use}</span>
+                </li>
+              )
+            })}
           </ul>
         </section>
       ))}

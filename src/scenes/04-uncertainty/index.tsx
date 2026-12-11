@@ -17,6 +17,7 @@ import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
 import { useJourney } from '../../state/store'
 import { MemoryField, type Rect } from './memories'
+import { sound } from '../../sound/engine'
 import { Flick, GlowLayer, RelationalAura, Ripples, dbgB, damp, useRewindState } from '../kit'
 
 const meta = SCENE_META[3]
@@ -149,6 +150,7 @@ function Overthinking(_props: SceneProps) {
     if (!mem.dispel(k, dx, dy, letGo)) return
     if (letGo) {
       s.letGo++
+      sound.cue('ui-close')
       dbgB('flick', { k, letGo: s.letGo })
     }
     noteAct()

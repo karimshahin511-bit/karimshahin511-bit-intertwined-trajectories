@@ -8,6 +8,7 @@ import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
 import { usePhysics } from '../../physics'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
+import { sound } from '../../sound/engine'
 import { GlowDot, clamp01, damp, smooth, useBody, useRewindRef, GlowLayer, dbgB, type QuadState, type ThreadState } from '../kit'
 
 const meta = SCENE_META[8]
@@ -160,12 +161,14 @@ function Ending(_props: SceneProps) {
     if (Math.abs(st.t - st.goal) < 0.002) st.t = st.goal
     const i = Math.round(st.t)
     if (i !== posRef.current) {
+      sound.cue('water-touch', { gap: 0.15, rate: 0.9 + 0.03 * i })
       posRef.current = i
       setPos(i)
       a.narrate(ENDING_COPY[i] ?? null)
       a.setStage(i >= STEPS ? 'consequence' : i === 0 ? 'start' : 'acting')
       if (i >= STEPS && !st.completed) {
         st.completed = true
+        sound.cue('always-glowing')
         a.complete()
       }
     }

@@ -13,6 +13,7 @@ import { useSceneBeats } from '../../narrative/useBeat'
 import { setRelational } from '../../engine/relational'
 import { emitNarrative } from '../../narrative/events'
 import { BlackHoleLensing } from '../../engine/optics'
+import { sound } from '../../sound/engine'
 import { RelationalAura, GrabHalo, LiveAura, clamp01, dbgB, useGrab, useHintDelay, useIntents, useRewindState, useStageSync, useStepMachine, type Intent, type Timer } from '../kit'
 
 const meta = SCENE_META[2]
@@ -140,6 +141,9 @@ function Connection(_props: SceneProps) {
     setRelational({ shared: GLOW[step] * 0.9, coherence: step === 'loose' ? 0.15 : GLOW[step], intensity: 0.4 + 0.5 * GLOW[step] })
     if (step === 'woven' && ++woven.current >= 3) go('blackhole') // woven for a while: the black hole emerges
     if (step === 'held-3') emitNarrative({ type: 'hold-complete', beat: 'connection', target: 'connection' })
+    if (step === 'touch') sound.cue('heartbeat-boom')
+    if (step === 'answered') sound.cue('chatting')
+    sound.layer('gesture', step === 'held-1' || step === 'held-2' ? 'puzzle-drag' : null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step])
 

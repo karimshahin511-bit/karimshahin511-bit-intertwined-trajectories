@@ -14,6 +14,7 @@ import { fitToRect, slicePolyline } from '../../narrative/trajectory'
 import { arcPathThrough, createEntityMover, type AffectMover } from '../../motion'
 import { setRelational } from '../../engine/relational'
 import { useSceneBeats } from '../../narrative/useBeat'
+import { sound } from '../../sound/engine'
 import { RelationalAura, GrabHalo, LiveAura, clamp01, dbgB, useGrab, useHintDelay, useIntents, useRewindState, useStageSync, useStepMachine, type Intent, type Timer } from '../kit'
 
 const meta = SCENE_META[1]
@@ -132,6 +133,7 @@ function Curiosity(_props: SceneProps) {
     const open = s === 'rest' || s === 'noticed' || s === 'stay'
     const approach = () => {
       touch()
+      sound.cue('pop', { gap: 0.6 })
       if (open) go('near')
       else if (s === 'near') go('rushed') // approaching again before they have settled: too fast
       else if (s === 'back' || s === 'followed') go('near')

@@ -119,7 +119,7 @@ export function initialState(): JourneyState {
     pageWasPaused: false,
     settings: {
       reducedMotion: prefersReducedMotion(),
-      sound: false,
+      sound: true,
       idleAdvance: false,
       graphLabels: false,
     },

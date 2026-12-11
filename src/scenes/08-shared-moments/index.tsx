@@ -9,6 +9,7 @@ import { usePhysics } from '../../physics'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
+import { sound } from '../../sound/engine'
 import { GlowDot, clamp01, damp, smooth, useBody, useRewindRef, useRewindState, GlowLayer, Ripples, dbgB, type QuadState } from '../kit'
 
 const meta = SCENE_META[7]
@@ -83,6 +84,7 @@ function SharedMoments(_props: SceneProps) {
     a.setStage(STAGE_OF[p])
     s.current.phaseT = 0
     if (p === 'consequence') {
+      sound.cue('candle')
       s.current.done = true
       s.current.level = 1
       a.complete()
@@ -162,6 +164,8 @@ function SharedMoments(_props: SceneProps) {
     const st = s.current
     if (i < 0 || i > 3 || st.want[i]) return
     st.want[i] = true
+    sound.cue('pop')
+    if ((i > 0 && st.want[i - 1]) || (i < 3 && st.want[i + 1])) window.setTimeout(() => sound.cue('puzzle-click', { gain: 0.8 }), 180)
     beads[i].vel.y -= 260
     st.count = st.want.filter(Boolean).length
     // the shock of an answer runs through all the beads, softer the farther they are

@@ -9,6 +9,7 @@ import { usePhysics } from '../../physics'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
+import { sound } from '../../sound/engine'
 import { GlowDot, clamp01, damp, smooth, useBody, useField, useRewindRef, useRewindState, useStageClock, dbgB, type QuadState } from '../kit'
 
 const meta = SCENE_META[6]
@@ -58,7 +59,11 @@ function RealMeeting(_props: SceneProps) {
     const a = apiRef.current
     a.narrate(meta.narrative[p] ?? meta.narrative.start)
     a.setStage(STAGE_OF[p])
-    if (p === 'consequence') a.complete()
+    if (p === 'meet') sound.cue('heartbeat-boom', { gap: 4 })
+    if (p === 'consequence') {
+      sound.cue('lights-on')
+      a.complete()
+    }
   }
   const clock = useStageClock(phase)
 

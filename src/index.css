@@ -870,3 +870,5 @@ button {
 .soundboard__use { font: 400 14px/20px var(--font); color: rgba(255, 255, 255, 0.55); }
 .soundboard__level { display: flex; align-items: center; gap: 16px; margin-top: 36px; color: rgba(255, 255, 255, 0.7); }
 .soundboard__level input { accent-color: #cfe3ff; }
+.soundboard__kind { min-width: 3.5em; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.45; }
+.soundboard li > .btn { min-width: 220px; justify-content: flex-start; text-align: left; }

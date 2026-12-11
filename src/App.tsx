@@ -8,6 +8,7 @@ import { GraphScreen } from './graph/GraphScreen'
 import { Ui } from './ui/Ui'
 import { Curtain } from './ui/Curtain'
 import { GENESIS_STEPS } from './data/journey'
+import { startSoundDirector } from './sound/director'
 import { loadScene, preloadScenes } from './scenes'
 
 let readySceneHost: typeof import('./scenes/SceneHost').SceneHost | undefined
@@ -76,6 +77,7 @@ function useDissolvedKey(): { shown: string; veil: boolean } {
 
 export default function App() {
   const { shown, veil } = useDissolvedKey()
+  useEffect(() => startSoundDirector(), [])
   useEffect(() => {
     const t = window.setTimeout(() => {
       void loadSceneHost()
