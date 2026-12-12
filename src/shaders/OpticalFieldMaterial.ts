@@ -35,7 +35,7 @@ uniform sampler2D uPosterB; uniform float uBackMix;
 ${OPTICS_UNIFORMS_GLSL}
 uniform vec2 uPointer; uniform float uPointerStrength;
 uniform vec3 uChars[${MAX_FIELD_CHARS}]; uniform vec3 uCharCol[${MAX_FIELD_CHARS}];
-uniform float uEnergy; uniform float uEmotion; uniform float uDim; uniform float uOpacity;
+uniform float uEnergy; uniform float uEmotion; uniform float uDim; uniform float uShadow; uniform float uOpacity;
 uniform vec3 uVoid;
 uniform vec2 uGenCentre; uniform float uGenVoid; uniform float uGenLight; uniform float uGenLightSize; uniform vec3 uGenInk; uniform vec3 uGenLightCol;
 uniform vec2 uBandShift;
@@ -188,6 +188,9 @@ void main(){
   }
   vec2 dpg = p - uPointer;
   col += vec3(0.55, 0.66, 1.0) * exp(-dot(dpg, dpg) / (2.0 * 130.0 * 130.0)) * uPointerStrength * 0.045 * uMotion;
+  // night: the dim wash sinks toward black, the bright lights stay
+  float lumN = dot(col, vec3(0.299, 0.587, 0.114));
+  col *= mix(1.0 - 0.9 * uShadow, 1.0, smoothstep(0.18, 0.62, lumN));
   col *= 1.0 - max(uDim, uOptics.y);
   gl_FragColor = vec4(col, uOpacity);
   #include <colorspace_fragment>
@@ -223,6 +226,7 @@ export function createOpticalFieldMaterial() {
       uEnergy: { value: 0 },
       uEmotion: { value: 0.4 },
       uDim: { value: 0 },
+      uShadow: { value: 0 },
       uOpacity: { value: 1 },
       uVoid: { value: new THREE.Color('#0a0a0c') },
       uGenCentre: { value: new THREE.Vector2(0, 0) },

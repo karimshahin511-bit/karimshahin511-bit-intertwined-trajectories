@@ -20,6 +20,11 @@ export const fieldState: {
   energy: number
   emotion: number
   dim: number
+  /**
+   * 0..1 night: the dim parts of the backdrop sink toward black while its bright lights stay (group review 2026-12-12:
+   * a dark stage so the eye goes to the lights and the characters).
+   */
+  shadow: number
   /** 0..1 how strained the moment is (swirl / shimmer / chromatic split in the optical field). */
   tension: number
   mood: FieldMood
@@ -29,6 +34,7 @@ export const fieldState: {
   energy: 0,
   emotion: 0.4,
   dim: 0,
+  shadow: 0,
   tension: 0,
   mood: 'neutral',
   sculpt: 0.35,
@@ -37,6 +43,7 @@ export function resetFieldState(): void {
   fieldState.energy = 0
   fieldState.emotion = 0.4
   fieldState.dim = 0
+  fieldState.shadow = 0
   fieldState.tension = 0
   fieldState.mood = 'neutral'
   fieldState.sculpt = 0.35

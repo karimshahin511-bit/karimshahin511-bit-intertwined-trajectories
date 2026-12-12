@@ -73,7 +73,7 @@ export function LightField({ mode, poster = null, genesis, opacity = 1, backdrop
   const mat = useMemo(() => createOpticalFieldMaterial(), [])
   const mesh = useRef<THREE.Mesh>(null)
   const size = useThree((s) => s.size)
-  const smooth = useRef({ energy: 0, emotion: 0.4, dim: 0, pointer: new THREE.Vector2(), pStrength: 0, chars: Array.from({ length: MAX_FIELD_CHARS }, () => 0), t: 0, vel: Array.from({ length: MAX_FIELD_CHARS }, () => ({ x: 0, y: 0 })), prev: new Map<symbol, { x: number; y: number }>(), optics: { tint: [0, 0, 0], bend: 1, swirl: 0, ca: 0, glow: 1 } as MoodOptics, tension: 0, rewind: 0, pvel: 0, tmpInk: new THREE.Color(), tmpLight: new THREE.Color() })
+  const smooth = useRef({ energy: 0, emotion: 0.4, dim: 0, shadow: 0, pointer: new THREE.Vector2(), pStrength: 0, chars: Array.from({ length: MAX_FIELD_CHARS }, () => 0), t: 0, vel: Array.from({ length: MAX_FIELD_CHARS }, () => ({ x: 0, y: 0 })), prev: new Map<symbol, { x: number; y: number }>(), optics: { tint: [0, 0, 0], bend: 1, swirl: 0, ca: 0, glow: 1 } as MoodOptics, tension: 0, rewind: 0, pvel: 0, tmpInk: new THREE.Color(), tmpLight: new THREE.Color() })
   const propsRef = useRef({ mode, genesis, opacity })
   propsRef.current = { mode, genesis, opacity }
 
@@ -167,9 +167,11 @@ export function LightField({ mode, poster = null, genesis, opacity = 1, backdrop
     sm.energy += (fieldState.energy - sm.energy) * k
     sm.emotion += (fieldState.emotion - sm.emotion) * k
     sm.dim += (fieldState.dim - sm.dim) * k
+    sm.shadow += (fieldState.shadow - sm.shadow) * k
     u.uEnergy.value = sm.energy
     u.uEmotion.value = sm.emotion
     u.uDim.value = sm.dim
+    u.uShadow.value = sm.shadow
     // pointer in world units
     const pw = figmaToWorld(input.x + (pointerSnap.x - input.x) * pointerSnap.k, input.y + (pointerSnap.y - input.y) * pointerSnap.k, st)
     sm.pointer.lerp(new THREE.Vector2(pw.x, pw.y), 1 - Math.exp(-10 * dt))
