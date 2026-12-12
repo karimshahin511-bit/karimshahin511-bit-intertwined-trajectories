@@ -1,68 +1,15 @@
 /**
- * The lived stretches of the trajectories, drawn as an emotional journey: each episode is one arc that rises toward the
- * light or falls into the dark (SCENE_VALENCE), coloured by the light of its scene (GraphWorld): one clear path. From
- * Roberti, Turati & Actis-Grosso (2024, PLOS ONE, Fig. 2) the Pet travels each stretch with the study's kinematics (fear with abrupt accelerations, happy smooth, neutral at constant speed). The
- * original Figma trajectory is the base the arcs are drawn on, so every node stays where it is. The arcs do not move over
- * time. Pure maths; offsets in symbol units (the graph is drawn at 1.5x).
+ * How the Pet travels each stretch of the Graph World when it is drawn after a scene. The SHAPE of every stretch is the
+ * emotional chart of journeyPath.ts; here only the timing: from Roberti, Turati & Actis-Grosso (2024, PLOS ONE, Fig. 2)
+ * fear moves with abrupt accelerations, happiness smoothly, neutral at a constant speed.
  */
-import type { Pt } from './data'
-
 export type LineAffect = 'happy' | 'fear' | 'neutral'
 
-/** Emotion of each scene's stretch (1 Encounter ... 9 Ending), after the storyboard's motion column: the Pet's travel kinematics. */
+/** Emotion of each scene's stretch (1 Encounter ... 9 Ending), after the storyboard's motion column. */
 export const SCENE_AFFECT: Record<number, LineAffect> = { 1: 'neutral', 2: 'happy', 3: 'happy', 4: 'fear', 5: 'fear', 6: 'neutral', 7: 'happy', 8: 'happy', 9: 'neutral' }
 
-/**
- * Group review (2026-12-12): the journey reads as an emotional chart. Every episode is ONE arc between its two nodes: the
- * happy ones rise toward the light side (+x, to the right on screen), the painful ones fall into the dark side (-x); the
- * height is how strongly it was felt. Symbol units (the graph is drawn at 1.5x); zero at both ends, so the nodes never move.
- */
-export const SCENE_VALENCE: Record<number, number> = { 1: 0.35, 2: 0.7, 3: 1, 4: -0.65, 5: -1, 6: -0.55, 7: 0.6, 8: 0.95, 9: 0.5 }
-export const ARC_AMP = 92
 const clamp01 = (u: number) => Math.min(1, Math.max(0, u))
 const smooth = (u: number) => u * u * (3 - 2 * u)
-
-/**
- * Horizontal offset (symbol units, + = toward the light) of scene s's arc at position u (0..1) along its stretch. One
- * smooth swell per episode, nothing else on it (group review 2026-12-12: a clear path).
- */
-export function arcOffset(scene: number, u: number): number {
-  const v = SCENE_VALENCE[scene] ?? 0
-  return ARC_AMP * v * Math.sin(Math.PI * clamp01(u)) ** 1.2
-}
-
-export interface Stretch {
-  /** Arc-length fractions of the stretch on its line. */
-  a: number
-  b: number
-  /** The scene lived along it (its valence decides the arc). */
-  scene: number
-}
-
-/** Cumulative arc length of a polyline, normalised to 0..1 (index -> fraction). */
-export function arcFractions(pts: Pt[]): number[] {
-  const cum = [0]
-  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y))
-  const total = cum[cum.length - 1] || 1
-  return cum.map((c) => c / total)
-}
-
-/** Writes `base` with every lived stretch bent into its episode's arc into `out`. */
-export function shapeLine(base: Pt[], frac: number[], stretches: Stretch[], out: Pt[]): void {
-  const n = base.length
-  for (let i = 0; i < n; i++) {
-    out[i].x = base[i].x
-    out[i].y = base[i].y
-  }
-  for (const s of stretches) {
-    if (s.b <= s.a) continue
-    for (let i = 0; i < n; i++) {
-      const f = frac[i]
-      if (f <= s.a || f >= s.b) continue
-      out[i].x += arcOffset(s.scene, (f - s.a) / (s.b - s.a))
-    }
-  }
-}
 
 /** How far along the stretch the travelling Pet is at travel time u (0..1): the kinematics of each path. */
 export function travelAlong(affect: LineAffect, u: number, reduced = false): number {

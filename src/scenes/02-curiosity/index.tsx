@@ -9,7 +9,7 @@ import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
 import { storyboardPlacement } from '../../narrative/compose'
-import { PARTNER_LINE, GRAPH_NODES, fractionAlong } from '../../graph/data'
+import { FIGMA_NODES, FIGMA_PARTNER_LINE, fractionAlong } from '../../graph/data'
 import { fitToRect, slicePolyline } from '../../narrative/trajectory'
 import { arcPathThrough, createEntityMover, type AffectMover } from '../../motion'
 import { setAnxiety, setRelational } from '../../engine/relational'
@@ -224,9 +224,9 @@ function Curiosity(_props: SceneProps) {
   // the Pet follows it and catches up after ~5-6 s (AffectMover follow mode). INTEGRATE(figma): the exact frame-space path
   // from src/data/figma/storyboard.json replaces the fitted graph-line segment.
   const followPath = useMemo(() => {
-    const a = fractionAlong(PARTNER_LINE, GRAPH_NODES[1])
-    const b = fractionAlong(PARTNER_LINE, GRAPH_NODES[2])
-    const pts = fitToRect(slicePolyline(PARTNER_LINE, Math.min(a, b), Math.max(a, b)), { x: 330, y: 230, w: 760, h: 360 })
+    const a = fractionAlong(FIGMA_PARTNER_LINE, FIGMA_NODES[1])
+    const b = fractionAlong(FIGMA_PARTNER_LINE, FIGMA_NODES[2])
+    const pts = fitToRect(slicePolyline(FIGMA_PARTNER_LINE, Math.min(a, b), Math.max(a, b)), { x: 330, y: 230, w: 760, h: 360 })
     return arcPathThrough(pts.filter((_, i) => i % 4 === 0 || i === pts.length - 1).map((p) => [p.x, p.y] as const))
   }, [])
   const fol = useRef<{ leader: AffectMover; follower: AffectMover; t: number; caught: number } | null>(null)

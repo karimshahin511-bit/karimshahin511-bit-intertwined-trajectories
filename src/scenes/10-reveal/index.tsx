@@ -7,7 +7,7 @@ import { SoulFlight } from '../../motion/flight'
 import { subscribeGesture, subscribeKeys, subscribePinch } from '../../engine/input'
 import { GlowLayer, Ripples, dbgB } from '../kit'
 import { GraphWorld, defaultGraphParams, type GraphParams } from '../../graph/GraphWorld'
-import { GRAPH_NODES, REGIONS } from '../../graph/data'
+import { GRAPH_NODES, REGIONS, SYMBOL } from '../../graph/data'
 import { graphView } from '../../graph/view'
 import { useJourney } from '../../state/store'
 import { beginBeat, endBeat } from '../../narrative/useBeat'
@@ -23,14 +23,16 @@ export const REVEAL_STEPS = ['close', 'pullback', 'whole'] as const
 export const useReveal = create<{ step: number; set(n: number): void }>()((set) => ({ step: 0, set: (step) => set({ step }) }))
 
 const END = GRAPH_NODES[8]
+/** The whole chart in one view (it reads left to right: fit its width, with a margin). */
+const WHOLE_S = Math.min(1.2, 1240 / SYMBOL.w)
 const TARGETS = [
   { s: 4.4, fx: END.x, fy: END.y, ax: 720, ay: 500, chars: 1, heads: 0, ink: 0.62, region: 0.5, auto: 12.5 },
   { s: 1.5, fx: END.x, fy: END.y, ax: 720, ay: 519, chars: 0, heads: 1, ink: 0.85, region: 0.8, auto: 4.5 },
-  { s: 0.27, fx: 225, fy: 1525, ax: 720, ay: 450, chars: 0, heads: 1, ink: 1, region: 1, auto: null },
+  { s: WHOLE_S, fx: SYMBOL.cx, fy: SYMBOL.cy, ax: 720, ay: 450, chars: 0, heads: 1, ink: 1, region: 1, auto: null },
 ] as const
 
 /** Explorable whole graph (step 2): symbol-space view limits and the glow of the nine scenes. */
-const VIEW = { sMin: 0.2, sMax: 2.4, fxMin: -40, fxMax: 490, fyMin: -100, fyMax: 3150 }
+const VIEW = { sMin: Math.min(0.2, WHOLE_S * 0.8), sMax: 2.4, fxMin: SYMBOL.x0 - 40, fxMax: SYMBOL.x1 + 40, fyMin: SYMBOL.y0 - 100, fyMax: SYMBOL.y1 + 100 }
 const clampN = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 const NODE_COLORS = ['#dbe6ff', '#dbe6ff', '#dbe6ff', '#dbe6ff', '#c9bdf2', '#a9c7e8', '#ffe2b0', '#ffe2b0', '#fff2d6']
 
@@ -53,9 +55,9 @@ export function RevealWorld() {
   const ripples = useMemo(() => new Ripples(), [])
   const ex = useRef({
     // the step-2 target, mutated by exploring
-    s: 0.27,
-    fx: 225,
-    fy: 1525,
+    s: WHOLE_S,
+    fx: SYMBOL.cx,
+    fy: SYMBOL.cy,
     vx: 0,
     vy: 0,
     dragging: false,
@@ -83,7 +85,7 @@ export function RevealWorld() {
     useReveal.getState().set(0)
     Object.assign(graphView, { s: 4.4, fx: END.x, fy: END.y, ax: 720, ay: 500, opacity: 1 })
     const E = ex.current
-    const reset = () => Object.assign(E, { s: 0.27, fx: 225, fy: 1525, vx: 0, vy: 0, dragging: false })
+    const reset = () => Object.assign(E, { s: WHOLE_S, fx: SYMBOL.cx, fy: SYMBOL.cy, vx: 0, vy: 0, dragging: false })
     reset()
     const exploring = () => useReveal.getState().step === 2
     const flyTo = (i: number) => {
@@ -238,7 +240,7 @@ export function RevealWorld() {
     Object.assign(graphView, { s: L.s, fx: L.fx, fy: L.fy, ax: L.ax, ay: L.ay, opacity: 1 })
     const p = params.current
     p.pet = { pt: { x: END.x, y: END.y }, opacity: L.heads }
-    p.other = { pt: { x: END.x + 0.8, y: END.y }, opacity: peacefulRef.current ? 0 : L.heads, color: '#ffb559', core: '#fff2d6' }
+    p.other = { pt: { x: END.x, y: END.y }, opacity: peacefulRef.current ? 0 : L.heads, color: '#ffb559', core: '#fff2d6' }
     p.partnerOpacity = peacefulRef.current ? 0 : 1
     p.nodeOpacity = L.heads
     p.lineOpacity = L.ink
@@ -269,7 +271,7 @@ export function RevealWorld() {
       dPartner.current.y = st.b.y
     }
     const fs = flight.state
-    dbgB('reveal', { flight: { u: fs.u, r: fs.r, dist: fs.dist, phase: fs.phase, k: fs.k }, step: stepRef.current, s: L.s, fx: L.fx, fy: L.fy, seen: Array.from(E.seen).reduce((a, b) => a + b, 0), rings: E.rings, vx: E.vx, flights: E.flights, open, pos: E.pos.map((q) => [q.x, q.y]) })
+    dbgB('reveal', { whole: WHOLE_S, flight: { u: fs.u, r: fs.r, dist: fs.dist, phase: fs.phase, k: fs.k }, step: stepRef.current, s: L.s, fx: L.fx, fy: L.fy, seen: Array.from(E.seen).reduce((a, b) => a + b, 0), rings: E.rings, vx: E.vx, flights: E.flights, open, pos: E.pos.map((q) => [q.x, q.y]) })
   })
 
   const fillNodes = (put: (x: number, y: number, size: number, alpha: number, color?: string) => void) => {

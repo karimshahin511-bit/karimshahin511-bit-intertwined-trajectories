@@ -1,24 +1,39 @@
 import { describe, expect, it } from 'vitest'
 import { GRAPH_ZOOM_MAX, GRAPH_ZOOM_MIN, graphNav, resetGraphNav, zoomAbout } from './view'
 import { lightFromPixels } from './sceneLight'
-import { FRAME_ORIGIN, FRAME_SCALE } from './data'
+import { FRAME_SCALE } from './data'
 import { dentEnergy, dents, fieldPush, fieldRipple, resetFieldState, ripples } from '../engine/field'
 
-const screenX = (px: number) => FRAME_ORIGIN.x + px * FRAME_SCALE * graphNav.zoom + graphNav.sx
+// the camera of the chart: the column (head + px) at AX, the level line at AY + sy (GraphScreen)
+const AX = 600
+const AY = 470
+const HEAD = 300
+const screenOf = (p: { x: number; y: number }) => {
+  const s = FRAME_SCALE * graphNav.zoom
+  return { x: AX + (p.x - HEAD - graphNav.px) * s, y: AY + graphNav.sy + p.y * s }
+}
+const symbolAt = (X: number, Y: number) => {
+  const s = FRAME_SCALE * graphNav.zoom
+  return { x: HEAD + graphNav.px + (X - AX) / s, y: (Y - AY - graphNav.sy) / s }
+}
 
 describe('graph zoom', () => {
-  it('keeps the symbol point under the pointer fixed', () => {
+  it('keeps the symbol point under the pointer fixed (both axes)', () => {
     resetGraphNav()
-    const X = 900
-    const sym = (X - FRAME_ORIGIN.x - graphNav.sx) / (FRAME_SCALE * graphNav.zoom)
-    zoomAbout(graphNav, 1.6, X, 400, FRAME_SCALE, FRAME_ORIGIN.x, 519)
-    expect(screenX(sym)).toBeCloseTo(X, 3)
+    const [X, Y] = [900, 400]
+    const sym = symbolAt(X, Y)
+    zoomAbout(graphNav, 1.6, X, Y, FRAME_SCALE, AX, AY)
+    expect(screenOf(sym).x).toBeCloseTo(X, 3)
+    expect(screenOf(sym).y).toBeCloseTo(Y, 3)
+    zoomAbout(graphNav, 0.5, 200, 700, FRAME_SCALE, AX, AY)
+    const q = symbolAt(200, 700)
+    expect(screenOf(q).x).toBeCloseTo(200, 3)
   })
   it('is limited at both ends', () => {
     resetGraphNav()
-    for (let i = 0; i < 40; i++) zoomAbout(graphNav, 1.5, 700, 500, FRAME_SCALE, FRAME_ORIGIN.x, 519)
+    for (let i = 0; i < 40; i++) zoomAbout(graphNav, 1.5, 700, 500, FRAME_SCALE, AX, AY)
     expect(graphNav.zoom).toBe(GRAPH_ZOOM_MAX)
-    for (let i = 0; i < 80; i++) zoomAbout(graphNav, 0.6, 700, 500, FRAME_SCALE, FRAME_ORIGIN.x, 519)
+    for (let i = 0; i < 80; i++) zoomAbout(graphNav, 0.6, 700, 500, FRAME_SCALE, AX, AY)
     expect(graphNav.zoom).toBe(GRAPH_ZOOM_MIN)
   })
 })

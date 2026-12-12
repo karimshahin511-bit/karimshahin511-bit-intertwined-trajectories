@@ -349,7 +349,7 @@ test.describe('interaction B: genesis and scenes 5-10', () => {
     await page.mouse.wheel(0, 400)
     await until(page, 'reveal', (r) => r.s < 0.9, 6_000)
     await page.keyboard.press('Home')
-    await until(page, 'reveal', (r) => Math.abs(r.s - 0.27) < 0.05, 8_000)
+    await until(page, 'reveal', (r) => Math.abs(r.s - r.whole) < 0.05, 8_000)
     // a tap on empty space when zoomed in also pulls back
     await page.keyboard.press('3')
     await until(page, 'reveal', (r) => r.s > 0.9, 8_000)
@@ -357,7 +357,7 @@ test.describe('interaction B: genesis and scenes 5-10', () => {
     const pos = (await B(page, 'reveal')).pos as number[][]
     const spot = [[1100, 200], [200, 200], [1100, 700], [300, 700], [720, 150], [720, 750]].find(([x, y]) => pos.every(([nx, ny]) => Math.hypot(nx - x, ny - y) > 120))!
     await page.mouse.click(spot[0], spot[1])
-    await until(page, 'reveal', (r) => Math.abs(r.s - 0.27) < 0.05, 8_000)
+    await until(page, 'reveal', (r) => Math.abs(r.s - r.whole) < 0.05, 8_000)
     await page.screenshot({ path: QA + '10-whole.png' })
     // the end controls still work
     await page.getByTestId('back-to-graph').click()

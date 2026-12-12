@@ -1,10 +1,13 @@
 import graph from '../data/figma/graph.json'
 import { sampleCubics } from '../shaders/TrajectoryLineMaterial'
+import { JOURNEY_BOUNDS, NODE_POINTS, PARTNER_JOURNEY, PET_JOURNEY } from './journeyPath'
 
-/** Symbol space: 450 x 3050 user units (graph.json). On the graph frame it is drawn at 1.5x at (382.5, 24). */
-export const SYMBOL = { w: 450, h: 3050 }
+/** The Graph World is drawn at 1.5x (symbol units -> Figma px), like the original graph frame. */
 export const FRAME_SCALE = 1.5
+/** The original Figma graph frame (vertical symbol, 450 x 3050) is drawn at (382.5, 24). */
 export const FRAME_ORIGIN = { x: 382.5, y: 24 }
+/** Bounds of the emotional chart (journeyPath.ts): time runs along x, feeling along y (up = light). */
+export const SYMBOL = JOURNEY_BOUNDS
 
 export interface Pt {
   x: number
@@ -14,8 +17,13 @@ export interface Pt {
 const cubic = (l: { path: { start: number[]; cubicSegments: number[][][] } }): Pt[] =>
   sampleCubics(l.path.start as [number, number], l.path.cubicSegments as unknown as [number, number][][], 24)
 
-export const PET_LINE: Pt[] = cubic(graph.lines.petLine as never)
-export const PARTNER_LINE: Pt[] = cubic(graph.lines.partnerLine as never)
+/** The original Figma trajectories (vertical): still the authored, irregular path the Other leads in Curiosity. */
+export const FIGMA_PET_LINE: Pt[] = cubic(graph.lines.petLine as never)
+export const FIGMA_PARTNER_LINE: Pt[] = cubic(graph.lines.partnerLine as never)
+
+/** The Graph World lines: the emotional chart of the group sketch (journeyPath.ts). */
+export const PET_LINE: Pt[] = PET_JOURNEY.pts
+export const PARTNER_LINE: Pt[] = PARTNER_JOURNEY.pts
 
 export interface GraphNode {
   /** Scene id (1..9) entered by this node. */
@@ -35,13 +43,20 @@ const regionOf: Array<RegionName | null> = ['Encounter', 'Attraction', 'Connecti
 const sym = graph.nodes as Array<{ x: number; y: number }>
 // Shared moments / Ending hotspots exist only on the graph frame; convert frame -> symbol.
 const fromFrame = (fx: number, fy: number): Pt => ({ x: (fx - FRAME_ORIGIN.x) / FRAME_SCALE, y: (fy - FRAME_ORIGIN.y) / FRAME_SCALE })
-const shared = fromFrame(493.5, 4194)
-const ending = fromFrame(817.5, 4392)
+/** Node positions on the original Figma graph (for the scenes that still use its authored lines). */
+export const FIGMA_NODES: Pt[] = labels.map((_, i) => (i < 7 ? sym[i] : i === 7 ? fromFrame(493.5, 4194) : fromFrame(817.5, 4392)))
 
 export const GRAPH_NODES: GraphNode[] = labels.map((label, i) => {
-  const p = i < 7 ? sym[i] : i === 7 ? shared : ending
+  const p = NODE_POINTS[i]
   return { scene: i + 1, label, x: p.x, y: p.y, region: regionOf[i] }
 })
+
+/** Arc-length fraction of node i (0..8) on the Pet's or the Partner's line (exact: the lines are built through them). */
+export function nodeFraction(line: 'pet' | 'partner', i: number): number {
+  const j = Math.max(0, Math.min(8, i))
+  const J = line === 'pet' ? PET_JOURNEY : PARTNER_JOURNEY
+  return cumOf(J.pts)[J.nodeIdx[j]] / cumOf(J.pts)[J.pts.length - 1]
+}
 
 /** Index into a polyline (by arc length fraction) closest to a symbol point. */
 export function fractionAlong(line: Pt[], p: Pt): number {
@@ -85,7 +100,7 @@ function cumOf(line: Pt[]): number[] {
   return c
 }
 
-export const NODE0_FRACTION = fractionAlong(PET_LINE, GRAPH_NODES[0])
+export const NODE0_FRACTION = nodeFraction('pet', 0)
 
 export const REGION_FILES: Record<RegionName, string> = {
   Encounter: '/assets/graph/region-encounter.svg',
@@ -121,9 +136,20 @@ export interface Dust {
   color: string
   alpha: number
 }
-export const DUST: Dust[] = (graph.dust.particles as Array<{ x: number; y: number; r: number; fill: string; opacity: number }>).map((d) => ({
-  x: d.x, y: d.y, r: d.r, color: d.fill, alpha: d.opacity,
-}))
+/** Faint dust over the chart (seeded, so it is the same every visit), in the palette of the original graph's dust. */
+const DUST_COLOURS = Array.from(new Set((graph.dust.particles as Array<{ fill: string }>).map((d) => d.fill)))
+export const DUST: Dust[] = (() => {
+  let seed = 7
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+  const b = JOURNEY_BOUNDS
+  return Array.from({ length: 90 }, () => ({
+    x: b.x0 - 80 + rnd() * (b.w + 160),
+    y: b.y0 - 140 + rnd() * (b.h + 280),
+    r: 0.6 + rnd() * 1.6,
+    color: DUST_COLOURS[Math.floor(rnd() * DUST_COLOURS.length)] ?? '#ffffff',
+    alpha: 0.2 + rnd() * 0.5,
+  }))
+})()
 
 /** Head position (symbol units) for n completed scenes: the node of the next scene. */
 export function headPoint(n: number): Pt {

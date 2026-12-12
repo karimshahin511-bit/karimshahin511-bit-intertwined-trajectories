@@ -2,32 +2,17 @@ import { useEffect, useMemo, useRef, type MutableRefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { createTrajectoryLineMaterial, RibbonGeometry } from '../shaders/TrajectoryLineMaterial'
-import { paddedSvgTexture } from '../engine/textures'
 import { getStage } from '../engine/metrics'
 import { figmaToWorld } from '../engine/stage'
 import { useJourney } from '../state/store'
-import { DUST, GRAPH_NODES, NODE0_FRACTION, PARTNER_LINE, PET_LINE, REGIONS, REGION_FILES, type Pt, type RegionName } from './data'
+import { DUST, GRAPH_NODES, PARTNER_LINE, PET_LINE, nodeFraction, type Pt, type RegionName } from './data'
 import { GlowPoints } from './GlowPoints'
 import { graphView } from './view'
-import { CONTRIBUTIONS } from '../narrative/graphContrib'
-import { fractionAlong, GRAPH_NODES as NODES } from './data'
-import { arcFractions, shapeLine, type Stretch } from './affectLine'
+import { MEETINGS } from './journeyPath'
 import { dbgB } from '../debug'
 
 /** Where the old relationship's stretch of the partner line ends (the Withdrawal node): it fades on a new connection. */
-const OLD_RELATION_END = fractionAlong(PARTNER_LINE, GRAPH_NODES[5])
-
-/** The stretch lived in scene s runs from its node to the next one (where the Pet goes after it). */
-export function livedStretches(line: Pt[], completed: number[]): Stretch[] {
-  const out: Stretch[] = []
-  for (const sc of completed) {
-    if (sc < 1 || sc > 8) continue
-    const a = fractionAlong(line, NODES[sc - 1])
-    const b = fractionAlong(line, NODES[sc])
-    if (b > a) out.push({ a, b, scene: sc })
-  }
-  return out
-}
+const OLD_RELATION_END = nodeFraction('partner', 5)
 
 export interface GraphParams {
   /** Which regions are lit ('reached') or previewed ('next'). */
@@ -100,81 +85,9 @@ export const hotNode = () => (graphUi.hover >= 0 ? graphUi.hover : graphUi.focus
 
 const flip = (pts: Pt[]): Pt[] => pts.map((p) => ({ x: p.x, y: -p.y }))
 
-const REGION_PAD = 120
-
-function RegionLayer({ name, params }: { name: RegionName; params: MutableRefObject<GraphParams> }) {
-  const mat = useMemo(() => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, toneMapped: false, opacity: 0 }), [])
-  const mesh = useRef<THREE.Mesh>(null)
-  const alpha = useRef(0)
-  const dims = useRef({ w: 450, h: 3050 })
-  useEffect(() => {
-    let alive = true
-    paddedSvgTexture(REGION_FILES[name], 0.5, REGION_PAD, ['Rim'])
-      .then((p) => {
-        if (!alive) return
-        dims.current = { w: p.w, h: p.h }
-        mat.map = p.tex
-        mat.needsUpdate = true
-        if (mesh.current) {
-          mesh.current.scale.set(p.w + REGION_PAD * 2, p.h + REGION_PAD * 2, 1)
-          mesh.current.position.set(p.w / 2, -p.h / 2, 0)
-        }
-      })
-      .catch((e) => console.warn('[graph] region', name, e))
-    return () => {
-      alive = false
-    }
-  }, [name, mat])
-  useEffect(() => () => mat.dispose(), [mat])
-  useFrame((_, dt) => {
-    const pr = params.current
-    // faculty review (2026-12-10): the timeline's colours were too bright; regions are a quiet wash of light, no rim
-    const target = (pr.reached.includes(name) ? 0.55 : pr.next === name ? 0.14 : 0) * pr.regionOpacity
-    alpha.current += (target - alpha.current) * (1 - Math.exp(-3 * dt))
-    mat.opacity = mat.map ? alpha.current : 0
-    if (mesh.current) mesh.current.visible = mat.opacity > 0.003
-  })
-  return (
-    <mesh ref={mesh} renderOrder={1} visible={false}>
-      <planeGeometry args={[1, 1]} />
-      <primitive object={mat} attach="material" />
-    </mesh>
-  )
-}
-
-function FacetsLayer({ params }: { params: MutableRefObject<GraphParams> }) {
-  const mat = useMemo(() => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, toneMapped: false, opacity: 0 }), [])
-  const mesh = useRef<THREE.Mesh>(null)
-  useEffect(() => {
-    let alive = true
-    paddedSvgTexture('/assets/graph/facets.svg', 1, 40).then((p) => {
-      if (!alive) return
-      mat.map = p.tex
-      mat.needsUpdate = true
-      mesh.current?.scale.set(p.w + 80, p.h + 80, 1)
-      mesh.current?.position.set(p.w / 2, -p.h / 2, 0)
-    })
-    return () => {
-      alive = false
-    }
-  }, [mat])
-  useEffect(() => () => mat.dispose(), [mat])
-  useFrame((_, dt) => {
-    const on = params.current.reached.includes('Instability') ? params.current.regionOpacity * 0.45 : 0
-    mat.opacity += (on - mat.opacity) * (1 - Math.exp(-3 * dt))
-    if (mesh.current) mesh.current.visible = !!mat.map && mat.opacity > 0.003
-  })
-  return (
-    <mesh ref={mesh} renderOrder={2} visible={false}>
-      <planeGeometry args={[1, 1]} />
-      <primitive object={mat} attach="material" />
-    </mesh>
-  )
-}
-
 /**
- * Graph World: two intertwined trajectories, region teardrops, nodes, dust and heads, drawn in
- * symbol space (450x3050) and positioned by `graphView` (anchor + scale). Everything animates from
+ * Graph World: the emotional chart of the two trajectories (journeyPath.ts), nodes, dust, heads and the lights the two
+ * form where they meet, drawn in symbol space and positioned by `graphView` (anchor + scale). Everything animates from
  * the mutable `params` ref so genesis / graph / reveal can drive it without re-rendering.
  */
 /** Points of the player's own outline drawn at the Pet's head (every 7th vertex of the 56-point contour). */
@@ -194,29 +107,17 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
     g.setPoints(flip(PARTNER_LINE))
     return g
   }, [])
-  // the lived stretches are drawn as their emotion's path (affectLine.ts); redrawn only when the story moves on
-  const shaped = useMemo(() => {
-    const mk = (line: Pt[]) => ({ line, frac: arcFractions(line), out: line.map((p) => ({ ...p })), key: '' })
-    return { pet: mk(PET_LINE), partner: mk(PARTNER_LINE) }
-  }, [])
   const petMat = useMemo(() => createTrajectoryLineMaterial({ color: '#dbebff', glow: '#cfe3ff' }), [])
   const partnerMat = useMemo(() => createTrajectoryLineMaterial({ color: '#f7b55c', glow: '#ffad45' }), [])
   // the faint full-length roadmap (locked part) and the light each completed beat adds along the lines
   const ghostPet = useMemo(() => createTrajectoryLineMaterial({ color: '#8a9bbf', glow: '#6d7fa6' }), [])
   const ghostPartner = useMemo(() => createTrajectoryLineMaterial({ color: '#a58a6a', glow: '#8a6d4a' }), [])
-  const contribs = useMemo(
-    () =>
-      CONTRIBUTIONS.map((c) => {
-        const line = c.line === 'pet' ? PET_LINE : PARTNER_LINE
-        const a = fractionAlong(line, NODES[c.from])
-        const b = fractionAlong(line, NODES[c.to])
-        return { c, a: Math.min(a, b), b: Math.max(a, b), mat: createTrajectoryLineMaterial({ color: c.color, glow: c.glow }), alpha: 0 }
-      }),
-    [],
-  )
   const dust = useMemo(() => new GlowPoints(DUST.length, 0.5), [])
   const halos = useMemo(() => new GlowPoints(GRAPH_NODES.length + 2 + SHAPE_PTS, 1), [])
   const cores = useMemo(() => new GlowPoints(GRAPH_NODES.length + 2 + SHAPE_PTS, 0.18), [])
+  // the lights the two form where they meet (group sketch): halo in the episode's light, a warm white heart
+  const meetHalo = useMemo(() => new GlowPoints(MEETINGS.length * 2, 1), [])
+  const meetAlpha = useRef<number[]>(MEETINGS.map(() => 0))
   const nodeAlpha = useRef<number[]>(GRAPH_NODES.map(() => 0.5))
   const time = useRef(0)
 
@@ -229,11 +130,11 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
       dust.dispose()
       halos.dispose()
       cores.dispose()
+      meetHalo.dispose()
       ghostPet.dispose()
       ghostPartner.dispose()
-      contribs.forEach((q) => q.mat.dispose())
     },
-    [petGeo, partnerGeo, petMat, partnerMat, dust, halos, cores, ghostPet, ghostPartner, contribs],
+    [petGeo, partnerGeo, petMat, partnerMat, dust, halos, cores, meetHalo, ghostPet, ghostPartner],
   )
 
   useFrame((_, dt) => {
@@ -261,17 +162,6 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
       m.uniforms.uShimmer.value = reduced ? 0 : 0.5
       m.uniforms.uHaloAmount.value = 0.55
     }
-    {
-      const key = pr.completed.join(',')
-      for (const [k, geo] of [['pet', petGeo], ['partner', partnerGeo]] as const) {
-        const S = shaped[k]
-        if (S.key === key) continue
-        S.key = key
-        shapeLine(S.line, S.frac, livedStretches(S.line, pr.completed), S.out)
-        // the shaped line keeps the base line's parameter (see RibbonGeometry.setPoints)
-        geo.setPoints(flip(S.out), undefined, S.out.length, S.frac)
-      }
-    }
     petMat.uniforms.uProgress.value = pr.petEnd
     petMat.uniforms.uStart.value = pr.petStart
     partnerMat.uniforms.uProgress.value = pr.partnerEnd
@@ -296,25 +186,6 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
       m.uniforms.uProgress.value = 1
       m.uniforms.uStart.value = 0
     }
-    for (const q of contribs) {
-      const on = pr.completed.includes(q.c.scene) && pr.growing !== q.c.scene ? 1 : 0
-      q.alpha += (on - q.alpha) * (1 - Math.exp(-(reduced ? 20 : 2.4) * dt))
-      const m = q.mat
-      m.uniforms.uHalfWidth.value = half * q.c.width
-      m.uniforms.uCoreFrac.value = Math.min(0.5, coreFrac * 0.8)
-      // each episode glows in its scene's light (group review 2026-12-12); the old relationship's light
-      // fades with its line
-      m.uniforms.uOpacity.value = q.alpha * q.c.opacity * v.opacity * 0.9
-      m.uniforms.uTime.value = t
-      m.uniforms.uShimmer.value = reduced ? 0 : 0.25
-      m.uniforms.uHaloAmount.value = 0.45
-      m.uniforms.uFadeTo.value = OLD_RELATION_END
-      m.uniforms.uFadeK.value = q.c.line === 'partner' ? partnerMat.uniforms.uFadeK.value : 0
-      m.uniforms.uStart.value = q.a
-      // revealed progressively along the stretch as it fades in (chronological: the line fills as the beat is remembered)
-      m.uniforms.uProgress.value = q.a + (q.b - q.a) * Math.min(1, q.alpha * 1.05)
-    }
-
     // dust
     for (let i = 0; i < DUST.length; i++) {
       const d = DUST[i]
@@ -337,8 +208,8 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
       const pull = graphUi.pull[i]
       const nx = n.x + pull.x / v.s
       const ny = n.y + pull.y / v.s
-      // visited scenes glow in their own light; the hovered one swells
-      const tint = (done || hot) && graphUi.light[i] ? graphUi.light[i]! : '#ffffff'
+      // lived nodes are white (one colour per character on the chart); the hovered one swells in its scene light
+      const tint = hot && graphUi.light[i] ? graphUi.light[i]! : '#ffffff'
       const swell = done ? 1.35 : 1
       halos.set(i, nx, ny, (hot ? 34 : isNext ? 18 + 4 * pulse : 18) * swell, al * (hot ? 0.95 : done ? 0.72 : 0.5), tint)
       cores.set(i, nx, ny, hot ? 6.8 : 4.5, Math.min(1, al * 0.95 + (hot ? 0.2 : 0)), done ? '#ffffff' : '#ffffff')
@@ -378,16 +249,26 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
     }
     halos.commit(px)
     cores.commit(px)
+
+    // a light where they meet (one warm light, the same every time): formed once the node is lived; the old relationship's lights fade with its line
+    const fadeOld = partnerMat.uniforms.uFadeK.value
+    MEETINGS.forEach((i, k) => {
+      const n = GRAPH_NODES[i]
+      const lived = pr.completed.includes(i) && pr.growing !== i
+      meetAlpha.current[k] += ((lived ? 1 : 0) - meetAlpha.current[k]) * (1 - Math.exp(-(reduced ? 20 : 1.6) * dt))
+      const al = meetAlpha.current[k] * (i <= 5 ? 1 - fadeOld : 1) * v.opacity * pr.lineOpacity
+      const breathe = reduced ? 1 : 1 + 0.12 * Math.sin(t * 1.6 + k * 1.3)
+      meetHalo.set(k * 2, n.x, n.y, 96 * breathe * (0.4 + 0.6 * meetAlpha.current[k]), al * 0.5, '#ffc98a')
+      meetHalo.set(k * 2 + 1, n.x, n.y, 30 * breathe, al * 0.9, '#fff1d6')
+    })
+    meetHalo.commit(px)
+    dbgB('graphMeet', MEETINGS.map((i, k) => [i, +meetAlpha.current[k].toFixed(2)]))
   })
 
-  void NODE0_FRACTION
   return (
     <group ref={root}>
-      {REGIONS.map((r) => (
-        <RegionLayer key={r} name={r} params={params} />
-      ))}
-      <FacetsLayer params={params} />
       <primitive object={dust.points} renderOrder={3} />
+      <primitive object={meetHalo.points} renderOrder={3} />
       <mesh geometry={partnerGeo} renderOrder={3} frustumCulled={false}>
         <primitive object={ghostPartner} attach="material" />
       </mesh>
@@ -400,11 +281,7 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
       <mesh geometry={petGeo} renderOrder={5} frustumCulled={false}>
         <primitive object={petMat} attach="material" />
       </mesh>
-      {contribs.map((q, i) => (
-        <mesh key={i} geometry={q.c.line === 'pet' ? petGeo : partnerGeo} renderOrder={5} frustumCulled={false}>
-          <primitive object={q.mat} attach="material" />
-        </mesh>
-      ))}
+      {/* group review (2026-12-12): one colour per character keeps the chart readable; the episodes' own lights are no longer drawn on the lines */}
       <primitive object={halos.points} renderOrder={6} />
       <primitive object={cores.points} renderOrder={7} />
     </group>
