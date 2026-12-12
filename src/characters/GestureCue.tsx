@@ -15,8 +15,8 @@ import { useJourney } from '../state/store'
  * A one-word caption ("Tap", "Hold", "Drag") says the same in words, for clarity and for screen readers.
  * Reduced motion: a still pose of the same gesture.
  */
-/** flick: a quick throw (letting go); circle: loops traced around the target (holding yourself). */
-export type Gesture = 'tap' | 'hold' | 'drag' | 'flick' | 'circle'
+/** flick: a quick throw (letting go); circle: loops traced around the target (holding yourself); taps: tap again and again. */
+export type Gesture = 'tap' | 'hold' | 'drag' | 'flick' | 'circle' | 'taps'
 
 /* ---------------------------------------------------------------- caption: one word, shown by the UI layer */
 const captions = new Map<number, Gesture>()
@@ -77,7 +77,15 @@ void main(){
   float rd = uKind > 1.5 ? 0.05 : 0.06;                    // fingertip radius
   vec2 tip = vec2(0.0);
   float press = 0.0;
-  if (uKind < 0.5) {                  // tap: press at 0.15-0.3, ripple 0.3-0.9
+  if (uKind > 4.5) {                  // taps: three quick presses, each letting a small wave go
+    for (int i = 0; i < 3; i++) {
+      float t0 = 0.08 + 0.2 * float(i);
+      float pr = uStill > 0.5 ? (i == 0 ? 0.6 : 0.0) : ease((ph - t0) / 0.05) * (1.0 - ease((ph - t0 - 0.08) / 0.05));
+      press = max(press, pr);
+      float q = uStill > 0.5 ? 0.4 + 0.2 * float(i) : clamp((ph - t0 - 0.08) / 0.4, 0.0, 1.0);
+      if (q > 0.0 && q < 1.0) a += ring(p, tip, rd + q * 0.3, 0.005) * (1.0 - q) * 0.45;
+    }
+  } else if (uKind < 0.5) {           // tap: press at 0.15-0.3, ripple 0.3-0.9
     press = uStill > 0.5 ? 0.6 : ease((ph - 0.12) / 0.12) * (1.0 - ease((ph - 0.3) / 0.12));
     float q = uStill > 0.5 ? 0.55 : clamp((ph - 0.3) / 0.6, 0.0, 1.0);
     if (q > 0.0 && q < 1.0) a += ring(p, tip, rd + q * 0.36, 0.006) * (1.0 - q) * 0.55;
@@ -129,8 +137,8 @@ void main(){
   gl_FragColor = vec4(vec3(0.92, 0.95, 1.0), clamp(a, 0.0, 1.0) * uOp);
 }`
 const QUAD = new THREE.PlaneGeometry(1, 1)
-const PERIOD: Record<Gesture, number> = { tap: 1.8, hold: 2.8, drag: 2.0, flick: 1.6, circle: 2.6 }
-const KIND: Record<Gesture, number> = { tap: 0, hold: 1, drag: 2, flick: 3, circle: 4 }
+const PERIOD: Record<Gesture, number> = { tap: 1.8, hold: 2.8, drag: 2.0, flick: 1.6, circle: 2.6, taps: 1.9 }
+const KIND: Record<Gesture, number> = { tap: 0, hold: 1, drag: 2, flick: 3, circle: 4, taps: 5 }
 
 export interface GestureCueProps {
   gesture: Gesture

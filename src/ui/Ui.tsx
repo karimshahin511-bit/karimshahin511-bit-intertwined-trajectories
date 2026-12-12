@@ -497,7 +497,7 @@ function useOverlayPresence(kind: 'settings' | 'pause' | null, reduced: boolean)
   return lingering ? { kind: lastKind, closing: true } : { kind: null, closing: false }
 }
 
-const GESTURE_WORD = { tap: 'Tap', hold: 'Hold', drag: 'Drag', flick: 'Flick', circle: 'Circle' } as const
+const GESTURE_WORD = { tap: 'Tap', hold: 'Hold', drag: 'Drag', flick: 'Flick', circle: 'Circle', taps: 'Keep tapping' } as const
 
 /** The word for the gesture the scene is asking for, under its animated cue (polite live region). */
 function GestureCaption() {

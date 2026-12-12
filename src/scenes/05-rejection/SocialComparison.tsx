@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { OtherFigure, type CharacterHandle } from '../../characters'
+import { CharacterSprite, OtherFigure, PET_STATES, type CharacterHandle, type CharacterLook } from '../../characters'
 import { getStage } from '../../engine/metrics'
 import { relational } from '../../engine/relational'
 import { useJourney } from '../../state/store'
-import { GlowLayer, type Put } from '../kit'
+import { GlowLayer, dbgB, type Put } from '../kit'
 
 /**
  * SOCIAL COMPARISON (post-rejection beat, non-interactive). While the protagonist's environment collapses, the original
@@ -19,8 +19,9 @@ import { GlowLayer, type Put } from '../kit'
  * Renders nothing when progress is 0. Reduced motion: the pair crossfades in place, no travelling motion.
  *
  * What is seen:
- *  - the ORIGINAL Other (the violet figure, its own art and motion) and a second light from the crowd it came out of (a soft
- *    orb, in a palette colour that is not the Pet's), smaller than the Pet and kept soft (a perception, not a fact);
+ *  - the ORIGINAL Other (the violet figure, its own art and motion) with ANOTHER light creature of the Pet's kind (group
+ *    review 2026-12-12: not a strange light, a rival the Pet recognises): the Pet's own body art, glowing in a palette
+ *    colour that is not the Pet's, happy, smaller than the Pet and kept soft (a perception, not a fact);
  *  - coordinated, contingent motion: they turn about one point opposite each other, and what starts as two loose rhythms
  *    locks into one (phase-locked drift; after Heider & Simmel and Roberti et al. 2024, coordinated contingent motion reads
  *    as affiliation: a design hypothesis, not a claimed effect);
@@ -47,6 +48,8 @@ const LEAD_BEADS = 7
 /** Palette candidates for the other light (Pet colour choices that read clearly against the violet): never the Pet's own. */
 const ENTITY_COLOURS = ['#7fe0d0', '#e699a6', '#8fb4ff']
 const OTHER_GLOW = '#7a70d6'
+/** The rival's frame size: a little smaller than the Other here, well under the Pet. */
+const RIVAL_SIZE = 96
 const SHARED = '#bfe6e0'
 
 const smooth = (u: number) => {
@@ -69,12 +72,16 @@ export function SocialComparison({ progress, corner = DEFAULT_CORNER, petAt }: S
 
 function Pair({ progress, corner, petAt }: Required<Pick<SocialComparisonProps, 'progress' | 'corner'>> & Pick<SocialComparisonProps, 'petAt'>) {
   const otherRef = useRef<CharacterHandle>(null)
+  const rivalRef = useRef<CharacterHandle>(null)
   const drive = useRef({ x: corner.x, y: corner.y, size: OTHER_SIZE, opacity: 0 })
+  const rival = useRef({ x: corner.x, y: corner.y, size: RIVAL_SIZE, opacity: 0 })
   const S = useRef({ t: 0, vis: 0, lock: 0, recede: 0, lead: 0, ex: corner.x, ey: corner.y, cx: corner.x, cy: corner.y, ox: corner.x, oy: corner.y })
   const [entityColour] = useState(() => {
     const own = (useJourney.getState().petColor ?? relational.ownColor).toLowerCase()
     return ENTITY_COLOURS.find((c) => c !== own) ?? ENTITY_COLOURS[0]
   })
+  // the rival: the Pet's own kind, content (its connected art), in its own colour
+  const [rivalLook] = useState<CharacterLook>(() => ({ ...PET_STATES.connected, glow: entityColour, energy: 0.75 }))
 
   useFrame((_, dtRaw) => {
     const s = S.current
@@ -108,8 +115,15 @@ function Pair({ progress, corner, petAt }: Required<Pick<SocialComparisonProps, 
     d.y = s.oy
     d.size = OTHER_SIZE * (1 - 0.18 * back)
     d.opacity = 0.62 * s.vis
-    // the Other looks at its companion, never toward the Pet
+    const rv = rival.current
+    rv.x = s.ex
+    rv.y = s.ey
+    rv.size = RIVAL_SIZE * (1 - 0.18 * back)
+    rv.opacity = 0.95 * s.vis
+    // the two look at each other, never toward the Pet
     otherRef.current?.lookAt({ x: s.ex, y: s.ey })
+    rivalRef.current?.lookAt({ x: s.ox, y: s.oy })
+    dbgB('jealousPair', { vis: s.vis, other: [Math.round(s.ox), Math.round(s.oy)], rival: [Math.round(s.ex), Math.round(s.ey)] })
   })
 
   const fill = (put: Put) => {
@@ -120,10 +134,8 @@ function Pair({ progress, corner, petAt }: Required<Pick<SocialComparisonProps, 
     put(s.ox, s.oy, 250, 0.26 * s.vis, OTHER_GLOW)
     put(s.ex, s.ey, 230, 0.26 * s.vis, entityColour)
     put((s.ox + s.ex) / 2, (s.oy + s.ey) / 2, 280, 0.22 * s.vis * s.lock, SHARED)
-    // the other light: a soft orb with a bright core, out of focus like the Other
-    put(s.ex, s.ey, 120, 0.42 * s.vis, entityColour)
-    put(s.ex, s.ey, 64, 0.4 * s.vis, entityColour)
-    put(s.ex, s.ey, 28, 0.32 * s.vis, '#f4fffc')
+    // the rival's own glow around its body
+    put(s.ex, s.ey, 190, 0.46 * s.vis, entityColour)
     // defocus: a soft violet veil over the Other, so its edges are not crisp
     put(s.ox, s.oy - 6, 150, 0.16 * s.vis, OTHER_GLOW)
     // the lead: a faint wave of the Pet's own light that travels from the Pet toward the corner (0.04 - 0.4), then is gone
@@ -147,7 +159,8 @@ function Pair({ progress, corner, petAt }: Required<Pick<SocialComparisonProps, 
   return (
     <>
       <OtherFigure drive={drive} size={OTHER_SIZE} variant="other-rejects-pet" state="present" opacity={0.6} handleRef={otherRef} renderOrder={6} />
-      <GlowLayer count={7 + LEAD_BEADS} fill={fill} renderOrder={7} additive />
+      <CharacterSprite look={rivalLook} kind="partner" stateKey="connected" size={RIVAL_SIZE} drive={rival} handleRef={rivalRef} renderOrder={6} />
+      <GlowLayer count={5 + LEAD_BEADS} fill={fill} renderOrder={7} additive />
     </>
   )
 }

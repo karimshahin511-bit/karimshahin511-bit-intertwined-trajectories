@@ -10,10 +10,10 @@ import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
 import { useSceneBeats } from '../../narrative/useBeat'
 import { emitNarrative } from '../../narrative/events'
-import { RelationalAura } from '../kit'
+import { CommonLight, RelationalAura } from '../kit'
 import { FadeToDark } from '../../engine/optics'
 import { subscribeGesture } from '../../engine/input'
-import { relational, setRelational } from '../../engine/relational'
+import { relational, setAnxiety, setRelational } from '../../engine/relational'
 import { GlowDot, LiveAura, clamp01, damp, smooth, useHintDelay, useIntents, useRewindRef, useRewindState, useStageSync, useStepMachine, wallDt, GlowLayer, Ripples, Thread, dbgB, type Intent, type QuadState, type Timer, type ThreadState } from '../kit'
 import { advanceTimeFlow, createTimeFlow } from '../kit/timeFlow'
 import { SocialComparison } from './SocialComparison'
@@ -43,7 +43,7 @@ const HOLD_S = 1.2
 /**
  * UNANSWERED CONVERGENCE (beat `convergence`, the `start` step): the final approach opens on a memory. Where the two lights
  * once shared one orbit (Connection's point of convergence: the shared colour, the accent, two lights turning opposite each
- * other) a glow is recalled between the Pet and the other. The Pet reaches toward it (drag, Right / Enter, tap ahead of it)
+ * other) a glow is recalled between the Pet and the other. The Pet reaches toward it (keep tapping, drag, Right / Enter)
  * and its own light pulses out to it; nothing answers. Around the Pet the DAYS go by: a warm light crosses the sky like a
  * sun, then a cool one like a moon, again and again, each day quicker and fainter than the last (the genesis time flow in
  * reverse, kit/timeFlow: there time slowed as the Pet found the other; here it runs ahead while the Pet stays, waiting). The
@@ -107,6 +107,8 @@ function Rejection(_props: SceneProps) {
 
   /** Unanswered convergence: clock, time flow, the recalled point's light, the Pet's signals (one travelling at a time). */
   const leave = useRef({ trail: [] as Array<{ x: number; y: number; age: number }>, acc: 0 })
+  /** Signals the player sent by tapping (the cue to keep tapping goes once a few went out). */
+  const tapsSent = useRef(0)
   const conv = useRef({ t: 0, done: false, reached: false, tf: createTimeFlow(TS_FROM), cp: 0, days: 0, day: 0, orbit: 0, sched: 0, signals: 0, cool: 0, travel: -1, released: false })
   useRewindRef('conv', conv)
   useRewindRef('tug', tug, { omit: ['keyHeld'] })
@@ -156,6 +158,8 @@ function Rejection(_props: SceneProps) {
     other.stiffness = (step === 'acting' ? 9 : step === 'alt' ? 3 : step === 'consequence' ? 1.6 : 5) * q
     other.damping = (step === 'consequence' ? 2.6 : 4.6) * Math.sqrt(q)
     field.strength = step === 'start' || step === 'acting' ? -2.2e7 : 0
+    // the heart: racing as the Pet reaches and is refused, pounding at the jealousy, slow and heavy in the dark
+    setAnxiety({ start: 0.55, acting: 0.75, alt: 0.6, consequence: 0.7, compare: 0.95, dark: 0.4 }[step])
   }, [step, pet, other, field, reducedMotion])
   useEffect(
     () => () => {
@@ -178,10 +182,10 @@ function Rejection(_props: SceneProps) {
   )
 
   /** The Pet's own light goes out toward the point of convergence (a ring and a travelling glow); nothing answers. */
-  const signal = () => {
+  const signal = (cool = 1.4) => {
     const C = conv.current
     C.signals++
-    C.cool = 1.4
+    C.cool = cool
     C.travel = 0
     petRef.current?.impulse(0.7)
     ripples.spawn(pet.pos.x, pet.pos.y, 0.7, relational.ownColor, 240, 1.6)
@@ -209,7 +213,15 @@ function Rejection(_props: SceneProps) {
         if (s === 'acting') go('consequence') // let go early (dissipating -> consequence)
         break
       case 'tap':
-        if (s === 'start' && Math.hypot(i.x - pet.pos.x, i.y - pet.pos.y) < 130) {
+        // group review (2026-12-12): tap again and again, a message after a message; each tap sends the Pet's light out
+        // to the recalled point, and nothing answers (a few a second at most)
+        if (s === 'start' && !conv.current.done && conv.current.cool <= 1.05) {
+          conv.current.reached = true
+          time.current = 0
+          pulse.current = 1
+          signal(1.4)
+          tapsSent.current++
+        } else if (s === 'start' && Math.hypot(i.x - pet.pos.x, i.y - pet.pos.y) < 130) {
           time.current = 0
           pulse.current = 1
           petRef.current?.impulse(0.8)
@@ -457,6 +469,8 @@ function Rejection(_props: SceneProps) {
       <GlowDot state={warm} renderOrder={3} />
       <GlowDot state={cool} color="#a9c7e8" renderOrder={3} />
       <RelationalAura pet={() => pet.pos} other={() => other.pos} size={240} />
+      {/* their common light goes out with the rejection (relational.shared falls to 0) */}
+      <CommonLight a={() => pet.pos} b={() => (stepRef.current === 'start' || stepRef.current === 'acting' || stepRef.current === 'alt' ? other.pos : null)} />
       <GlowLayer
         count={Ripples.CAPACITY + 40}
         fill={(put) => {
@@ -518,7 +532,9 @@ function Rejection(_props: SceneProps) {
       <SocialComparison progress={cmpProgress} corner={CORNER} petAt={() => pet.pos} />
       {step === 'dark' && <HoldProgress at={() => pet.pos} progress={() => dark.current.p} size={250} />}
       <GestureCue gesture="hold" at={() => pet.pos} on={cue && step === 'dark' && !dark.current.holding} />
-      <GestureCue gesture="drag" at={() => ({ x: pet.pos.x + 200, y: pet.pos.y })} size={300} on={hint} />
+      {/* during the unanswered convergence: keep tapping (sending light after light); after it, drag to reach */}
+      <GestureCue gesture="taps" at={() => pet.pos} size={260} on={hint && !conv.current.done && tapsSent.current < 3} />
+      <GestureCue gesture="drag" at={() => ({ x: pet.pos.x + 200, y: pet.pos.y })} size={300} on={hint && (conv.current.done || tapsSent.current >= 3)} />
     </>
   )
 }
