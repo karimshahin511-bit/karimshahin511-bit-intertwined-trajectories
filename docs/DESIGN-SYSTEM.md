@@ -1,0 +1,155 @@
+# Design system: Intertwined Trajectories
+
+Everything visual and interactive that the code uses, in one place. Each section names the file that holds the real
+values: if this page and the code disagree, the code is right and this page needs updating.
+
+## 1. Principle: light is the only language
+
+The interface is made of light on a near-black void. A control is a word (or a dot) of light; its state is how brightly
+it glows. No borders, fills, outlines, blurred panels or drop shadows. Characters lead; backgrounds step back.
+Minimal on-screen text; the story is told by movement and gesture.
+
+## 2. Colour (`src/index.css` `:root`)
+
+| Token | Value | Use |
+|---|---|---|
+| `--void` | `#0a0a0c` | page background, app theme colour |
+| `--white` | `#fff` | text of light |
+| `--blue` | `#a9c7e8` | the Pet's resting light, focus ring |
+| `--amber` | `#f2c27a` | the Partner's light (never offered to the Pet) |
+| `--sheet` | `#141418` | rare solid surface |
+| `--sheet-stroke` | `rgba(255,255,255,.12)` | its edge |
+
+Text uses white at set opacities: 100% current and primary, 82% secondary, 60% menu at rest, 50% ghost and credit,
+38% the quiet About link.
+
+### The Pet's own light (chosen by the player, `PET_COLORS` in `src/ui/Ui.tsx`)
+
+Moon `#bdcccc` · Sky `#8fb4ff` · Mint `#7fe0d0` · Lilac `#b9a3ff` · Rose `#e699a6`
+
+### The Pet's emotional states (`PET_STATES` in `src/characters/states.ts`)
+
+| State | Glow | Glow strength | Feel |
+|---|---|---|---|
+| neutral | `#a9c7e8` | 0.30 | resting breath |
+| curious | `#d9b27a` | 0.50 | looks around more |
+| connected | `#e0a96a` | 0.65 | slower, fuller breath |
+| excited | `#f2a64d` | 0.90 | quick breath, quick blinks |
+| agitated | `#ff4d5e` | 1.00 | fast breath, fixed gaze |
+| uncertain | `#7b6fd6` | 0.40 | hesitant |
+| withdrawn | `#7f93a8` | 0.12 | almost dark, slow |
+| rejected | `#8aa0b8` | 0.18 | dim, still |
+
+Affection is shown by light intensity: the closer and warmer the moment, the brighter the glow.
+
+### Scene lights (`SCENE_LIGHT` in `src/narrative/graphContrib.ts`)
+
+Each episode of the journey has its own light, used for its haze on the Graph and its meeting light.
+
+| Episode | Colour | Glow |
+|---|---|---|
+| 1 | `#bcd6ff` | `#8fb4ff` |
+| 2 | `#ffc46b` | `#ff9f2e` |
+| 3 | `#6ff0c8` | `#2fd9a6` |
+| 4 | `#9a8cff` | `#6b5cff` |
+| 5 | `#7f9ee0` | `#4d6fc4` |
+| 6 | `#b48cff` | `#8a55ff` |
+| 7 | `#ffb48a` | `#ff8a52` |
+| 8 | `#ffd86b` | `#ffb52e` |
+
+Where the Pet and the Partner meet on the Graph: warm halo `#ffc98a`, core `#fff1d6`.
+
+## 3. Glow (state of every control)
+
+| Token | Value | State |
+|---|---|---|
+| `--glow-rest` | `0 0 10px rgba(200,220,255,.18)` | at rest |
+| `--glow-on` | `0 0 12px rgba(225,238,255,.75), 0 0 30px rgba(170,200,255,.4)` | hover, current, primary |
+| `--glow-press` | `0 0 10px rgba(255,255,255,.95), 0 0 40px rgba(190,215,255,.6)` | pressed |
+| `--focus-glow` | `0 0 0 1px rgba(169,199,232,.35), 0 0 22px 6px rgba(169,199,232,.45)` | keyboard focus |
+
+## 4. Typography
+
+Typeface: Inter (fallback `system-ui, -apple-system, Segoe UI, Roboto, sans-serif`), antialiased.
+
+| Role | Weight / size / line |
+|---|---|
+| Page title, narrative line | 400–500 · 24 / 32 |
+| Lead text | 400 · 16 / 24 |
+| Buttons, menu, brand | 500–600 · 14 / 20 |
+| Names, small labels | 400 · 13–14 / 19–20 |
+| Quiet link (About) | 500 · 12 / 20 |
+| Graph node preview meta | 500 · 11 / 16 |
+
+## 5. Space and layout
+
+- Screen inset: `--inset: clamp(22px, 4.17vw, 60px)`.
+- Touch targets: at least 44 × 44 px.
+- One breakpoint at 640 px (phones): shorter labels ("About"), tighter menu, three Pets per row on About.
+- The stage is fixed and full-screen; nothing scrolls; the page never zooms or bounces.
+
+## 6. Motion (`src/index.css` `:root`)
+
+| Token | Value |
+|---|---|
+| `--ease-out` | `cubic-bezier(0.23, 1, 0.32, 1)` |
+| `--ease-in-out` | `cubic-bezier(0.77, 0, 0.175, 1)` |
+| `--dur-press` | 140 ms |
+| `--dur-fast` | 180 ms |
+| `--dur-enter` | 220 ms (enter: up 8 px, scale 0.96 to 1) |
+| `--dur-exit` | 140 ms |
+
+Rules: animate transform and opacity only; transitions can be interrupted; press feedback scales to 0.97.
+"Reduce motion" (in the app, or the system setting) stops decorative motion.
+
+### Character motion (after Roberti, Turati & Actis-Grosso, 2024; `src/graph/journeyPath.ts`)
+
+| Emotion | Movement |
+|---|---|
+| Joy | hops that grow |
+| Fear | a sudden parabolic jump, a tremor, then a return |
+| Neutral | a plain, steady translation |
+| Sadness / rejection | a slow sink; the deep fall is the Rejection |
+
+The Pet moves with these motions; the Partner stays steady. Where their levels meet, a light forms.
+
+## 7. Components
+
+| Component | Look | Where |
+|---|---|---|
+| Button, primary | white word, `--glow-on`, a soft radial light behind it | `src/ui/Button.tsx` |
+| Button, secondary | white 82% | |
+| Button, ghost | white 50%, regular weight | |
+| Menu | brand left; Graph; About the group as a quiet link | `Header` in `src/ui/Ui.tsx` |
+| Current page in the menu | label, not a button, glowing | `.nav-here` |
+| Gesture cue | a pale light that performs the gesture (a drag travels, a tap opens a ring, a hold swells) | `src/ui/Ghost.tsx` |
+| Hold progress | the light fills while you hold | scenes |
+| Narrative line | one short sentence, lower left | `src/ui/Narrative.tsx` |
+| About the group | each member as one of the six Pet drawings, a small credit line | `InfoPage` in `src/ui/Ui.tsx` |
+
+## 8. Characters (`public/assets/characters/`)
+
+- **Pet** (the player): eight original drawings, one per state (`pet-<state>.svg`). The player can draw its outline,
+  name it (up to 18 characters) and choose its light.
+- **Partner**: the amber blob (`partner-amber-blob-*.svg`: default, glance, pulse, quiet).
+- **The Other** (rejection): `other-figure-*.svg`.
+
+## 9. Gestures
+
+Tap, hold, drag, stroke (stroking the Pet makes it glow), double-tap (makes it hop). They work the same with mouse,
+touch and pen. Keyboard: Enter or Space acts, Escape pauses or closes, G Graph, N next, R again.
+
+## 10. The Graph
+
+- Time runs left to right, feeling up (good) and down (bad).
+- Each character is one line of simple light, brightest at its head and dimmer behind, like a shooting star.
+- A faint haze of each episode's light sits behind its part.
+- The meetings are marked by lights.
+- Dust: 90 faint points.
+
+## 11. App and security
+
+- **Icon**: the Pet's light on the void (`public/icons/`).
+- **Install**: `public/manifest.webmanifest` (full screen, theme `#0a0a0c`).
+- **Offline**: `public/sw.js`.
+- **Security headers**: `public/_headers` (only the site's own files may load; no camera, microphone or location).

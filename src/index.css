@@ -235,6 +235,14 @@ button {
   text-shadow: var(--glow-on);
   pointer-events: none;
 }
+/* optional credit link (About the group): smaller and dimmer than the main items */
+.nav button.nav-quiet,
+.nav-here.nav-quiet {
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+.nav button.nav-quiet { color: rgba(255, 255, 255, 0.38); text-shadow: none; }
+.nav button.nav-quiet:hover { color: rgba(255, 255, 255, 0.8); text-shadow: var(--glow-rest); }
 @media (max-width: 640px) {
   .nav {
     gap: 12px;

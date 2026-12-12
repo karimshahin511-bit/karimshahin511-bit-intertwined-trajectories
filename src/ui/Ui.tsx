@@ -53,11 +53,11 @@ function Header({ graph, onPage }: { graph?: boolean; onPage?: boolean }) {
   const page = useJourney((s) => s.page)
   const here = page ?? (graph ? 'graph' : null)
   if (page && !onPage) return null // the open page carries the header
-  const item = (key: string, label: React.ReactNode, go: () => void) =>
+  const item = (key: string, label: React.ReactNode, go: () => void, quiet = false) =>
     here === key ? (
-      <span className="nav-here" aria-current="page" data-testid={`nav-${key}`}><span>{label}</span></span>
+      <span className={`nav-here${quiet ? ' nav-quiet' : ''}`} aria-current="page" data-testid={`nav-${key}`}><span>{label}</span></span>
     ) : (
-      <button type="button" onClick={go} data-testid={`nav-${key}`}>{label}</button>
+      <button type="button" className={quiet ? 'nav-quiet' : undefined} onClick={go} data-testid={`nav-${key}`}>{label}</button>
     )
   return (
     <header className="header">
@@ -67,7 +67,8 @@ function Header({ graph, onPage }: { graph?: boolean; onPage?: boolean }) {
           openPage(null)
           if (!graph) enterGraph()
         })}
-        {item('about', <>About<span className="nav-long"> the group</span></>, () => openPage('about'))}
+        {/* optional credit: a quieter, smaller link than Graph */}
+        {item('about', <>About<span className="nav-long"> the group</span></>, () => openPage('about'), true)}
       </nav>
     </header>
   )
