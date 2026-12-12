@@ -10,7 +10,7 @@ import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
 import { sound } from '../../sound/engine'
-import { GlowDot, clamp01, damp, smooth, useBody, useRewindRef, useRewindState, GlowLayer, Ripples, dbgB, type QuadState } from '../kit'
+import { CommonLight, GlowDot, clamp01, damp, smooth, useBody, useRewindRef, useRewindState, GlowLayer, Ripples, dbgB, type QuadState } from '../kit'
 
 const meta = SCENE_META[7]
 
@@ -477,6 +477,7 @@ function SharedMoments(_props: SceneProps) {
         <GlowDot key={i} state={{ current: d }} renderOrder={7} />
       ))}
       <GestureCue gesture="tap" at={PET_HOME} on={!draw && phase !== 'consequence' && cue} />
+      <CommonLight a={() => pet.pos} b={() => partner.pos} />
       <Partner body={partner} size={128} state={partnerLook} handleRef={partnerHandle} />
       <Pet body={pet} size={128} state={petLook} handleRef={petHandle} />
     </>

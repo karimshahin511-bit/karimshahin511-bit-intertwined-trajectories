@@ -9,7 +9,7 @@ import { usePhysics } from '../../physics'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
 import { sound } from '../../sound/engine'
-import { GlowDot, clamp01, damp, smooth, useBody, useRewindRef, GlowLayer, dbgB, type QuadState, type ThreadState } from '../kit'
+import { CommonLight, GlowDot, clamp01, damp, smooth, useBody, useRewindRef, GlowLayer, dbgB, type QuadState, type ThreadState } from '../kit'
 
 const meta = SCENE_META[8]
 
@@ -252,6 +252,7 @@ function Ending(_props: SceneProps) {
       <GlowLayer count={STEPS * DOTS_PER_SEG + 9 + 10} fill={fillTrack} renderOrder={5} />
       <GlowDot state={handle} color="#ffffff" hard={0.3} renderOrder={7} />
       <GestureCue gesture="drag" at={{ x: petX(0) + 92, y: Y }} on={hint} size={200} />
+      <CommonLight a={() => pet.pos} b={() => partnerDrive.current} />
       <Partner drive={partnerDrive} size={96} state={PARTNER_STATES[pos]} />
       <Pet body={pet} size={96} state={PET_STATES[pos]} />
     </>

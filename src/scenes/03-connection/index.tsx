@@ -10,11 +10,11 @@ import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
 import { useSceneBeats } from '../../narrative/useBeat'
-import { setRelational } from '../../engine/relational'
+import { setAnxiety, setRelational } from '../../engine/relational'
 import { emitNarrative } from '../../narrative/events'
 import { BlackHoleLensing } from '../../engine/optics'
 import { sound } from '../../sound/engine'
-import { RelationalAura, GrabHalo, LiveAura, clamp01, dbgB, useGrab, useHintDelay, useIntents, useRewindState, useStageSync, useStepMachine, type Intent, type Timer } from '../kit'
+import { CommonLight, RelationalAura, GrabHalo, LiveAura, clamp01, dbgB, useGrab, useHintDelay, useIntents, useRewindState, useStageSync, useStepMachine, type Intent, type Timer } from '../kit'
 
 const meta = SCENE_META[2]
 
@@ -161,6 +161,10 @@ function Connection(_props: SceneProps) {
     field.strength = 0 // the shared orbit replaces the pull: a pull would press the two bodies into each other
     fieldState.energy = 0.25 + GLOW[step] * 0.6
     fieldState.dim = step === 'blackhole' ? 0.3 : 0
+    // group review (2026-12-12): a dark stage, only the loop of light and the two characters
+    fieldState.shadow = 0.9
+    // the heart: a flutter as they touch, racing as the black hole swallows the shared light
+    setAnxiety(step === 'blackhole' ? 0.85 : step === 'touch' ? 0.35 : step === 'loose' ? 0.45 : 0)
     fieldState.mood = step === 'blackhole' ? 'withdrawn' : step === 'loose' ? 'withdrawn' : step === 'held-3' || step === 'woven' || step === 'answered' ? 'warm' : step === 'apart' ? 'curious' : 'connected'
     if (step === 'woven' || step === 'pulse' || step === 'answered') complete()
   }, [step, pet, other, field, reducedMotion, complete])
@@ -350,6 +354,8 @@ function Connection(_props: SceneProps) {
   return (
     <>
       <RelationalAura pet={() => pet.pos} other={() => other.pos} size={300} />
+      {/* the light they build together; when the black hole takes the other, what is left of it stays by the Pet */}
+      <CommonLight a={() => pet.pos} b={() => (stepRef.current === 'blackhole' ? null : other.pos)} />
       <LiveAura get={glow} color="#bfe6e0" renderOrder={3} />
       <BlackHoleLensing centre={{ x: 760, y: 450 }} />
       <LiveAura get={halo(pet, petLight)} color={PET_STATES[PET[step]].glow} mixTo="#ffd9c0" renderOrder={4} />

@@ -40,11 +40,20 @@ describe('relational light per beat', () => {
     expect(startState('overthinking').accent).toBeGreaterThan(0.2)
     expect(endState('rejection').accent).toBe(0)
   })
-  it('shared grows in Connection, is absorbed in the black hole, the other detaches', () => {
+  it('the common light is built in Connection, dimmed (not put out) by the black hole, the other detaches', () => {
     expect(endState('connection').shared).toBeGreaterThan(startState('connection').shared)
     expect(endState('blackhole').absorb).toBe(1)
-    expect(endState('blackhole').shared).toBe(0)
+    expect(endState('blackhole').shared).toBeLessThan(endState('connection').shared)
+    expect(endState('blackhole').shared).toBeGreaterThan(0)
     expect(endState('blackhole').otherPresence).toBe(0)
+  })
+  it('the common light lasts through the doubt and goes out with the rejection; a new connection builds a new one', () => {
+    expect(endState('overthinking').shared).toBeGreaterThan(0)
+    expect(endState('convergence').shared).toBeGreaterThan(0)
+    expect(endState('rejection').shared).toBe(0)
+    expect(startState('partner-meeting').shared).toBe(0)
+    expect(endState('partner-meeting').shared).toBeGreaterThan(0)
+    expect(endState('ending-positive').shared).toBeGreaterThan(endState('partner-moments').shared)
   })
   it('individual fades in Darkness and returns in Withdrawal', () => {
     expect(endState('darkness').individual).toBeLessThanOrEqual(0.05)
