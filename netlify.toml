@@ -1,0 +1,16 @@
+# Netlify: builds the site from this repository on every push to main.
+# Security headers are in public/_headers (copied into dist/ by the build).
+[build]
+  command = "npm ci && npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # Netlify does not need the test browser
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1"
+
+# The offline cache script must always be checked for a new version
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"

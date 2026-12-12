@@ -42,7 +42,9 @@ The build uses relative paths, so `dist/` works from the domain root, a sub-fold
 
 Upload the **contents** of `dist/` to any static host:
 
-- **Netlify / Vercel / Cloudflare Pages:** build command `npm run build`, output directory `dist`.
+- **Netlify (used by the project):** `netlify.toml` holds the settings. On netlify.com: Add new site > Import an existing
+  project > GitHub > this repository > Deploy. Every push to `main` then updates the site.
+- **Vercel / Cloudflare Pages:** build command `npm run build`, output directory `dist`.
 - **GitHub Pages:** publish the `dist/` folder (for example with an action that runs `npm ci && npm run build` and
   uploads `dist`).
 - **Any web server (nginx, Apache, S3):** copy `dist/` and serve `index.html`. No rewrites are needed.
