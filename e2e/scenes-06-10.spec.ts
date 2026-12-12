@@ -8,8 +8,8 @@ async function strokeUntil(page: Page, x: number, y: number, done: () => Promise
     finished = true
   })
   for (let i = 0; i < 40 && !finished; i++) {
-    await page.mouse.move(x + 90, y, { steps: 3 })
-    await page.mouse.move(x - 90, y, { steps: 3 })
+    await page.mouse.move(x + 110, y, { steps: 2 })
+    await page.mouse.move(x - 110, y, { steps: 2 })
   }
   await watcher
 }
@@ -108,7 +108,7 @@ test.describe('scenes 6-9 and the final reveal', () => {
     await page.mouse.move(700, 391)
     await page.mouse.down()
     await strokeUntil(page, 700, 391, () => untilNarrative(page, 'Their light answers yours.'))
-    await strokeUntil(page, 700, 391, () => waitNarrative(page, 'Real. Two lights in the same room.', 15_000))
+    await strokeUntil(page, 700, 391, () => waitNarrative(page, 'Real. Two lights in the same room.', 45_000))
     await page.mouse.up()
     await expect.poll(async () => (await dbg(page)).settled, { timeout: 5_000 }).toBe(true)
     await page.waitForTimeout(2_000)

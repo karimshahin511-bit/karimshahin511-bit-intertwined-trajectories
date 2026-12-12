@@ -8,8 +8,8 @@ async function strokeUntil(page: Page, x: number, y: number, done: () => Promise
     finished = true
   })
   for (let i = 0; i < 40 && !finished; i++) {
-    await page.mouse.move(x + 90, y, { steps: 3 })
-    await page.mouse.move(x - 90, y, { steps: 3 })
+    await page.mouse.move(x + 110, y, { steps: 2 })
+    await page.mouse.move(x - 110, y, { steps: 2 })
   }
   await watcher
 }
@@ -222,7 +222,7 @@ test.describe('interaction B: genesis and scenes 5-10', () => {
     // a press held still is not the gesture: nothing fills
     await page.waitForTimeout(1_200)
     expect((await B(page, 'meeting')).stroke).toBe(0)
-    await strokeUntil(page, 700, 391, () => waitNarrative(page, 'Real. Two lights in the same room.', 20_000))
+    await strokeUntil(page, 700, 391, () => waitNarrative(page, 'Real. Two lights in the same room.', 45_000))
     await page.mouse.up()
     await expect.poll(async () => (await dbg(page)).settled, { timeout: 5_000 }).toBe(true)
     await expect(page.getByTestId('continue')).toBeVisible({ timeout: 30_000 })

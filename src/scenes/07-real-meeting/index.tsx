@@ -28,7 +28,7 @@ const PA1 = { x: 846, y: 363 }
 const PA_WAIT = { x: 792, y: 294 } // alt: the Partner waits, unhurried, drifting a little closer
 const HOLD_SECONDS = 2
 /** Pointer path (Figma px) of gentle strokes over the pair that fills the meeting, like HOLD_SECONDS of a held key. */
-const STROKE_PX = 1100
+const STROKE_PX = 900
 const HIT = 135
 
 const petPath = (u: number) => ({ x: PET0.x + (PET1.x - PET0.x) * u, y: PET0.y + (PET1.y - PET0.y) * u + 37 * Math.sin(Math.PI * u) })
