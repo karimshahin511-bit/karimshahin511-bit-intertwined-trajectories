@@ -9,7 +9,7 @@ import { computeStage } from './stage'
 import { useStageMetrics } from './metrics'
 import { useJourney } from '../state/store'
 import { postFx } from './postfx'
-import { stepRelational, heartbeat, CAMERA_PULSE } from './relational'
+import { stepRelational, cameraBeat } from './relational'
 import { OpticsPass } from './optics/transitions'
 
 /**
@@ -37,9 +37,8 @@ function StageRig() {
   useFrame((_, dt) => {
     const j = useJourney.getState()
     if (!j.paused) stepRelational(dt)
-    const k = j.settings.reducedMotion ? 0 : CAMERA_PULSE.max
     if (camera instanceof THREE.OrthographicCamera) {
-      const z = base.current * (1 + heartbeat.pulse * k)
+      const z = base.current * cameraBeat(j.settings.reducedMotion)
       if (Math.abs(camera.zoom - z) > 1e-6) {
         camera.zoom = z
         camera.updateProjectionMatrix()

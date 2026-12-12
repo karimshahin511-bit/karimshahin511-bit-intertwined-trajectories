@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSceneBeats } from '../../narrative/useBeat'
+import { setAnxiety } from '../../engine/relational'
 import { useFrame } from '@react-three/fiber'
 import { GestureCue, Partner, Pet, useDraggableBody, useFirstInputPending, type PartnerState, type PetState } from '../../characters'
 import { SCENE_META } from '../../data/journey'
@@ -10,7 +11,7 @@ import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
 import { sound } from '../../sound/engine'
-import { GlowDot, clamp01, damp, smooth, useBody, useField, useRewindRef, useRewindState, useStageClock, dbgB, type QuadState } from '../kit'
+import { CommonLight, GlowDot, clamp01, damp, smooth, useBody, useField, useRewindRef, useRewindState, useStageClock, dbgB, type QuadState } from '../kit'
 
 const meta = SCENE_META[6]
 
@@ -50,11 +51,14 @@ function RealMeeting(_props: SceneProps) {
   const { narrate } = api
 
   const [phase, setPhaseState] = useState<Phase>('start')
+  useEffect(() => setAnxiety(0.35), [])
   const phaseRef = useRef<Phase>('start')
   // narration + stage go to the store synchronously so no short line is skipped on slow frames
   const setPhase = (p: Phase) => {
     if (phaseRef.current === p) return
     phaseRef.current = p
+    // a nervous heart at the first real meeting, calming once they are together
+    setAnxiety(p === 'start' ? 0.35 : 0.1)
     setPhaseState(p)
     const a = apiRef.current
     a.narrate(meta.narrative[p] ?? meta.narrative.start)
@@ -233,6 +237,8 @@ function RealMeeting(_props: SceneProps) {
       <GlowDot state={light} renderOrder={8} />
       <GestureCue gesture="drag" size={300} at={() => ({ x: pet.pos.x + 190, y: pet.pos.y - 45 })} dir={toPartner} on={(phase === 'start' && firstInput) || phase === 'alt'} />
       <GestureCue gesture="hold" at={() => pet.pos} on={phase === 'meet'} />
+      {/* a new common light, built with the partner */}
+      <CommonLight a={() => pet.pos} b={() => partner.pos} />
       <Partner body={partner} size={192} state={PARTNER_OF[phase]} />
       <Pet body={pet} size={192} state={PET_OF[phase]} />
     </>

@@ -12,10 +12,10 @@ import { storyboardPlacement } from '../../narrative/compose'
 import { PARTNER_LINE, GRAPH_NODES, fractionAlong } from '../../graph/data'
 import { fitToRect, slicePolyline } from '../../narrative/trajectory'
 import { arcPathThrough, createEntityMover, type AffectMover } from '../../motion'
-import { setRelational } from '../../engine/relational'
+import { setAnxiety, setRelational } from '../../engine/relational'
 import { useSceneBeats } from '../../narrative/useBeat'
 import { sound } from '../../sound/engine'
-import { RelationalAura, GrabHalo, LiveAura, clamp01, dbgB, useGrab, useHintDelay, useIntents, useRewindState, useStageSync, useStepMachine, type Intent, type Timer } from '../kit'
+import { CommonLight, RelationalAura, GrabHalo, LiveAura, clamp01, dbgB, useGrab, useHintDelay, useIntents, useRewindState, useStageSync, useStepMachine, type Intent, type Timer } from '../kit'
 
 const meta = SCENE_META[1]
 
@@ -103,6 +103,8 @@ function Curiosity(_props: SceneProps) {
   const field = useField(world, { a: pet, b: other, strength: 0, softening: 90, maxForce: 500 })
 
   useEffect(() => {
+    // the heart: a flutter coming close, a jolt when it rushes in and the other recoils
+    setAnxiety(step === 'rushed' ? 0.6 : step === 'wary' ? 0.45 : step === 'near' || step === 'met' ? 0.3 : 0)
     const h = HOME[step]
     pet.target = { x: h.pet[0], y: h.pet[1] }
     other.target = { x: h.other[0], y: h.other[1] }
@@ -294,6 +296,7 @@ function Curiosity(_props: SceneProps) {
   return (
     <>
       <RelationalAura pet={() => pet.pos} other={() => other.pos} size={300} />
+      <CommonLight a={() => pet.pos} b={() => other.pos} />
       <LiveAura get={glow} color="#a9c7e8" renderOrder={4} />
       {/* no rope or string while following (owner: no lines inside the scenes); the Other's light itself leads */}
       <LiveAura get={comfort} color="#b9a7ff" renderOrder={3} />

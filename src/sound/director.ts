@@ -16,6 +16,7 @@ import { onNarrative } from '../narrative/events'
 import type { BeatId } from '../narrative/storyboard'
 import { useJourney, type JourneyStore } from '../state/store'
 import { sound } from './engine'
+import { anxiety, onHeartbeat } from '../engine/relational'
 
 export interface Beds {
   base: string | null
@@ -84,9 +85,11 @@ export const BEAT_CUE: Partial<Record<BeatId, string>> = {
 export function startSoundDirector(): () => void {
   const isTest = typeof location !== 'undefined' && new URLSearchParams(location.search).has('test')
   let beat: BeatId | null = null
+  let beds: ReturnType<typeof bedsFor> | null = null
   const apply = () => {
     const s = useJourney.getState()
     const b = bedsFor(s, s.phase === 'scene' ? beat : null)
+    beds = b
     sound.layer('base', b.base)
     sound.layer('scene', b.scene)
     sound.layer('extra', b.extra)
@@ -197,9 +200,18 @@ export function startSoundDirector(): () => void {
 
   if (isTest) (window as unknown as { __IT_SOUND?: unknown }).__IT_SOUND = { engine: sound, beds: () => sound.state }
 
+  // the anxious Pet's heart, heard on every beat (in step with the camera pulse), unless a heartbeat bed already plays
+  const unsubBeat = onHeartbeat(() => {
+    const a = anxiety.value
+    if (a < 0.35 || useJourney.getState().paused) return
+    if (beds && Object.values(beds).includes('heartbeat')) return
+    sound.cue('heartbeat', { gain: 0.35 + 0.65 * a, gap: 0.3 })
+  })
+
   return () => {
     unsubStore()
     unsubNarr()
+    unsubBeat()
     mo?.disconnect()
     window.removeEventListener('pointerdown', onDown, true)
     window.removeEventListener('pointerup', onUp, true)

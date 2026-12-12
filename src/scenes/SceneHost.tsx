@@ -3,6 +3,7 @@ import { Suspense, createElement, useEffect, useMemo } from 'react'
 import { PhysicsProvider } from '../physics'
 import { BackgroundLayer, type BackgroundSource } from '../engine/optics'
 import { fieldState, resetFieldState } from '../engine/field'
+import { setAnxiety } from '../engine/relational'
 import { LAZY_SCENES, readyScene } from './index'
 import motion from '../data/figma/motion.json'
 import { SCENE_META } from '../data/journey'
@@ -28,7 +29,10 @@ export function SceneHost({ id, epoch }: { id: number | null; epoch: number }) {
 
   useEffect(() => {
     if (meta) fieldState.emotion = LEVELS[meta.figmaScene] ?? 0.4
-    return resetFieldState
+    return () => {
+      resetFieldState()
+      setAnxiety(0)
+    }
   }, [meta])
 
   if (!Scene || !meta) return null

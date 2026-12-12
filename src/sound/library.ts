@@ -28,7 +28,7 @@ export const SOUNDS: SoundDef[] = [
   S('ui-hover', 'Hovering on buttons', 'Always present', 'cue', 0.18, 'Pointer over a button or a graph node'),
   S('ui-confirm', 'Confirm choices', 'Always present', 'cue', 0.4, 'A button pressed (Continue, Begin, a node)'),
   S('ui-text', 'Text appearing', 'Always present', 'cue', 0.14, 'A narrative line appears'),
-  S('heartbeat', 'Heartbeat', 'Always present', 'loop', 0.4, 'Darkness: while the light is gone'),
+  S('heartbeat', 'Heartbeat', 'Always present', 'loop', 0.4, 'Darkness: while the light is gone; and on every beat when the Pet is anxious (with the camera pulse)'),
 
   S('city', 'City ambient', '0 · Midnight fireworks', 'bed', 0.3, 'Landing page', true),
   S('cheering', 'Crowd cheering', '0 · Midnight fireworks', 'loop', 0.3, 'Not used yet: the prototype has no fireworks scene'),

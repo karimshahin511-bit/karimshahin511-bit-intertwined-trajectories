@@ -91,6 +91,24 @@ export const heartbeat: Heartbeat = { bpm: 60, amp: 0.15, phase: 0, pulse: 0, be
 /** Maximum camera zoom displacement from one beat (fraction of scale). Reduced motion sets it to 0. */
 export const CAMERA_PULSE = { max: 0.012 }
 
+/**
+ * Group review (2026-12-12): the scenes were too passive; where the Pet is anxious you feel its heart. Scenes set
+ * `anxiety.target` (0..1); the heart beats faster and harder, every beat pushes the camera in (up to ANXIETY_PULSE on top
+ * of CAMERA_PULSE) and the camera leans in (up to ANXIETY_LEAN). Reset between scenes; reduced motion keeps it still.
+ */
+export const anxiety = { target: 0, value: 0 }
+export const ANXIETY_PULSE = 0.055
+export const ANXIETY_LEAN = 0.07
+export function setAnxiety(v: number): void {
+  anxiety.target = Math.min(1, Math.max(0, v))
+}
+/** Camera zoom factor for the current heartbeat (1 = rest). */
+export function cameraBeat(reduced: boolean): number {
+  if (reduced) return 1
+  const a = anxiety.value
+  return (1 + ANXIETY_LEAN * a) * (1 + heartbeat.pulse * (CAMERA_PULSE.max + ANXIETY_PULSE * a))
+}
+
 type BeatListener = (beat: number, strength: number) => void
 const beatListeners = new Set<BeatListener>()
 /** Sound / haptics hook: called on every beat with its strength (0..1). */
@@ -112,7 +130,8 @@ export function stepRelational(dt: number): void {
     const a = 1 - Math.exp(-rate[k] * h)
     relational[k] += ((target[k] as number) - relational[k]) * a
   }
-  const I = Math.min(1, Math.max(0, relational.intensity))
+  anxiety.value += (anxiety.target - anxiety.value) * (1 - Math.exp(-1.5 * h))
+  const I = Math.min(1, Math.max(0, Math.max(relational.intensity, anxiety.value)))
   const bpmT = 50 + 70 * I
   heartbeat.bpm += (bpmT - heartbeat.bpm) * (1 - Math.exp(-0.8 * h))
   const ampT = 0.1 + 0.9 * I * I
