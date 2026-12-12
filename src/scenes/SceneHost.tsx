@@ -29,6 +29,9 @@ export function SceneHost({ id, epoch }: { id: number | null; epoch: number }) {
 
   useEffect(() => {
     if (meta) fieldState.emotion = LEVELS[meta.figmaScene] ?? 0.4
+    // group review (2026-12-12): every scene plays on a dark stage, the characters lead and the backdrop steps back
+    // (the scene's own effects ran first: a scene that asked for its own night keeps it)
+    if (fieldState.shadow === 0) fieldState.shadow = 0.8
     return () => {
       resetFieldState()
       setAnxiety(0)

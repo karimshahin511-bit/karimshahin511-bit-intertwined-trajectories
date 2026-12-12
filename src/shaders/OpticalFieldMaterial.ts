@@ -150,6 +150,10 @@ void main(){
     c += uMoodTint * (0.55 + uEnergy) * (0.5 + nearC);
     c += vec3(0.55, 0.62, 0.9) * dentGlow * 0.045;
     c = mix(c, vec3(l) * vec3(0.78, 0.95, 1.22), uRewind * 0.5);
+    // night (group review 2026-12-12): the backdrop steps back so the characters lead. Its dim wash sinks toward black,
+    // its bright lights stay but quieter; the characters' own light (added below) is untouched.
+    float lumN = dot(c, vec3(0.299, 0.587, 0.114));
+    c *= mix(1.0 - 0.92 * uShadow, 1.0 - 0.62 * uShadow, smoothstep(0.2, 0.7, lumN));
     col = c;
   }
 
@@ -188,9 +192,6 @@ void main(){
   }
   vec2 dpg = p - uPointer;
   col += vec3(0.55, 0.66, 1.0) * exp(-dot(dpg, dpg) / (2.0 * 130.0 * 130.0)) * uPointerStrength * 0.045 * uMotion;
-  // night: the dim wash sinks toward black, the bright lights stay
-  float lumN = dot(col, vec3(0.299, 0.587, 0.114));
-  col *= mix(1.0 - 0.9 * uShadow, 1.0, smoothstep(0.18, 0.62, lumN));
   col *= 1.0 - max(uDim, uOptics.y);
   gl_FragColor = vec4(col, uOpacity);
   #include <colorspace_fragment>
