@@ -43,7 +43,7 @@ export const CONTRIBUTIONS: Contribution[] = Object.entries(SCENE_LIGHT).flatMap
   const scene = Number(k)
   const base = { scene, kind: KIND[scene], from: scene - 1, to: scene, color: l.color, glow: l.glow }
   return [
-    { ...base, line: 'pet' as const, width: 1.9, opacity: 0.95 },
+    { ...base, line: 'pet' as const, width: 2.6, opacity: 1 },
     { ...base, line: 'partner' as const, width: 1.4, opacity: 0.6 },
   ]
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ARC_AMP, FEAR_SHAKE_AT, SCENE_VALENCE, arcFractions, arcOffset, shapeLine, travelAlong } from './affectLine'
+import { ARC_AMP, SCENE_VALENCE, arcFractions, arcOffset, shapeLine, travelAlong } from './affectLine'
 
 const samples = (n = 400) => Array.from({ length: n + 1 }, (_, i) => i / n)
 const line = Array.from({ length: 401 }, (_, i) => ({ x: 0, y: i * 5 })) // straight, 2000 units
@@ -26,15 +26,13 @@ describe('the lived stretches drawn as an emotional journey: one arc per episode
     expect(arcOffset(8, 0.5)).toBeGreaterThan(0)
   })
 
-  it('a happy arc is one smooth swell (no wave); a painful one shakes at its lowest point', () => {
-    const happy = samples().map((u) => arcOffset(3, u))
-    let turns = 0
-    for (let i = 2; i < happy.length; i++) if (Math.sign(happy[i] - happy[i - 1]) !== Math.sign(happy[i - 1] - happy[i - 2])) turns++
-    expect(turns).toBe(1)
-    const shaky = samples().filter((u) => u > FEAR_SHAKE_AT[0] && u < FEAR_SHAKE_AT[1])
-    const d = shaky.map((u) => arcOffset(5, u) - ARC_AMP * SCENE_VALENCE[5] * Math.sin(Math.PI * u) ** 1.2)
-    expect(d.some((v) => v > 1)).toBe(true)
-    expect(d.some((v) => v < -1)).toBe(true)
+  it('every arc is one smooth swell, nothing drawn on it (a clear path)', () => {
+    for (let sc = 1; sc <= 9; sc++) {
+      const arc = samples().map((u) => arcOffset(sc, u))
+      let turns = 0
+      for (let i = 2; i < arc.length; i++) if (Math.sign(arc[i] - arc[i - 1]) !== Math.sign(arc[i - 1] - arc[i - 2])) turns++
+      expect(turns).toBe(1)
+    }
   })
 
   it('shapeLine bends only inside the stretch, the rest of the line untouched', () => {

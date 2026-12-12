@@ -92,7 +92,7 @@ export function GraphScreen() {
     p.completed = completed
     p.nextScene = next
     p.locked = GRAPH_NODES.map((g) => g.scene).filter((sc) => nodeState(sc, completed, choice) === 'locked')
-    p.ghost = 0.13
+    p.ghost = 0.07 // the road not yet travelled stays faint: the lived path is the clear one
     // progressive reveal: the lines are drawn as far as the story has gone (chronological); the rest is a faint roadmap
     const done = completed.includes(9)
     // the trajectory GROWS to the new head: it starts from where the Pet stood before the scene just lived

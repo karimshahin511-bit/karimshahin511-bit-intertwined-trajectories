@@ -1,8 +1,7 @@
 /**
  * The lived stretches of the trajectories, drawn as an emotional journey: each episode is one arc that rises toward the
- * light or falls into the dark (SCENE_VALENCE), coloured by the light of its scene (GraphWorld). From Roberti, Turati &
- * Actis-Grosso (2024, PLOS ONE, Fig. 1/2) the painful arcs keep the shaking of the fear path, and the Pet travels each
- * stretch with the study's kinematics (fear with abrupt accelerations, happy smooth, neutral at constant speed). The
+ * light or falls into the dark (SCENE_VALENCE), coloured by the light of its scene (GraphWorld): one clear path. From
+ * Roberti, Turati & Actis-Grosso (2024, PLOS ONE, Fig. 2) the Pet travels each stretch with the study's kinematics (fear with abrupt accelerations, happy smooth, neutral at constant speed). The
  * original Figma trajectory is the base the arcs are drawn on, so every node stays where it is. The arcs do not move over
  * time. Pure maths; offsets in symbol units (the graph is drawn at 1.5x).
  */
@@ -16,33 +15,20 @@ export const SCENE_AFFECT: Record<number, LineAffect> = { 1: 'neutral', 2: 'happ
 /**
  * Group review (2026-12-12): the journey reads as an emotional chart. Every episode is ONE arc between its two nodes: the
  * happy ones rise toward the light side (+x, to the right on screen), the painful ones fall into the dark side (-x); the
- * height is how strongly it was felt. The anxious arcs keep the shaking of the fear path (Roberti et al., Fig. 1a) at their
- * lowest point. Symbol units (the graph is drawn at 1.5x); zero at both ends, so the nodes never move.
+ * height is how strongly it was felt. Symbol units (the graph is drawn at 1.5x); zero at both ends, so the nodes never move.
  */
 export const SCENE_VALENCE: Record<number, number> = { 1: 0.35, 2: 0.7, 3: 1, 4: -0.65, 5: -1, 6: -0.55, 7: 0.6, 8: 0.95, 9: 0.5 }
 export const ARC_AMP = 92
-export const FEAR_SHAKE = 7
-export const FEAR_SHAKES = 5
-/** Where the shaking sits within a painful arc (0..1). */
-export const FEAR_SHAKE_AT: [number, number] = [0.35, 0.7]
-
 const clamp01 = (u: number) => Math.min(1, Math.max(0, u))
 const smooth = (u: number) => u * u * (3 - 2 * u)
 
-/** Horizontal offset (symbol units, + = toward the light) of scene s's arc at position u (0..1) along its stretch. */
+/**
+ * Horizontal offset (symbol units, + = toward the light) of scene s's arc at position u (0..1) along its stretch. One
+ * smooth swell per episode, nothing else on it (group review 2026-12-12: a clear path).
+ */
 export function arcOffset(scene: number, u: number): number {
-  const x = clamp01(u)
   const v = SCENE_VALENCE[scene] ?? 0
-  let off = ARC_AMP * v * Math.sin(Math.PI * x) ** 1.2
-  if (v <= -0.6) {
-    // the anxious episodes (Uncertainty, Rejection) shake; Withdrawal's quiet sadness does not
-    const [s0, s1] = FEAR_SHAKE_AT
-    if (x > s0 && x < s1) {
-      const p = (x - s0) / (s1 - s0)
-      off += FEAR_SHAKE * Math.sin(p * Math.PI * 2 * FEAR_SHAKES) * Math.sin(Math.PI * p)
-    }
-  }
-  return off
+  return ARC_AMP * v * Math.sin(Math.PI * clamp01(u)) ** 1.2
 }
 
 export interface Stretch {
