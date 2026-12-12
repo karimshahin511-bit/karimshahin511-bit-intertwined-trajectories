@@ -26,3 +26,6 @@ test-results
 playwright-report
 *.tsbuildinfo
 .claude/worktrees/
+
+# Netlify local state
+.netlify
