@@ -5,7 +5,9 @@ import { getStage } from '../engine/metrics'
 import { figmaToWorld } from '../engine/stage'
 import type { Body } from '../physics/world'
 import { CharacterMotion, newOut, registerCharacter, unregisterCharacter, userIdleSeconds, watchUserActivity, type CharacterKind, type MotionFrame } from '../motion'
-import { input } from '../engine/input'
+import { input, subscribeGesture, subscribePointerMove } from '../engine/input'
+import { sound } from '../sound/engine'
+import { dbgB } from '../debug'
 import { heartbeat, relational } from '../engine/relational'
 import { heartbeatDeform, type HeartbeatDeform } from '../motion/affect/heartbeat'
 import { Contour, CONTOUR_LIMITS, proximityDeform } from '../motion/contour'
@@ -159,6 +161,57 @@ export function CharacterSprite(props: CharacterSpriteProps) {
   })
   const motionOut = useRef(newOut())
 
+  /**
+   * Touching the Pet (group review 2026-12-12: more gestures, the characters lead). Wherever it is:
+   *  - STROKE it (move back and forth over it, with the mouse or a finger): it glows and its eyes close, content;
+   *  - DOUBLE-TAP it: it hops with a burst of its own light.
+   * Pure response of the character (light, eyes, squash, a sound): it never changes what the scene does with the input.
+   */
+  const touchFx = useRef({ lastX: 0, dir: 0, flips: 0, flipAt: 0, joy: 0, burst: 0, lastDown: -1e9, bursts: 0, strokes: 0 })
+  useEffect(() => {
+    if ((props.kind ?? 'pet') !== 'pet') return
+    // stroking: back and forth over the Pet, three turns within a second, makes it content
+    const offMove = subscribePointerMove((x, y, t) => {
+      const T = touchFx.current
+      const ddx = x - T.lastX
+      T.lastX = x
+      if (useJourney.getState().paused) return
+      if (Math.hypot(x - pos.current.x, y - pos.current.y) > Math.max(70, p.current.size * 0.6) || Math.abs(ddx) < 2.5) return
+      const d = Math.sign(ddx)
+      if (T.dir !== 0 && d !== T.dir) {
+        T.flips = t - T.flipAt < 1000 ? T.flips + 1 : 1
+        T.flipAt = t
+        if (T.flips >= 3) {
+          if (T.joy < 0.2) {
+            T.strokes++
+            sound.cue('shimmer', { gap: 1.5, gain: 0.6 })
+          }
+          T.joy = Math.min(1, T.joy + 0.25)
+        }
+      }
+      T.dir = d
+    })
+    const offG = subscribeGesture((e) => {
+      if (e.type !== 'down' || useJourney.getState().paused) return
+      const r = Math.max(70, p.current.size * 0.55)
+      if (Math.hypot(e.x - pos.current.x, e.y - pos.current.y) > r) return
+      const now = e.t ?? performance.now()
+      const T = touchFx.current
+      if (now - T.lastDown < 380) {
+        T.burst = 1
+        T.bursts++
+        T.lastDown = -1e9
+        motion.impulse(0.9)
+        sound.cue('pop', { gap: 0.25 })
+      } else T.lastDown = now
+    })
+    return () => {
+      offMove()
+      offG()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.kind])
+
   useEffect(() => {
     watchUserActivity()
     const e = registerCharacter(props.kind ?? 'pet')
@@ -275,6 +328,14 @@ export function CharacterSprite(props: CharacterSpriteProps) {
     fr.flags.squash = cp.squash !== false
     fr.flags.autonomy = cp.autonomy !== false && !dr
     fr.squint = cp.squintRef ? cp.squintRef.current : (cp.squint ?? null)
+    // touched: content while stroked, a burst when double-tapped (both decay)
+    const T = touchFx.current
+    if ((cp.kind ?? 'pet') === 'pet' && dt > 0) {
+      T.joy = Math.max(0, T.joy - dt * 0.35)
+      T.burst = Math.max(0, T.burst - dt * 1.6)
+      if (T.joy > 0.25 && fr.squint == null) fr.squint = 1 - 0.55 * Math.min(1, T.joy * 1.5)
+      if (T.joy > 0.01 || T.burst > 0.01) dbgB('petTouch', { joy: T.joy, strokes: T.strokes, bursts: T.bursts })
+    }
     fr.syncBoost = cp.syncBoost ?? 0
     motion.blinkInterval = cp.look.blink
     const mo = motion.update(fr)
@@ -283,7 +344,7 @@ export function CharacterSprite(props: CharacterSpriteProps) {
     const hb = (cp.kind ?? 'pet') === 'pet' ? heartbeatDeform(heartbeat.pulse, relational.intensity, reduced, HB) : heartbeatDeform(0, 0, true, HB)
     const w = figmaToWorld(ps.x, ps.y, m)
     g.position.set(w.x + mo.ox, w.y - mo.oy, 0)
-    const lv = cp.light ? Math.max(0, cp.light()) : 1
+    const lv = (cp.light ? Math.max(0, cp.light()) : 1) * (1 + 0.7 * touchFx.current.joy + 1.2 * touchFx.current.burst)
     lit.current += (lv - lit.current) * (1 - Math.exp(-4 * dt))
     fieldLights.set(lightId, { x: w.x, y: w.y, s: lit.current * cp.look.energy * (cp.opacity ?? 1) * cp.look.opacity * hb.light * (cp.kind === 'pet' ? relational.individual : 1), color: cp.look.glow })
     // mutual illumination: each other light tints the facing side of this surface (inverse-square softened, bounded)

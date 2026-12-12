@@ -44,6 +44,14 @@ export interface GestureEvent {
 }
 type GestureFn = (e: GestureEvent) => void
 const gestureSubs = new Set<GestureFn>()
+/** Every pointer move, pressed or not (Figma px, browser time): for hover gestures such as stroking a character. */
+type MoveFn = (x: number, y: number, t: number) => void
+const moveSubs = new Set<MoveFn>()
+export function subscribePointerMove(fn: MoveFn): () => void {
+  moveSubs.add(fn)
+  return () => moveSubs.delete(fn)
+}
+
 export function subscribeGesture(fn: GestureFn): () => void {
   gestureSubs.add(fn)
   return () => gestureSubs.delete(fn)
@@ -187,6 +195,7 @@ export function attachPointer(el: HTMLElement): () => void {
       return
     }
     update(e, el)
+    moveSubs.forEach((f) => f(input.x, input.y, e.timeStamp))
     if (input.down) emit({ type: 'move', x: input.x, y: input.y, dx: input.dx, dy: input.dy, moved: Math.hypot(input.dx, input.dy) > MOVE_THRESHOLD, t: e.timeStamp })
   }
   const up = (e: PointerEvent) => {
