@@ -8,7 +8,8 @@ import { useJourney } from '../state/store'
 import { DUST, GRAPH_NODES, PARTNER_LINE, PET_LINE, nodeFraction, type Pt, type RegionName } from './data'
 import { GlowPoints } from './GlowPoints'
 import { graphView } from './view'
-import { MEETINGS } from './journeyPath'
+import { MEETINGS, PET_JOURNEY } from './journeyPath'
+import { SCENE_LIGHT } from '../narrative/graphContrib'
 import { dbgB } from '../debug'
 
 /** Where the old relationship's stretch of the partner line ends (the Withdrawal node): it fades on a new connection. */
@@ -90,6 +91,8 @@ const flip = (pts: Pt[]): Pt[] => pts.map((p) => ({ x: p.x, y: -p.y }))
  * form where they meet, drawn in symbol space and positioned by `graphView` (anchor + scale). Everything animates from
  * the mutable `params` ref so genesis / graph / reveal can drive it without re-rendering.
  */
+/** Haze lights per episode (the scene's own light behind its part of the path). */
+const WASH_PTS = 5
 /** Points of the player's own outline drawn at the Pet's head (every 7th vertex of the 56-point contour). */
 const SHAPE_PTS = 8
 
@@ -112,6 +115,12 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
   // the faint full-length roadmap (locked part) and the light each completed beat adds along the lines
   const ghostPet = useMemo(() => createTrajectoryLineMaterial({ color: '#8a9bbf', glow: '#6d7fa6' }), [])
   const ghostPartner = useMemo(() => createTrajectoryLineMaterial({ color: '#a58a6a', glow: '#8a6d4a' }), [])
+  // the soft, blurred light around each line (the look of the whole experience: light seen through a haze)
+  const petBloom = useMemo(() => createTrajectoryLineMaterial({ color: '#9cc3ff', glow: '#9cc3ff' }), [])
+  const partnerBloom = useMemo(() => createTrajectoryLineMaterial({ color: '#ffb35a', glow: '#ff9f3a' }), [])
+  // each episode is lit by its own scene's light: a soft haze behind its part of the path (the line keeps its colour)
+  const washes = useMemo(() => new GlowPoints(8 * WASH_PTS, 1), [])
+  const washAlpha = useRef<number[]>(Array.from({ length: 8 }, () => 0))
   const dust = useMemo(() => new GlowPoints(DUST.length, 0.5), [])
   const halos = useMemo(() => new GlowPoints(GRAPH_NODES.length + 2 + SHAPE_PTS, 1), [])
   const cores = useMemo(() => new GlowPoints(GRAPH_NODES.length + 2 + SHAPE_PTS, 0.18), [])
@@ -133,8 +142,11 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
       meetHalo.dispose()
       ghostPet.dispose()
       ghostPartner.dispose()
+      petBloom.dispose()
+      partnerBloom.dispose()
+      washes.dispose()
     },
-    [petGeo, partnerGeo, petMat, partnerMat, dust, halos, cores, meetHalo, ghostPet, ghostPartner],
+    [petGeo, partnerGeo, petMat, partnerMat, dust, halos, cores, meetHalo, ghostPet, ghostPartner, petBloom, partnerBloom, washes],
   )
 
   useFrame((_, dt) => {
@@ -159,13 +171,29 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
       m.uniforms.uCoreFrac.value = coreFrac
       m.uniforms.uOpacity.value = op * pr.lineOpacity * v.opacity
       m.uniforms.uTime.value = t
-      m.uniforms.uShimmer.value = reduced ? 0 : 0.5
-      m.uniforms.uHaloAmount.value = 0.55
+      m.uniforms.uShimmer.value = 0
+      m.uniforms.uHaloAmount.value = 0.7
+      // simple light (group review): a soft line, brightest at the head like a shooting star's trail, the older light dimmer
+      m.uniforms.uTail.value = 1
+      m.uniforms.uTailLen.value = 0.14
+      m.uniforms.uHeadGlow.value = 0.5
     }
     petMat.uniforms.uProgress.value = pr.petEnd
     petMat.uniforms.uStart.value = pr.petStart
     partnerMat.uniforms.uProgress.value = pr.partnerEnd
     partnerMat.uniforms.uStart.value = 0
+    for (const [m, src] of [[petBloom, petMat], [partnerBloom, partnerMat]] as const) {
+      const u = m.uniforms
+      u.uHalfWidth.value = half * 3
+      u.uCoreFrac.value = 0.02
+      u.uHaloAmount.value = 0.35
+      u.uOpacity.value = src.uniforms.uOpacity.value
+      u.uProgress.value = src.uniforms.uProgress.value
+      u.uStart.value = src.uniforms.uStart.value
+      u.uTail.value = 1
+      u.uTailLen.value = 0.14
+      u.uTime.value = t
+    }
     // Faculty review (2026-12-10): as the player opens to a new connection, the line of the old relationship (up to the
     // rejection) fades; the new one carries on from Recovery
     {
@@ -174,7 +202,24 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
       u.uFadeTo.value = OLD_RELATION_END
       u.uFadeK.value += ((newConn ? 0.82 : 0) - u.uFadeK.value) * (1 - Math.exp(-(reduced ? 20 : 0.8) * dt))
       dbgB('oldLineFade', { k: u.uFadeK.value })
+      partnerBloom.uniforms.uFadeTo.value = OLD_RELATION_END
+      partnerBloom.uniforms.uFadeK.value = u.uFadeK.value
     }
+    // the light of each lived episode, a haze behind its part of the path
+    for (let sc = 1; sc <= 8; sc++) {
+      const lived = pr.completed.includes(sc) && pr.growing !== sc ? 1 : 0
+      washAlpha.current[sc - 1] += (lived - washAlpha.current[sc - 1]) * (1 - Math.exp(-(reduced ? 20 : 1.4) * dt))
+      const al = washAlpha.current[sc - 1] * v.opacity * pr.lineOpacity
+      const i0 = PET_JOURNEY.nodeIdx[sc - 1]
+      const i1 = PET_JOURNEY.nodeIdx[sc]
+      const light = SCENE_LIGHT[sc]
+      for (let k = 0; k < WASH_PTS; k++) {
+        const q = PET_JOURNEY.pts[Math.round(i0 + ((k + 0.5) / WASH_PTS) * (i1 - i0))]
+        const br = reduced ? 1 : 1 + 0.08 * Math.sin(t * 0.7 + sc * 1.9 + k)
+        washes.set((sc - 1) * WASH_PTS + k, q.x, q.y, 140 * br, al * 0.07, light.glow)
+      }
+    }
+    washes.commit(px)
     // roadmap ghost (the lines not yet reached) and the contributions of completed beats
     for (const [m, op] of [[ghostPet, pr.ghost], [ghostPartner, pr.ghost * 0.8]] as const) {
       m.uniforms.uHalfWidth.value = half * 0.8
@@ -220,14 +265,14 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
     const oth = pr.other
     const b = pr.headBoost
     if (pet.pt) {
-      halos.set(hi, pet.pt.x, pet.pt.y, 44 * b, pet.opacity * 0.8 * v.opacity, useJourney.getState().petColor ?? '#bfd9ff')
+      halos.set(hi, pet.pt.x, pet.pt.y, 82 * b, pet.opacity * 0.7 * v.opacity, useJourney.getState().petColor ?? '#bfd9ff')
       cores.set(hi, pet.pt.x, pet.pt.y, 11, pet.opacity * v.opacity, '#ffffff')
     } else {
       halos.set(hi, 0, 0, 0, 0, '#fff')
       cores.set(hi, 0, 0, 0, 0, '#fff')
     }
     if (oth.pt) {
-      halos.set(hi + 1, oth.pt.x, oth.pt.y, 44 * b, oth.opacity * 0.85 * v.opacity, oth.color)
+      halos.set(hi + 1, oth.pt.x, oth.pt.y, 82 * b, oth.opacity * 0.75 * v.opacity, oth.color)
       cores.set(hi + 1, oth.pt.x, oth.pt.y, 11, oth.opacity * v.opacity, oth.core)
     } else {
       halos.set(hi + 1, 0, 0, 0, 0, '#fff')
@@ -267,6 +312,13 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
 
   return (
     <group ref={root}>
+      <primitive object={washes.points} renderOrder={2} />
+      <mesh geometry={partnerGeo} renderOrder={2} frustumCulled={false}>
+        <primitive object={partnerBloom} attach="material" />
+      </mesh>
+      <mesh geometry={petGeo} renderOrder={2} frustumCulled={false}>
+        <primitive object={petBloom} attach="material" />
+      </mesh>
       <primitive object={dust.points} renderOrder={3} />
       <primitive object={meetHalo.points} renderOrder={3} />
       <mesh geometry={partnerGeo} renderOrder={3} frustumCulled={false}>

@@ -89,9 +89,13 @@ export class RibbonGeometry extends THREE.BufferGeometry {
 const vert = /* glsl */ `
 attribute vec2 aCenter; attribute vec2 aNormal; attribute float aSide; attribute float aT; attribute float aW;
 uniform float uHalfWidth; uniform float uTaper;
+// a shooting star's trail (uTail 0..1): widest at the head, thinning behind it over uTailLen of the line
+uniform float uTail; uniform float uTailLen; uniform float uProgress;
 varying float vSide; varying float vT;
 void main(){
   float taper = mix(1.0, smoothstep(0.0, 0.12, aT) * 0.85 + 0.15, uTaper);
+  float tail = exp(-max(0.0, uProgress - aT) / max(1e-4, uTailLen));
+  taper *= mix(1.0, 0.6 + 0.7 * tail, uTail);
   vec2 p = aCenter + aNormal * aSide * uHalfWidth * taper * aW;
   vSide = aSide; vT = aT;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 0.0, 1.0);
@@ -109,6 +113,7 @@ uniform vec3 uColor; uniform vec3 uGlow; uniform float uOpacity; uniform float u
 uniform float uProgress; uniform float uStart; uniform float uTime; uniform float uShimmer; uniform float uHeadGlow;
 // the part of the line before uFadeTo fades by uFadeK (an old relationship fading as a new connection forms)
 uniform float uFadeTo; uniform float uFadeK;
+uniform float uTail; uniform float uTailLen; uniform float uGlint;
 void main(){
   float r = abs(vSide);
   float aa = 0.08;
@@ -120,8 +125,13 @@ void main(){
   float mask = endMask * startMask * fadeMask;
   float shimmer = 1.0 + uShimmer * 0.25 * sin(vT * 90.0 - uTime * 2.2);
   float head = uHeadGlow * exp(-pow((uProgress - vT) * 18.0, 2.0));
-  vec3 col = uColor * core * shimmer + uGlow * (halo + head * (1.0 - r));
-  float a = clamp(core + halo * 0.8 + head * 0.6, 0.0, 1.0) * mask * uOpacity;
+  // the trail of a shooting star: bright at the head, the older light dimmer (never gone: it is remembered), with
+  // small glints along it like stars
+  float tail = exp(-max(0.0, uProgress - vT) / max(1e-4, uTailLen));
+  float trail = mix(1.0, 0.62 + 0.38 * tail, uTail);
+  float glint = uGlint * pow(max(0.0, sin(vT * 517.0) * sin(vT * 293.0 + uTime * 0.9)), 40.0) * core;
+  vec3 col = (uColor * core * shimmer + uGlow * (halo + head * (1.0 - r))) * trail + vec3(1.0) * glint;
+  float a = clamp((core + halo * 0.8) * trail + head * 0.6 + glint, 0.0, 1.0) * mask * uOpacity;
   gl_FragColor = vec4(col * a, a);
   #include <colorspace_fragment>
 }
@@ -161,6 +171,9 @@ export function createTrajectoryLineMaterial(opts: TrajectoryOptions = {}) {
       uHeadGlow: { value: 0 },
       uFadeTo: { value: 0 },
       uFadeK: { value: 0 },
+      uTail: { value: 0 },
+      uTailLen: { value: 0.12 },
+      uGlint: { value: 0 },
     },
   })
 }
