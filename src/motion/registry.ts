@@ -72,3 +72,16 @@ export function breathNear(x: number, y: number, maxDist = 150): number | null {
   }
   return best
 }
+
+/** Distance (Figma px, rendered positions) from the visible Pet to the nearest visible Partner or Other; Infinity if none. */
+export function petToOtherDistance(): number {
+  let pet: StageEntry | null = null
+  for (const e of entries.values()) if (e.kind === 'pet' && e.presence >= 0.3) pet = e
+  if (!pet) return Infinity
+  let bd = Infinity
+  for (const e of entries.values()) {
+    if (e === pet || e.kind === 'pet' || e.presence < 0.3) continue
+    bd = Math.min(bd, Math.hypot(e.rx - pet.rx, e.ry - pet.ry))
+  }
+  return bd
+}

@@ -9,7 +9,8 @@ import { computeStage } from './stage'
 import { useStageMetrics } from './metrics'
 import { useJourney } from '../state/store'
 import { postFx } from './postfx'
-import { stepRelational, cameraBeat } from './relational'
+import { stepRelational, cameraBeat, setNearness, nearnessFromDistance } from './relational'
+import { petToOtherDistance } from '../motion/registry'
 import { OpticsPass } from './optics/transitions'
 
 /**
@@ -36,6 +37,8 @@ function StageRig() {
   // the persistent relational light + heartbeat advance once per frame; the heartbeat is the ONLY camera zoom pulse
   useFrame((_, dt) => {
     const j = useJourney.getState()
+    // the closer the Pet is to another light, the faster its heart (every scene)
+    setNearness(nearnessFromDistance(petToOtherDistance()))
     if (!j.paused) stepRelational(dt)
     if (camera instanceof THREE.OrthographicCamera) {
       const z = base.current * cameraBeat(j.settings.reducedMotion)

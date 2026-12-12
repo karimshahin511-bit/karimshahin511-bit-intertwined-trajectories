@@ -89,7 +89,7 @@ export interface Heartbeat {
 }
 export const heartbeat: Heartbeat = { bpm: 60, amp: 0.15, phase: 0, pulse: 0, beats: 0 }
 /** Maximum camera zoom displacement from one beat (fraction of scale). Reduced motion sets it to 0. */
-export const CAMERA_PULSE = { max: 0.012 }
+export const CAMERA_PULSE = { max: 0.022 }
 
 /**
  * Group review (2026-12-12): the scenes were too passive; where the Pet is anxious you feel its heart. Scenes set
@@ -102,11 +102,29 @@ export const ANXIETY_LEAN = 0.07
 export function setAnxiety(v: number): void {
   anxiety.target = Math.min(1, Math.max(0, v))
 }
+/**
+ * Group review (2026-12-12, second round): in EVERY scene, the closer the Pet comes to another light (the Other or the
+ * Partner), the faster its heart beats and the more the camera breathes in and out with it, so the heart rate is seen.
+ * The engine host measures the distance each frame (`setNearness`); 0 = far apart, 1 = touching.
+ */
+export const nearness = { target: 0, value: 0 }
+export const NEAR_PULSE = 0.045
+/** Pet-to-other distance (Figma px) at which the heart starts to quicken, and at which it races. */
+export const NEAR_FAR = 780
+export const NEAR_CLOSE = 300
+export function nearnessFromDistance(d: number): number {
+  const x = Math.min(1, Math.max(0, (NEAR_FAR - d) / (NEAR_FAR - NEAR_CLOSE)))
+  return x * x * (3 - 2 * x)
+}
+export function setNearness(v: number): void {
+  nearness.target = Math.min(1, Math.max(0, v))
+}
 /** Camera zoom factor for the current heartbeat (1 = rest). */
 export function cameraBeat(reduced: boolean): number {
   if (reduced) return 1
   const a = anxiety.value
-  return (1 + ANXIETY_LEAN * a) * (1 + heartbeat.pulse * (CAMERA_PULSE.max + ANXIETY_PULSE * a))
+  const n = nearness.value
+  return (1 + ANXIETY_LEAN * a) * (1 + heartbeat.pulse * (CAMERA_PULSE.max + ANXIETY_PULSE * a + NEAR_PULSE * n))
 }
 
 type BeatListener = (beat: number, strength: number) => void
@@ -131,10 +149,11 @@ export function stepRelational(dt: number): void {
     relational[k] += ((target[k] as number) - relational[k]) * a
   }
   anxiety.value += (anxiety.target - anxiety.value) * (1 - Math.exp(-1.5 * h))
-  const I = Math.min(1, Math.max(0, Math.max(relational.intensity, anxiety.value)))
+  nearness.value += (nearness.target - nearness.value) * (1 - Math.exp(-2 * h))
+  const I = Math.min(1, Math.max(0, Math.max(relational.intensity, anxiety.value, 0.9 * nearness.value)))
   const bpmT = 50 + 70 * I
   heartbeat.bpm += (bpmT - heartbeat.bpm) * (1 - Math.exp(-0.8 * h))
-  const ampT = 0.1 + 0.9 * I * I
+  const ampT = 0.25 + 0.75 * I * I
   heartbeat.amp += (ampT - heartbeat.amp) * (1 - Math.exp(-1.2 * h))
   heartbeat.phase += (heartbeat.bpm / 60) * h
   if (heartbeat.phase >= 1) {
