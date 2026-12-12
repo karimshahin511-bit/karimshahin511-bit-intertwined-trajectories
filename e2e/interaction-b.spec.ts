@@ -1,6 +1,19 @@
 import { expect, test, type Page } from '@playwright/test'
 import { beatEntered, enterUnlocked } from './roadmap'
 
+/** Stroke gently back and forth over the meeting point until `done` resolves (at most 40 back-and-forths). */
+async function strokeUntil(page: Page, x: number, y: number, done: () => Promise<unknown>): Promise<void> {
+  let finished = false
+  const watcher = done().then(() => {
+    finished = true
+  })
+  for (let i = 0; i < 40 && !finished; i++) {
+    await page.mouse.move(x + 90, y, { steps: 3 })
+    await page.mouse.move(x - 90, y, { steps: 3 })
+  }
+  await watcher
+}
+
 /**
  * Interaction pass B: the activities layered on genesis and scenes 5-10. Each scene publishes what it simulates
  * on window.__IT_B (`?test` builds only), so the physical behaviour is asserted directly, by pointer and keyboard.
@@ -34,7 +47,7 @@ async function gotoScene(page: Page, id: number, firstLine: string) {
       if (c && c.className.includes('curtain--on')) (window as unknown as { __curtainOnAt: number }).__curtainOnAt = performance.now()
     }, 40)
   })
-  await page.goto('/?test')
+  await page.goto('/?test&manual')
   await page.getByTestId('begin').click()
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('graph-ui')).toBeVisible()
@@ -47,7 +60,7 @@ async function gotoScene(page: Page, id: number, firstLine: string) {
 }
 
 async function genesisTo0c(page: Page) {
-  await page.goto('/?test')
+  await page.goto('/?test&manual')
   await page.getByTestId('begin').click()
   // the old wake / thread steps are no longer on the default path: jump to them explicitly
   await page.waitForFunction(() => (window as unknown as { __IT_GO?: unknown }).__IT_GO)
@@ -188,7 +201,7 @@ test.describe('interaction B: genesis and scenes 5-10', () => {
     expect(errors, errors.join('\n')).toEqual([])
   })
 
-  test('07 Real meeting: the Partner follows your height, sustained nearness warms the light, then hold to meet', async ({ page }) => {
+  test('07 Real meeting: the Partner follows your height, sustained nearness warms the light, then stroke them to meet', async ({ page }) => {
     const errors = watchErrors(page)
     await gotoScene(page, 7, 'A warm light, already turning toward you.')
     const rest = await B(page, 'meeting')
@@ -204,9 +217,12 @@ test.describe('interaction B: genesis and scenes 5-10', () => {
     await page.mouse.move(640, 395, { steps: 6 })
     await page.mouse.up()
     await waitNarrative(page, 'There you are.', 30_000)
-    await page.mouse.move(616, 391)
+    await page.mouse.move(700, 391)
     await page.mouse.down()
-    await waitNarrative(page, 'Real. Two lights in the same room.', 20_000)
+    // a press held still is not the gesture: nothing fills
+    await page.waitForTimeout(1_200)
+    expect((await B(page, 'meeting')).stroke).toBe(0)
+    await strokeUntil(page, 700, 391, () => waitNarrative(page, 'Real. Two lights in the same room.', 20_000))
     await page.mouse.up()
     await expect.poll(async () => (await dbg(page)).settled, { timeout: 5_000 }).toBe(true)
     await expect(page.getByTestId('continue')).toBeVisible({ timeout: 30_000 })

@@ -27,6 +27,8 @@ const PA0 = { x: 1296, y: 246 }
 const PA1 = { x: 846, y: 363 }
 const PA_WAIT = { x: 792, y: 294 } // alt: the Partner waits, unhurried, drifting a little closer
 const HOLD_SECONDS = 2
+/** Pointer path (Figma px) of gentle strokes over the pair that fills the meeting, like HOLD_SECONDS of a held key. */
+const STROKE_PX = 1100
 const HIT = 135
 
 const petPath = (u: number) => ({ x: PET0.x + (PET1.x - PET0.x) * u, y: PET0.y + (PET1.y - PET0.y) * u + 37 * Math.sin(Math.PI * u) })
@@ -35,7 +37,7 @@ const projectU = (x: number) => clamp01((x - PET0.x) / (PET1.x - PET0.x))
 
 /**
  * Scene 7 · Real meeting. Drag the Pet (or press Right / Enter) toward the amber Partner: they move too.
- * They meet halfway; then press and hold the Pet (pointer or Space) for 2 s and their light answers.
+ * They meet halfway; then stroke the two gently back and forth (pointer), or hold Space for 2 s, and their light answers.
  * Hesitating for 6 s makes the Partner wait nearby, and after 7 s more they meet anyway.
  *
  * Interaction layer: mutual magnetism. The Partner also follows the Pet's height, a visible field between the two
@@ -76,9 +78,9 @@ function RealMeeting(_props: SceneProps) {
   const pull = useField(world, { a: pet, b: partner, strength: 0, softening: 80, maxForce: 500 })
 
   const light = useRef<QuadState>({ x: 720, y: 377, w: 60, h: 60, opacity: 0 })
-  const s = useRef({ goal: 0, holding: false, hold: 0, idle: 0, level: 0, grabbed: false, prox: 0, near: 0, t: 0 })
+  const s = useRef({ goal: 0, holding: false, hold: 0, idle: 0, level: 0, grabbed: false, prox: 0, near: 0, t: 0, stroking: false, sx: 0, sy: 0, gain: 0, since: -1e9 })
 
-  useRewindRef('s', s, { omit: ['grabbed', 'holding'] })
+  useRewindRef('s', s, { omit: ['grabbed', 'holding', 'stroking', 'gain'] })
   useRewindRef('light', light)
   useRewindState(
     'phase',
@@ -131,10 +133,30 @@ function RealMeeting(_props: SceneProps) {
     const release = () => {
       s.current.holding = false
     }
+    // pointer: at the meeting point the two are STROKED, gently, back and forth (a press held still does nothing)
+    const overPair = (x: number, y: number) =>
+      Math.hypot(x - pet.pos.x, y - pet.pos.y) <= HIT ||
+      Math.hypot(x - partner.pos.x, y - partner.pos.y) <= HIT ||
+      Math.hypot(x - (pet.pos.x + partner.pos.x) / 2, y - (pet.pos.y + partner.pos.y) / 2) <= HIT
     const offG = subscribeGesture((e) => {
+      const st = s.current
+      const p = phaseRef.current
       if (e.type === 'down') {
-        if (Math.hypot(e.x - pet.pos.x, e.y - pet.pos.y) <= HIT) press()
-      } else if (e.type === 'up') release()
+        st.stroking = (p === 'meet' || p === 'hold') && overPair(e.x, e.y) && !apiRef.current.paused
+        st.sx = e.x
+        st.sy = e.y
+      } else if (e.type === 'move' && st.stroking) {
+        const step = Math.hypot(e.x - st.sx, e.y - st.sy)
+        st.sx = e.x
+        st.sy = e.y
+        if (step > 0.5 && step < 140 && overPair(e.x, e.y)) {
+          st.gain += (step / STROKE_PX) * HOLD_SECONDS
+          st.since = e.t ?? performance.now()
+        }
+      } else if (e.type === 'up') {
+        st.stroking = false
+        release()
+      }
     })
     const offK = subscribeKeys((e) => {
       if (e.type === 'down') {
@@ -188,11 +210,14 @@ function RealMeeting(_props: SceneProps) {
 
     // hold at the meeting point
     if (p === 'meet' || p === 'hold') {
-      if (st.holding) {
-        st.hold = Math.min(HOLD_SECONDS, st.hold + dt)
+      if (st.holding || st.gain > 0) {
+        st.hold = Math.min(HOLD_SECONDS, st.hold + (st.holding ? dt : 0) + st.gain)
+        st.gain = 0
         if (p === 'meet' && st.hold > 0.05) setPhase('hold')
       } else {
-        st.hold = Math.max(0, st.hold - dt * 1.4)
+        // stopping the strokes lets the warmth ebb, but only after a real pause (wall clock: a slow frame is not a pause)
+        const idle = (performance.now() - st.since) / 1000 - 1.2
+        if (idle > 0) st.hold = Math.max(0, st.hold - Math.min(dt, idle) * 0.8)
         if (p === 'hold' && st.hold <= 0) setPhase('meet')
       }
       if (st.hold >= HOLD_SECONDS) setPhase('consequence')
@@ -225,18 +250,18 @@ function RealMeeting(_props: SceneProps) {
     L.w = L.h = 60 + 150 * lv
     L.opacity = damp(L.opacity, lv * 0.9, 4, dt)
     fieldState.energy = damp(fieldState.energy, 0.25 + 0.4 * closeness + 0.3 * hp + 0.2 * st.prox, 2, dt)
-    dbgB('meeting', { near: st.near, prox: st.prox, dist, light: L.opacity, partnerY: partner.pos.y, petY: pet.pos.y })
+    dbgB('meeting', { stroke: hp, near: st.near, prox: st.prox, dist, light: L.opacity, partnerY: partner.pos.y, petY: pet.pos.y })
   })
 
 
   const firstInput = useFirstInputPending()
-  // drag the Pet toward the Partner (up and to the right), then hold it once they meet
+  // drag the Pet toward the Partner (up and to the right), then stroke the two once they meet (Space: hold)
   const toPartner = { x: PA1.x - PET0.x, y: PA1.y - PET0.y }
   return (
     <>
       <GlowDot state={light} renderOrder={8} />
       <GestureCue gesture="drag" size={300} at={() => ({ x: pet.pos.x + 190, y: pet.pos.y - 45 })} dir={toPartner} on={(phase === 'start' && firstInput) || phase === 'alt'} />
-      <GestureCue gesture="hold" at={() => pet.pos} on={phase === 'meet'} />
+      <GestureCue gesture="stroke" size={300} at={() => ({ x: (pet.pos.x + partner.pos.x) / 2, y: (pet.pos.y + partner.pos.y) / 2 })} on={phase === 'meet'} />
       {/* a new common light, built with the partner */}
       <CommonLight a={() => pet.pos} b={() => partner.pos} />
       <Partner body={partner} size={192} state={PARTNER_OF[phase]} />
