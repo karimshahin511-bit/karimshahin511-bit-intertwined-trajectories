@@ -34,7 +34,7 @@ export interface JourneyState extends NavSnapshot {
   paused: boolean
   settingsOpen: boolean
   /** An information page over the experience (Figma 'About the group', 'Process'); the experience pauses under it. */
-  page: 'about' | 'process' | null
+  page: 'about' | null
   /** Whether the experience was already paused when the page opened (restored on close). */
   pageWasPaused: boolean
   settings: Settings
@@ -80,7 +80,7 @@ export interface JourneyActions {
   setPaused(p: boolean): void
   togglePause(): void
   setSettingsOpen(o: boolean): void
-  openPage(p: 'about' | 'process' | null): void
+  openPage(p: 'about' | null): void
   setSetting<K extends keyof Settings>(k: K, v: Settings[K]): void
   /** Undo the last navigation (history pop). */
   back(): void

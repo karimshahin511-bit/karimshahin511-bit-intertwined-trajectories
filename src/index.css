@@ -810,47 +810,33 @@ button {
   font: 400 16px/24px var(--font);
   color: rgba(255, 255, 255, 0.82);
 }
-.info-cards {
+.team-bubbles {
   list-style: none;
-  margin: 0 0 40px;
+  margin: 0 0 36px;
   padding: 0;
-  display: grid;
-  gap: 22px;
-}
-.info-cards--team { grid-template-columns: repeat(auto-fill, minmax(220px, 240px)); }
-.info-cards--process { grid-template-columns: repeat(auto-fill, minmax(260px, 310px)); }
-.info-card {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 22px 0;
-  font: 600 14px/20px var(--font);
-  color: var(--white);
+  flex-wrap: wrap;
+  gap: 28px 36px;
 }
-.info-card__avatar {
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(225, 236, 255, 0.55), rgba(169, 199, 232, 0.12) 70%, rgba(169, 199, 232, 0));
-  margin-bottom: 8px;
+.team-bubble { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 104px; }
+.team-bubble__pet {
+  width: 96px;
+  height: 96px;
+  overflow: visible;
+  animation: team-float 6s ease-in-out var(--delay, 0s) infinite;
 }
-.info-card__muted { font: 400 16px/22px var(--font); color: rgba(255, 255, 255, 0.55); }
-.info-card--slot {
-  min-height: 200px;
-  justify-content: space-between;
+.team-bubble__name { font: 400 14px/19px var(--font); color: rgba(255, 255, 255, 0.85); text-align: center; }
+@keyframes team-float {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-6px) scale(1.04); }
 }
-.info-card--slot.is-filled { justify-content: flex-start; }
-.info-card__list {
-  margin: 0;
-  padding-left: 18px;
-  font: 400 13px/19px var(--font);
-  color: rgba(255, 255, 255, 0.75);
-}
-.info-card__list li + li { margin-top: 6px; }
-.info-page__credit { margin: 0 0 40px; font: 400 16px/24px var(--font); color: rgba(255, 255, 255, 0.55); }
+@media (prefers-reduced-motion: reduce) { .team-bubble__pet { animation: none; } }
+.info-page__credit { margin: 0 0 40px; font: 400 13px/20px var(--font); color: rgba(255, 255, 255, 0.5); }
 @media (max-width: 640px) {
   .nav-long { display: none; }
-  .info-cards--team, .info-cards--process { grid-template-columns: 1fr; }
+  .team-bubbles { gap: 24px 8px; justify-content: space-between; }
+  .team-bubble { width: 100px; }
+  .team-bubble__pet { width: 80px; height: 80px; }
 }
 
 /* sound board (?soundboard): a test page, words of light like the rest */

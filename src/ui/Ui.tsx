@@ -48,15 +48,14 @@ function useHotkeys() {
 }
 
 function Header({ graph, onPage }: { graph?: boolean; onPage?: boolean }) {
-  const exit = useJourney((s) => s.exitToLanding)
   const enterGraph = useJourney((s) => s.enterGraph)
   const openPage = useJourney((s) => s.openPage)
   const page = useJourney((s) => s.page)
-  const here = page ?? (graph ? 'graph' : 'experience')
+  const here = page ?? (graph ? 'graph' : null)
   if (page && !onPage) return null // the open page carries the header
   const item = (key: string, label: React.ReactNode, go: () => void) =>
     here === key ? (
-      <span className="nav-here" aria-current="page" data-testid={`nav-${key}`}>{label}</span>
+      <span className="nav-here" aria-current="page" data-testid={`nav-${key}`}><span>{label}</span></span>
     ) : (
       <button type="button" onClick={go} data-testid={`nav-${key}`}>{label}</button>
     )
@@ -64,38 +63,28 @@ function Header({ graph, onPage }: { graph?: boolean; onPage?: boolean }) {
     <header className="header">
       <p className="brand">Intertwined Trajectories</p>
       <nav className="nav" aria-label="Primary">
-        {item('experience', 'Experience', () => (page ? openPage(null) : exit()))}
         {item('graph', 'Graph', () => {
           openPage(null)
           if (!graph) enterGraph()
         })}
         {item('about', <>About<span className="nav-long"> the group</span></>, () => openPage('about'))}
-        {item('process', 'Process', () => openPage('process'))}
       </nav>
     </header>
   )
 }
 
-/** Research behind the motion and the story (the four papers of the project's Visual Research Atlas). */
-const RESEARCH = [
-  'Heider & Simmel (1944): a story made of moving shapes',
-  'Ratajska, Brown & Chabris (2020): social narratives from geometric animations',
-  'Marañes, Gutierrez & Serrano (2024): immersion and attention',
-  'Roberti, Turati & Actis-Grosso (2024): emotion encoded in a movement path',
-]
-const PROCESS_SLOTS: Array<{ title: string; body?: string[] }> = [
-  { title: 'Storyboard' },
-  { title: 'Team sketches' },
-  { title: 'Research', body: RESEARCH },
-  { title: 'UX principles (Headspace · Brilliant — dynamics only)' },
-  { title: 'Character library (Pet · Partner)' },
-  { title: 'Trajectory studies' },
-  { title: 'Roadmap and deadlines' },
-  { title: 'Third-party reference credits' },
+/** The group, each member as their own Pet: one of the story's six original Pet drawings each. */
+const TEAM: Array<{ name: string; surname: string; pet: string }> = [
+  { name: 'Hubert', surname: 'Marciniszyn', pet: 'excited' },
+  { name: 'Gabriele', surname: 'Milesi', pet: 'neutral' },
+  { name: 'Karim', surname: 'Shahin', pet: 'withdrawn' },
+  { name: 'Yani', surname: 'Wu', pet: 'curious' },
+  { name: 'Tokzhan', surname: 'Yessenova', pet: 'connected' },
+  { name: 'Danna', surname: 'Zhang', pet: 'uncertain' },
 ]
 
-/** Figma "D / About the group" and "D / Process": information pages over the experience, placeholders until supplied. */
-function InfoPage({ page }: { page: 'about' | 'process' }) {
+/** About the group: a short note, the members as bubbles of light, and a small credit line. */
+function InfoPage() {
   const openPage = useJourney((s) => s.openPage)
   const phase = useJourney((s) => s.phase)
   const begin = useJourney((s) => s.begin)
@@ -105,48 +94,27 @@ function InfoPage({ page }: { page: 'about' | 'process' }) {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && openPage(null)
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [page, openPage])
+  }, [openPage])
   const start = () => {
     openPage(null)
     if (phase === 'landing') begin()
   }
   return (
-    <div className="info-page" role="dialog" aria-modal="true" aria-labelledby="info-title" data-testid={`page-${page}`}>
+    <div className="info-page" role="dialog" aria-modal="true" aria-labelledby="info-title" data-testid="page-about">
       <Header onPage />
       <a className="skip-link" href="#info-title" onClick={(e) => (e.preventDefault(), heading.current?.focus())}>Skip to content</a>
       <main className="info-page__main">
-        <h1 id="info-title" ref={heading} tabIndex={-1}>{page === 'about' ? 'About the group' : 'Process'}</h1>
-        {page === 'about' ? (
-          <>
-            <p className="info-page__lead">Team, roles per Roadmap work area and course credit. Placeholder content until supplied by the team.</p>
-            <ul className="info-cards info-cards--team">
-              {[1, 2, 3, 4, 5].map((i) => (
-                <li key={i} className="info-card">
-                  <span className="info-card__avatar" aria-hidden="true" />
-                  <strong>Member {i} — name</strong>
-                  <span className="info-card__muted">Roadmap work area {i} — role</span>
-                </li>
-              ))}
-            </ul>
-            <p className="info-page__credit">Course · institution · year — credit placeholder</p>
-          </>
-        ) : (
-          <>
-            <p className="info-page__lead">How the experience was made. Each slot is a placeholder for a Roadmap deliverable.</p>
-            <ul className="info-cards info-cards--process">
-              {PROCESS_SLOTS.map((slot) => (
-                <li key={slot.title} className={`info-card info-card--slot${slot.body ? ' is-filled' : ''}`}>
-                  <strong>{slot.title}</strong>
-                  {slot.body ? (
-                    <ul className="info-card__list">{slot.body.map((b) => <li key={b}>{b}</li>)}</ul>
-                  ) : (
-                    <span className="info-card__muted">placeholder</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+        <h1 id="info-title" ref={heading} tabIndex={-1}>About the group</h1>
+        <p className="info-page__lead">An interactive story of two lights finding each other, told through movement.</p>
+        <ul className="team-bubbles" aria-label="The group">
+          {TEAM.map((m, i) => (
+            <li key={m.name} className="team-bubble" style={{ '--delay': `${-i * 1.3}s` } as React.CSSProperties}>
+              <img className="team-bubble__pet" src={`/assets/characters/pet-${m.pet}.svg`} alt="" aria-hidden="true" />
+              <span className="team-bubble__name">{m.name}<br />{m.surname}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="info-page__credit">Made by {TEAM.map((m) => `${m.name} ${m.surname}`).join(', ').replace(/, (?=[^,]*$)/, ' and ')} · 2026</p>
         <Button kind="primary" onClick={start} data-testid="page-begin">{phase === 'landing' ? 'Begin the experience' : 'Back to the experience'}</Button>
       </main>
     </div>
@@ -538,7 +506,7 @@ export function Ui() {
       {phase === 'scene' && <SceneUi />}
       {phase === 'reveal' && <RevealUi />}
       {(phase === 'scene' || phase === 'genesis' || phase === 'landing' || phase === 'reveal') && <GestureCaption />}
-      {page && <InfoPage page={page} />}
+      {page && <InfoPage />}
       {overlay.kind === 'settings' ? <SettingsOverlay closing={overlay.closing} /> : overlay.kind === 'pause' ? <PauseOverlay closing={overlay.closing} /> : null}
     </div>
   )
