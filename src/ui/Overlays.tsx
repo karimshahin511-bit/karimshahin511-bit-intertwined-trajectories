@@ -92,7 +92,7 @@ export function SettingsOverlay({ closing }: { closing?: boolean }) {
       </Button>
       <div style={{ marginTop: 8 }}>
         {row('sound', 'Sound', '')}
-        {row('idleAdvance', 'Idle advance', settings.idleAdvance ? '. Continues on its own when you pause.' : '. Continue appears when you pause.')}
+        {row('idleAdvance', 'Auto continue', settings.idleAdvance ? '. The story moves on by itself: scene, graph, next scene.' : '. Press Continue to move on.')}
         {row('graphLabels', 'Graph labels', '')}
         <p className="keys">Keys — N continue · R again · G graph · Z hold to rewind · Esc pause</p>
       </div>

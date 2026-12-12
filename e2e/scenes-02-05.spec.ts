@@ -14,7 +14,7 @@ async function enter(page: Page, id: number, errors: string[]) {
     if (m.type() === 'error') errors.push(m.text())
   })
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
-  await page.goto('/?test')
+  await page.goto('/?test&manual')
   await page.getByTestId('begin').click()
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('graph-ui')).toBeVisible()

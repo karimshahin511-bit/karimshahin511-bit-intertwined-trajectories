@@ -113,6 +113,24 @@ Rules: animate transform and opacity only; transitions can be interrupted; press
 
 The Pet moves with these motions; the Partner stays steady. Where their levels meet, a light forms.
 
+### Heartbeat (`src/engine/relational.ts`)
+
+The camera breathes in and out with the Pet's heart in every scene; it is the only zoom pulse.
+
+| Token | Value |
+|---|---|
+| Rest | 50 bpm, a small pulse (`CAMERA_PULSE` 0.022) |
+| Nearness | the Pet within 780 px of another light starts to quicken it; at 300 px it races (up to ~113 bpm) |
+| Near pulse | up to +0.045 zoom per beat (`NEAR_PULSE`) |
+| Anxiety | scenes add up to +0.055 per beat and a 7% lean in |
+
+Reduce motion keeps the camera still.
+
+### Flow
+
+Auto continue (on by default, in Settings): a finished scene waits 4 s, goes to the graph, the line is drawn
+(about 5 s), and the next scene opens by itself. Touching, scrolling or a key on the graph stops it there.
+
 ## 7. Components
 
 | Component | Look | Where |
@@ -122,7 +140,7 @@ The Pet moves with these motions; the Partner stays steady. Where their levels m
 | Button, ghost | white 50%, regular weight | |
 | Menu | brand left; Graph; About the group as a quiet link | `Header` in `src/ui/Ui.tsx` |
 | Current page in the menu | label, not a button, glowing | `.nav-here` |
-| Gesture cue | a pale light that performs the gesture (a drag travels, a tap opens a ring, a hold swells) | `src/ui/Ghost.tsx` |
+| Gesture cue | a pale light that performs the gesture (a drag travels, a tap opens a ring, a hold swells, a stroke sweeps side to side), one word under it | `src/characters/GestureCue.tsx` |
 | Hold progress | the light fills while you hold | scenes |
 | Narrative line | one short sentence, lower left | `src/ui/Narrative.tsx` |
 | About the group | each member as one of the six Pet drawings, a small credit line | `InfoPage` in `src/ui/Ui.tsx` |
@@ -136,8 +154,20 @@ The Pet moves with these motions; the Partner stays steady. Where their levels m
 
 ## 9. Gestures
 
-Tap, hold, drag, stroke (stroking the Pet makes it glow), double-tap (makes it hop). They work the same with mouse,
-touch and pen. Keyboard: Enter or Space acts, Escape pauses or closes, G Graph, N next, R again.
+Tap, keep tapping, hold, drag, flick, circle, stroke. They work the same with mouse, touch and pen.
+Keyboard: Enter or Space acts, Escape pauses or closes, G Graph, N next, R again.
+
+| Scene | Main gesture |
+|---|---|
+| Prologue | tap, drag |
+| Curiosity | drag (gently; rushing makes the other wary) |
+| Connection | tap, hold, drag |
+| Uncertainty | tap, flick |
+| Rejection | keep tapping, hold, drag |
+| Withdrawal | hold, circle |
+| Real meeting | drag to meet, then **stroke** the two back and forth (a still press does nothing; keyboard: hold Space) |
+| Shared moments | tap in rhythm, draw |
+| Ending | drag (scrub) |
 
 ## 10. The Graph
 

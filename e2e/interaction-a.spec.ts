@@ -34,7 +34,7 @@ function watch(page: Page, errors: string[]) {
 
 async function toGraph(page: Page, errors: string[]) {
   watch(page, errors)
-  await page.goto('/?test')
+  await page.goto('/?test&manual')
   await page.getByTestId('begin').click()
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('graph-ui')).toBeVisible()

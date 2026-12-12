@@ -11,7 +11,7 @@ const until = (page: Page, key: string, pred: (v: any) => boolean, timeout = 15_
 const step = (page: Page) => expect.poll(async () => (await dbg(page)).genesisStep, { timeout: 30_000, intervals: [250] })
 
 async function toFlight(page: Page) {
-  await page.goto('/?test')
+  await page.goto('/?test&manual')
   await page.getByTestId('begin').click()
   await step(page).toBe('0d') // Begin opens directly on the cinematic flight
 }
@@ -118,7 +118,7 @@ test('a fast double press never skips the flight or the shape step', async ({ pa
 })
 
 test('crowd: holding slows time to ~0.07, the crowd is dense and the Pet leans in; release springs back', async ({ page }) => {
-  await page.goto('/?test')
+  await page.goto('/?test&manual')
   await page.getByTestId('begin').click()
   await page.evaluate(() => (window as unknown as { __IT_GO: { genesis(id: string): void } }).__IT_GO.genesis('crowd'))
   await until(page, 'story', (s) => s.step === 'crowd' && s.crowdOn >= 20, 10_000)

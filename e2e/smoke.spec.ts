@@ -11,7 +11,7 @@ test('landing -> genesis -> skip intro -> graph -> scene 2 -> back to graph', as
   })
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
 
-  await page.goto('/?test')
+  await page.goto('/?test&manual')
   await expect(page.getByTestId('canvas')).toBeVisible()
   await expect(page.locator('canvas')).toHaveCount(1)
   await expect(page.getByTestId('begin')).toBeVisible()
@@ -62,7 +62,7 @@ test('landing -> genesis -> skip intro -> graph -> scene 2 -> back to graph', as
 })
 
 test('genesis plays through by touch and drag, then reaches the graph', async ({ page }) => {
-  await page.goto('/?test')
+  await page.goto('/?test&manual')
   await page.getByTestId('begin').click()
   // the old wake / thread steps are no longer on the default path: jump to them explicitly
   await page.waitForFunction(() => (window as unknown as { __IT_GO?: unknown }).__IT_GO)
@@ -90,7 +90,7 @@ test('genesis plays through by touch and drag, then reaches the graph', async ({
 })
 
 test('keyboard: graph arrow navigation, N continues, G returns, reduce motion setting', async ({ page }) => {
-  await page.goto('/?test')
+  await page.goto('/?test&manual')
   await page.getByTestId('begin').click()
   await page.keyboard.press('Escape') // skip intro
   await expect(page.getByTestId('graph-ui')).toBeVisible()
@@ -116,9 +116,52 @@ test('keyboard: graph arrow navigation, N continues, G returns, reduce motion se
 test('mobile viewport renders without overflow', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })
   const page = await ctx.newPage()
-  await page.goto('/?test')
+  await page.goto('/?test&manual')
   await expect(page.getByTestId('begin')).toBeVisible()
   const sw = await page.evaluate(() => document.documentElement.scrollWidth)
   expect(sw).toBeLessThanOrEqual(390)
   await ctx.close()
+})
+
+test('auto continue (default): a settled scene moves to the graph, the line is drawn, the next scene opens with no press', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
+  await page.goto('/?test')
+  await page.getByTestId('begin').click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('graph-ui')).toBeVisible()
+  // the player chose to skip here: the graph waits for them
+  await expect(page.getByTestId('graph-ui')).toHaveAttribute('data-auto', 'off')
+  type Go = { progress: (n: number) => void; scene: (id: number) => void; store: { getState: () => { completeScene: (id: number) => void } } }
+  await page.evaluate(() => {
+    const go = (window as unknown as { __IT_GO: Go }).__IT_GO
+    go.progress(1)
+    go.scene(2)
+  })
+  await expect.poll(async () => (await dbg(page)).sceneId, { timeout: 15_000 }).toBe(2)
+  await page.evaluate(() => (window as unknown as { __IT_GO: Go }).__IT_GO.store.getState().completeScene(2))
+  // no Continue press anywhere: scene -> graph -> next scene
+  await expect.poll(async () => (await dbg(page)).phase, { timeout: 60_000, intervals: [200] }).toBe('graph')
+  await expect(page.getByTestId('graph-ui')).toHaveAttribute('data-auto', 'on')
+  await expect.poll(async () => (await dbg(page)).sceneId, { timeout: 30_000, intervals: [200] }).toBe(3)
+  expect((await dbg(page)).phase).toBe('scene')
+  expect(errors, errors.join('\n')).toEqual([])
+})
+
+test('auto continue: touching the graph means exploring, so it waits for the player', async ({ page }) => {
+  await page.goto('/?test')
+  await page.getByTestId('begin').click()
+  await page.keyboard.press('Escape')
+  type Go = { progress: (n: number) => void; store: { getState: () => { enterGraph: (auto?: boolean) => void } } }
+  await page.evaluate(() => {
+    const go = (window as unknown as { __IT_GO: Go }).__IT_GO
+    go.progress(2)
+    go.store.getState().enterGraph(true)
+  })
+  await expect(page.getByTestId('graph-ui')).toHaveAttribute('data-auto', 'on')
+  await page.mouse.move(720, 450)
+  await page.mouse.wheel(0, 40)
+  await expect(page.getByTestId('graph-ui')).toHaveAttribute('data-auto', 'off')
+  await page.waitForTimeout(7_000)
+  expect((await dbg(page)).phase).toBe('graph')
 })

@@ -15,6 +15,7 @@ import { useFigmaY } from './useStageCss'
 import { Ghost } from './Ghost'
 import { setRelational } from '../engine/relational'
 import { useGestureCaption } from '../characters/GestureCue'
+import { GROW_DELAY, GROW_S } from '../graph/GraphScreen'
 
 function useHotkeys() {
   useEffect(() => {
@@ -348,6 +349,9 @@ function Reflection() {
   )
 }
 
+/** Graph beat before the next scene opens by itself: the grow delay + the stretch being drawn + a breath to see it. */
+const AUTO_GRAPH_MS = (GROW_DELAY + GROW_S) * 1000 + 1300
+
 function GraphUi() {
   const completed = useJourney((s) => s.completed)
   const choice = useJourney((s) => s.choice)
@@ -356,8 +360,32 @@ function GraphUi() {
   const openSettings = useJourney((s) => s.setSettingsOpen)
   const next = nextSceneId(completed, choice)
   const asking = reflectionPending(completed, choice)
+  // owner request (2026-12-12): when the story itself brought us here, the line is drawn and the next scene opens on its
+  // own, no Continue press needed. Any touch, key or wheel on the graph means the player is exploring: it waits for them.
+  const autoNext = useJourney((s) => s.autoNext)
+  const auto = useJourney((s) => s.settings.idleAdvance)
+  const held = useJourney((s) => s.paused || s.settingsOpen || s.page !== null)
+  const [exploring, setExploring] = useState(false)
+  const going = autoNext && auto && !!next && !asking && !held && !exploring
+  useEffect(() => {
+    if (!autoNext) return
+    const stop = () => setExploring(true)
+    addEventListener('pointerdown', stop, true)
+    addEventListener('keydown', stop, true)
+    addEventListener('wheel', stop, true)
+    return () => {
+      removeEventListener('pointerdown', stop, true)
+      removeEventListener('keydown', stop, true)
+      removeEventListener('wheel', stop, true)
+    }
+  }, [autoNext])
+  useEffect(() => {
+    if (!going || next == null) return
+    const t = window.setTimeout(() => enterScene(next), AUTO_GRAPH_MS)
+    return () => window.clearTimeout(t)
+  }, [going, next, enterScene])
   return (
-    <div className="layer" data-testid="graph-ui" data-choice={choice ?? ''}>
+    <div className="layer" data-testid="graph-ui" data-choice={choice ?? ''} data-auto={going ? 'on' : 'off'}>
       <Header graph />
       <GraphNodes />
       {asking && <Reflection />}
@@ -372,6 +400,9 @@ function GraphUi() {
     </div>
   )
 }
+
+/** After a scene settles (and its minimum dwell has passed), how long its last image stays before the story moves on. */
+const AUTO_SCENE_MS = 4000
 
 function SceneUi() {
   const id = useJourney((s) => s.sceneId)
@@ -392,9 +423,10 @@ function SceneUi() {
   }, [id, key, minDwellMs])
 
   const ready = settled && dwell
+  // the scene has settled: a few seconds to take in its last image, then the story moves on by itself
   useEffect(() => {
     if (!ready || !idleAdvance || paused) return
-    const t = window.setTimeout(() => useJourney.getState().nextScene(), 12000)
+    const t = window.setTimeout(() => useJourney.getState().nextScene(), AUTO_SCENE_MS)
     return () => window.clearTimeout(t)
   }, [ready, idleAdvance, paused])
 
@@ -439,7 +471,7 @@ function RevealUi() {
       ) : (
         <div className="corner corner--br" data-testid="reveal-end-controls">
           <Button onClick={restart} data-testid="again">Again</Button>
-          <Button kind="primary" onClick={enterGraph} data-testid="back-to-graph">Back to graph</Button>
+          <Button kind="primary" onClick={() => enterGraph()} data-testid="back-to-graph">Back to graph</Button>
         </div>
       )}
       <p className="sr-only" aria-live="polite" role="status">
@@ -466,7 +498,7 @@ function useOverlayPresence(kind: 'settings' | 'pause' | null, reduced: boolean)
   return lingering ? { kind: lastKind, closing: true } : { kind: null, closing: false }
 }
 
-const GESTURE_WORD = { tap: 'Tap', hold: 'Hold', drag: 'Drag', flick: 'Flick', circle: 'Circle', taps: 'Keep tapping' } as const
+const GESTURE_WORD = { tap: 'Tap', hold: 'Hold', drag: 'Drag', flick: 'Flick', circle: 'Circle', taps: 'Keep tapping', stroke: 'Stroke' } as const
 
 /** The word for the gesture the scene is asking for, under its animated cue (polite live region). */
 function GestureCaption() {

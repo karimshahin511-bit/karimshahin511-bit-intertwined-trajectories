@@ -38,7 +38,7 @@ async function boot(page: Page, errors: string[] = []) {
     if (m.type() === 'error') errors.push(m.text())
   })
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
-  await page.goto('/?test')
+  await page.goto('/?test&manual')
   await page.getByTestId('begin').click()
   await page.waitForFunction(() => (window as unknown as { __IT_GO?: unknown }).__IT_GO)
 }

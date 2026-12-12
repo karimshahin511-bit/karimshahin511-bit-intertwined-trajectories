@@ -51,6 +51,8 @@ export interface JourneyState extends NavSnapshot {
   lightAfter: Record<number, RelationalState>
   /** True while a scene that was already completed is being played again from Graph World. */
   replay: boolean
+  /** The graph was reached by the story itself (a scene or the prologue ended): it moves on to the next scene on its own. */
+  autoNext: boolean
 }
 
 export interface JourneyActions {
@@ -66,7 +68,8 @@ export interface JourneyActions {
   setPetIdentity(id: { name?: string; color?: string | null }): void
   advanceGenesis(): void
   skipIntro(): void
-  enterGraph(): void
+  /** auto: the story itself arrived (not the player): with auto continue on, the graph moves on by itself. */
+  enterGraph(auto?: boolean): void
   enterScene(id: number): void
   setStage(id: number, v: StageVariant): void
   completeScene(id: number): void
@@ -120,7 +123,8 @@ export function initialState(): JourneyState {
     settings: {
       reducedMotion: prefersReducedMotion(),
       sound: true,
-      idleAdvance: false,
+      // owner request (2026-12-12): scene -> graph -> next scene flows on its own; Settings (or ?manual) turns it off
+      idleAdvance: !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('manual')),
       graphLabels: false,
     },
     history: [],
@@ -130,6 +134,7 @@ export function initialState(): JourneyState {
     choice: null,
     lightAfter: {},
     replay: false,
+    autoNext: false,
   }
 }
 
@@ -155,7 +160,7 @@ export const useJourney = create<JourneyStore>()((set, get) => ({
     const now = typeof performance !== 'undefined' ? performance.now() : 0
     if (now - stepAt < stepLock.ms) return
     stepAt = now
-    if (s.genesisStep >= LAST_GENESIS) get().enterGraph()
+    if (s.genesisStep >= LAST_GENESIS) get().enterGraph(true)
     else set({ genesisStep: s.genesisStep + 1 })
   },
   skipIntro: () => get().enterGraph(),
@@ -170,7 +175,7 @@ export const useJourney = create<JourneyStore>()((set, get) => ({
     const prev = s.lightAfter[id - 1]
     return prev ?? startState(firstBeatOfScene(id))
   },
-  enterGraph: () => {
+  enterGraph: (auto = false) => {
     // leaving a scene (or a replay) puts the live light back to where the journey stands
     const s0 = get()
     const last = [...s0.completed].sort((a, b) => b - a).find((c) => s0.lightAfter[c])
@@ -178,6 +183,7 @@ export const useJourney = create<JourneyStore>()((set, get) => ({
     else resetRelational()
     set((s) => ({
       phase: 'graph',
+      autoNext: auto && !s.replay,
       replay: false,
       sceneId: null,
       settled: false,
@@ -196,6 +202,7 @@ export const useJourney = create<JourneyStore>()((set, get) => ({
       }
       return {
         replay: s.completed.includes(sceneId),
+        autoNext: false,
         phase: 'scene',
         sceneId,
         settled: false,
@@ -221,7 +228,7 @@ export const useJourney = create<JourneyStore>()((set, get) => ({
     // Continue/N counts the scene as passed even if it was skipped.
     if (!s.completed.includes(id)) set({ completed: [...s.completed, id] })
     const next = afterScene(id)
-    if (next === 'graph') get().enterGraph()
+    if (next === 'graph') get().enterGraph(true)
     else if (next === 'reveal') get().enterReveal()
     else get().enterScene(next)
   },
@@ -241,6 +248,7 @@ export const useJourney = create<JourneyStore>()((set, get) => ({
       choice: null,
       lightAfter: {},
       replay: false,
+      autoNext: false,
       settled: false,
       paused: false,
       settingsOpen: false,
