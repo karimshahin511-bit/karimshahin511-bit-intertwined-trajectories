@@ -23,9 +23,9 @@ export const SAMPLES = 96
 export const LEAD_W = EPISODE_W * 0.7
 
 /** How each node (0 = before the Encounter ... 8 = the Ending) felt, -1 (dark) .. +1 (light). */
-export const PET_LEVEL = [-0.35, -0.1, 0.55, 0.95, 0.2, -0.6, -0.15, 0.35, 0.9]
+export const PET_LEVEL = [-0.3, 0.05, 0.6, 1.1, 0.15, -0.7, -0.25, 0.4, 1.05]
 /** The Partner's levels: it meets the Pet at the shared nodes and holds steady while the Pet falls. */
-export const PARTNER_LEVEL = [0.45, -0.1, 0.55, 0.95, 0.6, 0.65, 0.15, 0.35, 0.9]
+export const PARTNER_LEVEL = [0.45, 0.05, 0.6, 1.1, 0.65, 0.7, 0.2, 0.4, 1.05]
 /** Nodes where the two lines meet: a light is formed there. */
 export const MEETINGS = PET_LEVEL.map((v, i) => (Math.abs(v - PARTNER_LEVEL[i]) < 1e-9 ? i : -1)).filter((i) => i >= 0)
 
@@ -39,12 +39,12 @@ export type Motion =
 export const PET_MOTION: Record<number, Motion> = {
   1: { kind: 'neutral' },
   2: { kind: 'happy', waves: 2, amp: 0.08, curl: 0 },
-  3: { kind: 'happy', waves: 2, amp: 0.13, curl: 0 },
+  3: { kind: 'happy', waves: 2, amp: 0.16, curl: 0 },
   4: { kind: 'fear', jump: 0.26, shake: 0.035 },
-  5: { kind: 'fall', depth: 0.8, shake: 0.03 },
+  5: { kind: 'fall', depth: 0.85, shake: 0.03 },
   6: { kind: 'neutral', sag: 0.1 },
   7: { kind: 'happy', waves: 2, amp: 0.08, curl: 0 },
-  8: { kind: 'happy', waves: 2, amp: 0.13, curl: 0 },
+  8: { kind: 'happy', waves: 2, amp: 0.16, curl: 0 },
 }
 
 const clamp01 = (u: number) => Math.min(1, Math.max(0, u))
