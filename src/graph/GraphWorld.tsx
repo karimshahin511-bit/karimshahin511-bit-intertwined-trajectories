@@ -11,7 +11,7 @@ import { GlowPoints } from './GlowPoints'
 import { graphView } from './view'
 import { CONTRIBUTIONS } from '../narrative/graphContrib'
 import { fractionAlong, GRAPH_NODES as NODES } from './data'
-import { SCENE_AFFECT, arcFractions, shapeLine, type Stretch } from './affectLine'
+import { arcFractions, shapeLine, type Stretch } from './affectLine'
 import { dbgB } from '../debug'
 
 /** Where the old relationship's stretch of the partner line ends (the Withdrawal node): it fades on a new connection. */
@@ -24,7 +24,7 @@ export function livedStretches(line: Pt[], completed: number[]): Stretch[] {
     if (sc < 1 || sc > 8) continue
     const a = fractionAlong(line, NODES[sc - 1])
     const b = fractionAlong(line, NODES[sc])
-    if (b > a) out.push({ a, b, affect: SCENE_AFFECT[sc] ?? 'neutral' })
+    if (b > a) out.push({ a, b, scene: sc })
   }
   return out
 }
@@ -302,9 +302,9 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
       const m = q.mat
       m.uniforms.uHalfWidth.value = half * q.c.width
       m.uniforms.uCoreFrac.value = Math.min(0.5, coreFrac * 0.8)
-      // quieter than before (faculty review: the timeline's colours were too bright); the old relationship's light
+      // each episode glows in its scene's light (group review 2026-12-12); the old relationship's light
       // fades with its line
-      m.uniforms.uOpacity.value = q.alpha * q.c.opacity * v.opacity * 0.6
+      m.uniforms.uOpacity.value = q.alpha * q.c.opacity * v.opacity * 0.9
       m.uniforms.uTime.value = t
       m.uniforms.uShimmer.value = reduced ? 0 : 0.25
       m.uniforms.uHaloAmount.value = 0.45

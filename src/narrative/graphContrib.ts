@@ -23,21 +23,30 @@ export interface Contribution {
   opacity: number
 }
 
-export const CONTRIBUTIONS: Contribution[] = [
-  { scene: 2, kind: 'shared-colour', line: 'partner', from: 0, to: 1, color: '#e6c8ff', glow: '#c79bff', width: 1.5, opacity: 0.85 },
-  { scene: 2, kind: 'shared-colour', line: 'pet', from: 0, to: 1, color: '#e6c8ff', glow: '#c79bff', width: 1.1, opacity: 0.5 },
-  { scene: 3, kind: 'coordination', line: 'pet', from: 1, to: 2, color: '#ffe3f4', glow: '#ffb3de', width: 2.1, opacity: 0.9 },
-  { scene: 3, kind: 'coordination', line: 'partner', from: 1, to: 2, color: '#ffe3f4', glow: '#ffb3de', width: 2.1, opacity: 0.9 },
-  { scene: 4, kind: 'divergence', line: 'pet', from: 2, to: 3, color: '#ff8da0', glow: '#ff4d5e', width: 1.2, opacity: 0.8 },
-  { scene: 5, kind: 'cooling', line: 'pet', from: 3, to: 4, color: '#8aa0b8', glow: '#6a7f99', width: 1.1, opacity: 0.8 },
-  { scene: 6, kind: 'recovery', line: 'pet', from: 4, to: 5, color: '#fff2d6', glow: '#ffe2b0', width: 2.2, opacity: 0.95 },
-  { scene: 7, kind: 'partner', line: 'pet', from: 5, to: 6, color: '#ffd89b', glow: '#ffb559', width: 1.6, opacity: 0.85 },
-  { scene: 7, kind: 'partner', line: 'partner', from: 5, to: 6, color: '#ffd89b', glow: '#ffb559', width: 1.6, opacity: 0.85 },
-  { scene: 8, kind: 'partner', line: 'pet', from: 6, to: 7, color: '#ffd89b', glow: '#ffb559', width: 1.9, opacity: 0.9 },
-  { scene: 8, kind: 'partner', line: 'partner', from: 6, to: 7, color: '#ffd89b', glow: '#ffb559', width: 1.9, opacity: 0.9 },
-  { scene: 9, kind: 'partner', line: 'pet', from: 7, to: 8, color: '#fff2d6', glow: '#ffb559', width: 2.3, opacity: 1 },
-  { scene: 9, kind: 'partner', line: 'partner', from: 7, to: 8, color: '#fff2d6', glow: '#ffb559', width: 2.3, opacity: 1 },
-]
+/**
+ * Group review (2026-12-12): every episode is one arc of the graph, lit in the light of its own scene (the colour read from
+ * the scene's backdrop, see sceneLight.ts, saturated so that every episode reads as its own colour on the dark). The stretch of scene s runs from node s-1 to node s, on both lines (fainter on the companion's).
+ */
+export const SCENE_LIGHT: Record<number, { color: string; glow: string }> = {
+  1: { color: '#bcd6ff', glow: '#8fb4ff' },
+  2: { color: '#ffc46b', glow: '#ff9f2e' },
+  3: { color: '#6ff0c8', glow: '#2fd9a6' },
+  4: { color: '#9a8cff', glow: '#6b5cff' },
+  5: { color: '#7f9ee0', glow: '#4d6fc4' },
+  6: { color: '#b48cff', glow: '#8a55ff' },
+  7: { color: '#ffb48a', glow: '#ff8a52' },
+  8: { color: '#ffd86b', glow: '#ffb52e' },
+}
+const KIND: Record<number, ContributionKind> = { 1: 'shared-colour', 2: 'shared-colour', 3: 'coordination', 4: 'divergence', 5: 'cooling', 6: 'recovery', 7: 'partner', 8: 'partner' }
+
+export const CONTRIBUTIONS: Contribution[] = Object.entries(SCENE_LIGHT).flatMap(([k, l]) => {
+  const scene = Number(k)
+  const base = { scene, kind: KIND[scene], from: scene - 1, to: scene, color: l.color, glow: l.glow }
+  return [
+    { ...base, line: 'pet' as const, width: 1.9, opacity: 0.95 },
+    { ...base, line: 'partner' as const, width: 1.4, opacity: 0.6 },
+  ]
+})
 
 /** The contributions lit for a set of completed scenes (chronological order of the story). */
 export const contributionsFor = (completed: number[]): Contribution[] => CONTRIBUTIONS.filter((c) => completed.includes(c.scene))

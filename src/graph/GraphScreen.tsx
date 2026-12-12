@@ -12,7 +12,7 @@ import { subscribeGesture, subscribePinch, subscribeWheel } from '../engine/inpu
 import { loadSceneLight } from './sceneLight'
 import { dbgB } from '../debug'
 import { settleForGraph } from '../narrative/relationalBeats'
-import { SCENE_AFFECT, pathOffset, travelAlong, type LineAffect } from './affectLine'
+import { SCENE_AFFECT, arcOffset, travelAlong, type LineAffect } from './affectLine'
 
 /** The trajectory grows after every scene: a short beat on the lived node, then the stretch is drawn (s). */
 export const GROW_DELAY = 0.7
@@ -52,7 +52,7 @@ export function GraphScreen() {
   const grown = useRef(-1)
   const endTo = useRef({ pet: 1, partner: 1 })
   /** The stretch just lived, drawn on arrival: the Pet travels it from the scene's node to the next one. */
-  const grow = useRef<{ affect: LineAffect; a0: number; b0: number; t: number; wall: number; pa: number; pb: number; qa: number; qb: number; to: Pt; off: Pt; done: boolean } | null>(null)
+  const grow = useRef<{ scene: number; affect: LineAffect; a0: number; b0: number; t: number; wall: number; pa: number; pb: number; qa: number; qb: number; to: Pt; off: Pt; done: boolean } | null>(null)
 
   // mounted behind the dissolve: the black hole's darkness never follows the player out of its scene
   useEffect(() => settleForGraph(), [])
@@ -109,7 +109,7 @@ export function GraphScreen() {
       p.partnerEnd = qa
       p.growing = last
       autoAt.current = 0 // a new stretch: an earlier look-around (which cancelled the continuation) does not carry over
-      grow.current = { affect: SCENE_AFFECT[last] ?? 'neutral', a0: fractionAlong(PET_LINE, from), b0: fractionAlong(PET_LINE, head), t: 0, wall: 0, pa, pb: petTo, qa, qb: partnerTo, to: { x: head.x, y: head.y }, off: otherOff, done: false }
+      grow.current = { scene: last, affect: SCENE_AFFECT[last] ?? 'neutral', a0: fractionAlong(PET_LINE, from), b0: fractionAlong(PET_LINE, head), t: 0, wall: 0, pa, pb: petTo, qa, qb: partnerTo, to: { x: head.x, y: head.y }, off: otherOff, done: false }
     } else if (fresh) {
       p.petEnd = petTo
       p.partnerEnd = partnerTo
@@ -254,18 +254,14 @@ export function GraphScreen() {
       const along = travelAlong(g.affect, u, reduced)
       p.petEnd = g.pa + (g.pb - g.pa) * along
       p.partnerEnd = g.qa + (g.qb - g.qa) * along
-      const side = pathOffset(g.affect, (p.petEnd - g.a0) / Math.max(1e-6, g.b0 - g.a0))
+      // the Pet rides the episode's arc (drawn the same way in GraphWorld: a horizontal swing toward the light or the dark)
+      const side = arcOffset(g.scene, (p.petEnd - g.a0) / Math.max(1e-6, g.b0 - g.a0))
       const on = pointAt(PET_LINE, p.petEnd)
-      const ahead = pointAt(PET_LINE, Math.min(1, p.petEnd + 0.002))
-      const back = pointAt(PET_LINE, Math.max(0, p.petEnd - 0.002))
-      const tl = Math.hypot(ahead.x - back.x, ahead.y - back.y) || 1
-      const nx = -(ahead.y - back.y) / tl
-      const ny = (ahead.x - back.x) / tl
       // the last stretch settles exactly on the node
       const e = along
       const s = e ** 12
-      const ox = on.x + nx * side
-      const oy = on.y + ny * side
+      const ox = on.x + side
+      const oy = on.y
       const at = { x: ox + (g.to.x - ox) * s, y: oy + (g.to.y - oy) * s }
       p.pet.pt = at
       if (p.other.pt) p.other.pt = { x: at.x + g.off.x, y: at.y + g.off.y }

@@ -1,59 +1,56 @@
 /**
- * The lived stretches of the trajectories take the SHAPE of the motion paths of Roberti, Turati & Actis-Grosso (2024, PLOS
- * ONE, "emotion encoded in a movement path", Fig. 1): a single moving shape is read as
- *  - fearful: a parabolic jump away from the path, a shaking, then a return (panel a);
- *  - happy: a wavelike movement (panel b);
- *  - neutral: a plain translation (panel c).
- * After each scene, the stretch the Pet has just lived is drawn with its scene's path (it stays drawn that way: the lines do
- * not wave or move over time), and the Pet travels exactly along it with the matching kinematics (Fig. 2: fear with more
- * abrupt accelerations, happy smooth, neutral at constant speed). The original Figma trajectory is the base the shapes are
- * drawn on, so every node stays where it is. Applying the study's paths to the graph is a design hypothesis (Visual Research
- * Atlas, "affective motion"), not a finding. Pure maths; offsets in symbol units (the graph is drawn at 1.5x).
+ * The lived stretches of the trajectories, drawn as an emotional journey: each episode is one arc that rises toward the
+ * light or falls into the dark (SCENE_VALENCE), coloured by the light of its scene (GraphWorld). From Roberti, Turati &
+ * Actis-Grosso (2024, PLOS ONE, Fig. 1/2) the painful arcs keep the shaking of the fear path, and the Pet travels each
+ * stretch with the study's kinematics (fear with abrupt accelerations, happy smooth, neutral at constant speed). The
+ * original Figma trajectory is the base the arcs are drawn on, so every node stays where it is. The arcs do not move over
+ * time. Pure maths; offsets in symbol units (the graph is drawn at 1.5x).
  */
 import type { Pt } from './data'
 
 export type LineAffect = 'happy' | 'fear' | 'neutral'
 
-/** Emotion of each scene's stretch (1 Encounter ... 9 Ending), after the storyboard's motion column. */
+/** Emotion of each scene's stretch (1 Encounter ... 9 Ending), after the storyboard's motion column: the Pet's travel kinematics. */
 export const SCENE_AFFECT: Record<number, LineAffect> = { 1: 'neutral', 2: 'happy', 3: 'happy', 4: 'fear', 5: 'fear', 6: 'neutral', 7: 'happy', 8: 'happy', 9: 'neutral' }
 
-/** Sideways extents of the paths (symbol units). */
-export const HAPPY_AMP = 16
-export const HAPPY_WAVES = 3
-export const FEAR_JUMP = 56
-export const FEAR_SHAKE = 9
+/**
+ * Group review (2026-12-12): the journey reads as an emotional chart. Every episode is ONE arc between its two nodes: the
+ * happy ones rise toward the light side (+x, to the right on screen), the painful ones fall into the dark side (-x); the
+ * height is how strongly it was felt. The anxious arcs keep the shaking of the fear path (Roberti et al., Fig. 1a) at their
+ * lowest point. Symbol units (the graph is drawn at 1.5x); zero at both ends, so the nodes never move.
+ */
+export const SCENE_VALENCE: Record<number, number> = { 1: 0.35, 2: 0.7, 3: 1, 4: -0.65, 5: -1, 6: -0.55, 7: 0.6, 8: 0.95, 9: 0.5 }
+export const ARC_AMP = 92
+export const FEAR_SHAKE = 7
 export const FEAR_SHAKES = 5
-/** Fear path within the stretch (0..1): the jump, then the shaking, then back on the path. */
-export const FEAR_JUMP_AT: [number, number] = [0.1, 0.42]
-export const FEAR_SHAKE_AT: [number, number] = [0.42, 0.7]
+/** Where the shaking sits within a painful arc (0..1). */
+export const FEAR_SHAKE_AT: [number, number] = [0.35, 0.7]
 
 const clamp01 = (u: number) => Math.min(1, Math.max(0, u))
 const smooth = (u: number) => u * u * (3 - 2 * u)
 
-/** Sideways offset of the path at position u (0..1) along a stretch. Zero at both ends: the nodes never move. */
-export function pathOffset(affect: LineAffect, u: number): number {
+/** Horizontal offset (symbol units, + = toward the light) of scene s's arc at position u (0..1) along its stretch. */
+export function arcOffset(scene: number, u: number): number {
   const x = clamp01(u)
-  if (affect === 'happy') return HAPPY_AMP * Math.sin(Math.PI * x) * Math.sin(2 * Math.PI * HAPPY_WAVES * x)
-  if (affect === 'fear') {
-    const [j0, j1] = FEAR_JUMP_AT
+  const v = SCENE_VALENCE[scene] ?? 0
+  let off = ARC_AMP * v * Math.sin(Math.PI * x) ** 1.2
+  if (v <= -0.6) {
+    // the anxious episodes (Uncertainty, Rejection) shake; Withdrawal's quiet sadness does not
     const [s0, s1] = FEAR_SHAKE_AT
-    if (x >= j0 && x < j1) {
-      const p = (x - j0) / (j1 - j0)
-      return FEAR_JUMP * 4 * p * (1 - p) // parabolic jump and return
-    }
-    if (x >= s0 && x < s1) {
+    if (x > s0 && x < s1) {
       const p = (x - s0) / (s1 - s0)
-      return FEAR_SHAKE * Math.sin(p * Math.PI * 2 * FEAR_SHAKES) * Math.sin(Math.PI * p) // the shaking, then still
+      off += FEAR_SHAKE * Math.sin(p * Math.PI * 2 * FEAR_SHAKES) * Math.sin(Math.PI * p)
     }
   }
-  return 0
+  return off
 }
 
 export interface Stretch {
   /** Arc-length fractions of the stretch on its line. */
   a: number
   b: number
-  affect: LineAffect
+  /** The scene lived along it (its valence decides the arc). */
+  scene: number
 }
 
 /** Cumulative arc length of a polyline, normalised to 0..1 (index -> fraction). */
@@ -64,7 +61,7 @@ export function arcFractions(pts: Pt[]): number[] {
   return cum.map((c) => c / total)
 }
 
-/** Writes `base` with every stretch drawn in its affect's path (offsets along the base's normals) into `out`. */
+/** Writes `base` with every lived stretch bent into its episode's arc into `out`. */
 export function shapeLine(base: Pt[], frac: number[], stretches: Stretch[], out: Pt[]): void {
   const n = base.length
   for (let i = 0; i < n; i++) {
@@ -72,19 +69,11 @@ export function shapeLine(base: Pt[], frac: number[], stretches: Stretch[], out:
     out[i].y = base[i].y
   }
   for (const s of stretches) {
-    if (s.affect === 'neutral' || s.b <= s.a) continue
+    if (s.b <= s.a) continue
     for (let i = 0; i < n; i++) {
       const f = frac[i]
       if (f <= s.a || f >= s.b) continue
-      const off = pathOffset(s.affect, (f - s.a) / (s.b - s.a))
-      if (off === 0) continue
-      const p = base[Math.max(0, i - 1)]
-      const q = base[Math.min(n - 1, i + 1)]
-      const dx = q.x - p.x
-      const dy = q.y - p.y
-      const l = Math.hypot(dx, dy) || 1
-      out[i].x += (-dy / l) * off
-      out[i].y += (dx / l) * off
+      out[i].x += arcOffset(s.scene, (f - s.a) / (s.b - s.a))
     }
   }
 }
