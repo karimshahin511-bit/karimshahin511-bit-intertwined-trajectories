@@ -17,9 +17,10 @@ test('landing -> genesis -> skip intro -> graph -> scene 2 -> back to graph', as
   await expect(page.getByTestId('begin')).toBeVisible()
   expect((await dbg(page)).phase).toBe('landing')
 
-  // The header carries the group's About and Process pages (owner request, from the Figma file)
+  // The header carries only Graph and a quiet About the group credit (owner request, 2026-12)
   await expect(page.getByText(/About the group/i)).toHaveCount(1)
-  await expect(page.getByText(/^Process$/)).toHaveCount(1)
+  await expect(page.getByText(/^Process$/)).toHaveCount(0)
+  await expect(page.getByText(/^Experience$/)).toHaveCount(0)
 
   await page.getByTestId('begin').click()
   await expect(page.getByTestId('genesis-ui')).toBeVisible()
