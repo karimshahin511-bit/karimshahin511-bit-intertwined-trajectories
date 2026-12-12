@@ -6,8 +6,8 @@ import { fieldRipple, fieldState } from '../../engine/field'
 import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
 import { getStage } from '../../engine/metrics'
 import { screenToFigma } from '../../engine/stage'
-import { FRACTURE_MS, FractureTransition, LightDisturbance, runProgress } from '../../engine/optics'
-import { relational, setRelational } from '../../engine/relational'
+import { FRACTURE_MS, FractureTransition, runProgress } from '../../engine/optics'
+import { relational, setAnxiety, setRelational } from '../../engine/relational'
 import { createRng } from '../../motion/rng'
 import { emitNarrative } from '../../narrative/events'
 import { petStateOf } from '../../narrative/compose'
@@ -18,7 +18,7 @@ import type { SceneModule, SceneProps } from '../types'
 import { useJourney } from '../../state/store'
 import { MemoryField, type Rect } from './memories'
 import { sound } from '../../sound/engine'
-import { Flick, GlowLayer, RelationalAura, Ripples, dbgB, damp, useRewindState } from '../kit'
+import { CommonLight, Flick, GlowLayer, Ripples, dbgB, damp, useRewindState } from '../kit'
 
 const meta = SCENE_META[3]
 
@@ -34,8 +34,11 @@ const meta = SCENE_META[3]
  * space, the follow, the shared orbit, the threads, the Pet's own light with the accent) recur around the Pet as brief,
  * overlapping afterimages, at most five at once. Tap one to dissipate it, or drag it off; most come back after a while.
  * Hierarchy: the Pet first, the memories second, the disturbances and the background last.
+ * Group review (2026-12-12): everything is light on a dark stage. The process is made visible: a thought that flashes
+ * sends a spark of light to another one, which flares when the spark lands (one thought lights another); calming one
+ * sends two sparks out. No bokeh, no rings, no dotted shapes.
  * INTEGRATE(motion): the Pet's irregular kinematics are authored here with a few seeded sines; the 'fear' AffectMover profile
- * replaces them. The optics LightDisturbance adds the bokeh and spiky glow, driven by the chaos.
+ * replaces them.
  */
 const N = 7
 const HOME_R = 300
@@ -45,7 +48,19 @@ const MIN_ACTS = 3
 const MIN_TIME = 6
 const MAX_TIME = 20 // owner review: the crisis says what it has to say quickly; it never drags on
 /** Dots for the memory layer: 6 fragments x (pattern + 2 ghosts) x <= 37 dots. */
-const MEMORY_DOTS = 6 * 3 * 37 + 6
+const MEMORY_DOTS = 6 * 3 + 6
+/** Sparks in flight between thoughts (each drawn as a head and a short fading tail of light). */
+const MAX_SPARKS = 10
+const SPARK_TAIL = 5
+const SPARK_S = 0.9
+/** The scene's own words (clearer than the original 'ring' copy, which belonged to the retired tangle mechanic). */
+const COPY = { first: 'One thought lights another.', many: 'Too many lights to see them.' }
+
+interface Spark {
+  from: number
+  to: number
+  u: number
+}
 
 interface Orb {
   x: number
@@ -86,8 +101,13 @@ function Overthinking(_props: SceneProps) {
   const [memCue, setMemCue] = useState(false)
   const memCueAt = useRef({ x: PET_AT.x + 300, y: PET_AT.y, dx: 1, dy: 0 })
   const ripples = useMemo(() => new Ripples(), [])
+  const sparks = useRef<Spark[]>([])
+  /** One thought lights another: a spark leaves `from` and makes `to` flare when it lands. */
+  const sendSpark = (from: number, to: number) => {
+    if (sparks.current.length >= MAX_SPARKS || from === to) return
+    sparks.current.push({ from, to, u: 0 })
+  }
   const fracP = useRef(0)
-  const disturbance = useRef({ current: 0 }).current
   const drive = useRef({ x: PET_AT.x, y: PET_AT.y, size: 250, opacity: 1 })
   useSceneBeats(4, 'overthinking')
   useRewindState(
@@ -139,8 +159,8 @@ function Overthinking(_props: SceneProps) {
     if (!s.first) {
       s.first = true
       apiRef.current.setStage('acting')
-      apiRef.current.narrate(meta.narrative['tangle-1'] ?? null)
-    } else if (s.acts === 4) apiRef.current.narrate(meta.narrative['tangle-3'] ?? null)
+      apiRef.current.narrate(COPY.first)
+    } else if (s.acts === 4) apiRef.current.narrate(COPY.many)
   }
   /** Dissipate memory k (tap: it scatters; drag / keys: carried off along (dx, dy)). It comes back later, most of the time. */
   const dispelMemory = (k: number, dx = 0, dy = 0, letGo = false) => {
@@ -174,13 +194,14 @@ function Overthinking(_props: SceneProps) {
     ripples.spawn(o.x, o.y, kind === 'tap' ? 0.6 : 0.4, '#cfc8ff', kind === 'tap' ? 170 : 120, 1.3)
     fieldRipple(o.x, o.y, 0.4)
     emitNarrative({ type: 'tap', beat: 'overthinking', target: 'disturbance' })
-    // control is never gained: the others answer. Two of them flare, the near ones are jostled.
+    // control is never gained: the calmed thought sends two sparks, and two others flare where they land
     const others = orbs.current.map((q, k) => ({ q, k })).filter((e) => e.k !== i)
     for (let n = 0; n < 2; n++) {
       const pick = others.splice(Math.floor(rng.next() * others.length), 1)[0]
       if (!pick) break
       pick.q.calm = Math.max(0, pick.q.calm - 0.6)
-      pick.q.flare = 1
+      if (reducedMotion) pick.q.flare = 1
+      else sendSpark(i, pick.k)
       const a = rng.next() * Math.PI * 2
       pick.q.vx += Math.cos(a) * 170
       pick.q.vy += Math.sin(a) * 170
@@ -290,7 +311,11 @@ function Overthinking(_props: SceneProps) {
       o.next -= dt
       if (o.next <= 0) {
         o.next = 2.5 + rng.next() * 3.5
-        if (!reducedMotion && o.calm < 0.5) o.flare = Math.max(o.flare, 0.85)
+        if (!reducedMotion && o.calm < 0.5) {
+          o.flare = Math.max(o.flare, 0.85)
+          // the thought does not stay alone: it lights another one
+          if (rng.next() < 0.7) sendSpark(i, (i + 1 + Math.floor(rng.next() * (N - 1))) % N)
+        }
       }
       calmSum += o.calm
       if (held) continue
@@ -314,6 +339,18 @@ function Overthinking(_props: SceneProps) {
       }
       o.x = Math.min(BOUNDS.x1, Math.max(BOUNDS.x0, o.x))
       o.y = Math.min(BOUNDS.y1, Math.max(BOUNDS.y0, o.y))
+    }
+    // sparks travel; where one lands, that thought flares
+    for (let k = sparks.current.length - 1; k >= 0; k--) {
+      const sp = sparks.current[k]
+      sp.u += dt / SPARK_S
+      if (sp.u >= 1) {
+        const q = orbs.current[sp.to]
+        q.flare = Math.max(q.flare, 1)
+        q.calm = Math.max(0, q.calm - 0.4)
+        ripples.spawn(q.x, q.y, 0.35, '#e2d6ff', 110, 1)
+        sparks.current.splice(k, 1)
+      }
     }
     const chaos = 1 - calmSum / N
     s.chaos = damp(s.chaos, chaos, 3, dt)
@@ -350,7 +387,10 @@ function Overthinking(_props: SceneProps) {
     fieldState.energy = 0.3 + 0.5 * s.chaos
     fieldState.tension = 0.5 * s.chaos
     fieldState.mood = 'tense'
-    fieldState.dim = 0.1
+    // the heart races with the disorder (camera pulse and lean, heard on every beat)
+    setAnxiety(s.done ? 0.6 : 0.5 + 0.5 * s.chaos)
+    fieldState.dim = 0.55 // the backdrop all but gone: only the thoughts' light
+    fieldState.shadow = 0.95
     if (s.t - s.lastLight > 0.3) {
       s.lastLight = s.t
       setRelational({ intensity: 0.5 + 0.45 * s.chaos })
@@ -366,7 +406,6 @@ function Overthinking(_props: SceneProps) {
       runProgress(fracP, FRACTURE_MS)
       apiRef.current.transition('fracture', FRACTURE_MS)
     }
-    disturbance.current = s.chaos
     dbgB('memories', { visible: mem.visible, dispelled: mem.dispelled, returned: mem.returned, touched: s.memTouched, list: mem.list.map((m) => ({ kind: m.kind, phase: m.phase, vis: Math.round(m.vis * 100) / 100, x: Math.round(m.x), y: Math.round(m.y) })) })
     dbgB('overthinking', { t: s.t, acts: s.acts, chaos: s.chaos, calm: calmSum, grab: s.grab, hover: s.hover, done: s.done, orbs: orbs.current.map((o) => [Math.round(o.x), Math.round(o.y), Math.round(o.calm * 100) / 100]), ripples: ripples.total })
   })
@@ -396,16 +435,31 @@ function Overthinking(_props: SceneProps) {
       put(o.x, o.y, o.size * (1.1 + 0.5 * f), (0.16 + 0.16 * (1 - o.calm) + 0.4 * f + (hot ? 0.12 : 0)) * tw, tint)
       put(o.x, o.y, o.size * (0.32 + 0.12 * f), Math.min(1, 0.35 + 0.25 * (1 - o.calm) + 0.6 * f + (hot ? 0.2 : 0)), f > 0.3 ? '#ffffff' : '#efe6ff')
     })
+    // sparks: a bright head and a short tail along a gentle curve (a thought jumping to the next)
+    for (const sp of sparks.current) {
+      const a = orbs.current[sp.from]
+      const b = orbs.current[sp.to]
+      const mx = (a.x + b.x) / 2 + (a.y - b.y) * 0.2
+      const my = (a.y + b.y) / 2 + (b.x - a.x) * 0.2
+      for (let j = 0; j < SPARK_TAIL; j++) {
+        const u = Math.max(0, sp.u - j * 0.045)
+        const iu = 1 - u
+        const x = iu * iu * a.x + 2 * iu * u * mx + u * u * b.x
+        const y = iu * iu * a.y + 2 * iu * u * my + u * u * b.y
+        const k = 1 - j / SPARK_TAIL
+        put(x, y, 70 * k + 20, 0.55 * k, j === 0 ? '#ffffff' : '#d9ccff')
+      }
+    }
   }
 
   const first = orbs.current[0]
   return (
     <>
-      <LightDisturbance amount={disturbance} centre={PET_AT} />
       <FractureTransition progress={fracP} centre={PET_AT} />
-      <RelationalAura pet={() => drive.current} size={290} />
-      <GlowLayer count={Ripples.CAPACITY + N * 2} fill={fill} renderOrder={4} additive />
+      <GlowLayer count={Ripples.CAPACITY + N * 2 + MAX_SPARKS * SPARK_TAIL} fill={fill} renderOrder={4} additive />
       <GlowLayer count={MEMORY_DOTS} fill={fillMemories} renderOrder={6} additive />
+      {/* what is left of their common light, still by the Pet's side */}
+      <CommonLight a={() => drive.current} />
       <Pet drive={drive} size={250} x={PET_AT.x} y={PET_AT.y} state={petStateOf('overthinking') ?? 'agitated'} />
       <GestureCue gesture="tap" at={() => ({ x: first.x, y: first.y })} on={cue} />
       <GestureCue gesture="flick" at={() => memCueAt.current} dir={{ x: memCueAt.current.dx, y: memCueAt.current.dy }} size={240} on={memCue && !cue} />

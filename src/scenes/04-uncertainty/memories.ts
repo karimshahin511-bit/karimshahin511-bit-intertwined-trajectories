@@ -1,17 +1,12 @@
 /**
  * Overthinking: nostalgic memories of the previous connection, as coloured light fragments around the Pet.
  *
- * Each fragment is recognisable by the colour AND the optical pattern of one earlier moment (never by text):
- *  - encounter: the other's violet field in the crowd (Genesis): a wide accent-coloured halo around a pale violet core;
- *  - curiosity: the other's personal space (Curiosity): a ring of lilac beads around a soft blue glow;
- *  - follow:    following the other (Curiosity -> Following): a short arc of light, bright head, fading tail;
- *  - orbit:     the shared orbit (Connection): two lights, blue and violet, opposite on one small ellipse, shared pink light inside;
- *  - weave:     the threads of light (Connection): two strands, pale blue and pale violet, braided;
- *  - own:       the Pet's own light (the colour the player chose) with the other's accent glowing around it.
+ * Each fragment is one flash of light in the colour of an earlier moment (group review 2026-12-12: light only, no dotted
+ * patterns): the other's accent (encounter), lilac (curiosity), pale violet (follow), blue (the shared orbit), the
+ * Connection's mint (the weave), the Pet's own colour (own).
  *
- * They come and go as brief afterimages: a slow fade in (ghosts converge onto the memory), a short stay with a slow drift
- * (two lagging ghosts trail it), a slow fade out, then they recur elsewhere. Brightness only ever changes slowly (fades of
- * >= 1.2 s, no flashing, WCAG 2.3.1). At most MAX_VISIBLE at once. The player can dissipate one (tap) or drag it off; most
+ * They come and go as brief afterimages: a slow fade in, a short stay with a slow drift, a slow fade out, then they recur
+ * elsewhere. Brightness only ever changes slowly (fades of >= 1.2 s, no flashing, WCAG 2.3.1). At most MAX_VISIBLE at once. The player can dissipate one (tap) or drag it off; most
  * come back after a few seconds, so they can never all be removed. Reduced motion: no drift, no ghosts, plain crossfades.
  *
  * Pure state + drawing through the GlowLayer `put`; the scene owns input and completion.
@@ -50,7 +45,7 @@ export interface Memory {
   held: boolean
 }
 
-export const MAX_VISIBLE = 5
+export const MAX_VISIBLE = 3
 const FADE_IN = 1.6
 const FADE_OUT = 1.9
 const DISPEL = 1.1
@@ -337,21 +332,21 @@ export class MemoryField {
     if (m) m.held = false
   }
 
-  /** Draw every fragment (and its ghosts). `compress` keeps the patterns round on portrait stages. */
+  /**
+   * Draw every fragment as a flash of light in its own colour (group review 2026-12-12: no dotted patterns, only light).
+   * A soft halo and a bright core; the core breathes slowly (size only), it never flickers.
+   */
   draw(put: Put, opts: { t: number; compress: number; reduced: boolean; colours: MemoryColours; hot: number }): void {
-    const { t, compress, reduced, colours, hot } = opts
+    const { t, reduced, colours, hot } = opts
     this.list.forEach((m, i) => {
       if (m.vis <= 0.004) return
       const a = m.vis * (i === hot ? 1.25 : 1)
-      const grow = 1 + 0.6 * m.scatter
-      const rot = reduced ? m.rot : m.rot + t * 0.35
-      if (!reduced && m.phase !== 'dispel') {
-        // two overlapping afterimages, fainter and a little larger
-        drawPattern(put, m.kind, m.gx[1], m.gy[1], SIZE * 1.12, a * 0.16, rot - 0.5, t, compress, colours, 0, reduced)
-        drawPattern(put, m.kind, m.gx[0], m.gy[0], SIZE * 1.05, a * 0.3, rot - 0.25, t, compress, colours, 0, reduced)
-      }
-      drawPattern(put, m.kind, m.x, m.y, SIZE * grow, a * 0.8, rot, t, compress, colours, m.scatter, reduced)
-      if (i === hot) put(m.x, m.y, SIZE * 0.32, 0.22 * m.vis, '#ffffff')
+      const grow = 1 + 0.8 * m.scatter
+      const br = reduced ? 1 : 1 + 0.06 * Math.sin(t * 1.25 + m.rot)
+      const col = memoryColour(m.kind, colours)
+      put(m.x, m.y, SIZE * 1.3 * grow * br, 0.3 * a * (1 - 0.5 * m.scatter), col)
+      put(m.x, m.y, SIZE * 0.42 * grow, 0.55 * a * (1 - 0.6 * m.scatter), col)
+      put(m.x, m.y, SIZE * 0.16, 0.7 * a * (1 - m.scatter), '#ffffff')
     })
   }
 
@@ -367,80 +362,20 @@ export class MemoryField {
   }
 }
 
-/**
- * One fragment's optical pattern at (x, y). `sc` (0..1) spreads it apart as it dissipates. Local offsets are divided by
- * `compress` horizontally so rings stay round where the stage compresses x (portrait).
- */
-function drawPattern(put: Put, kind: MemoryKind, x: number, y: number, S: number, A: number, rot: number, t: number, compress: number, c: MemoryColours, sc: number, reduced: boolean): void {
-  if (A <= 0.003) return
-  const cx = 1 / Math.max(0.2, compress)
-  const spread = 1 + 0.9 * sc
-  const at = (ox: number, oy: number, size: number, alpha: number, col: string) => put(x + ox * spread * cx, y + oy * spread, size, alpha, col)
-  // a slow breath (0.2 Hz): size only, never a flicker of brightness
-  const br = reduced ? 1 : 1 + 0.05 * Math.sin(t * 1.25 + rot)
+/** The colour each memory of the connection comes back in. */
+export function memoryColour(kind: MemoryKind, c: MemoryColours): string {
   switch (kind) {
-    case 'encounter': {
-      at(0, 0, S * 1.55 * br, 0.3 * A, c.accent)
-      at(0, 0, S * 0.5 * br, 0.4 * A, '#f1e6ff')
-      break
-    }
-    case 'curiosity': {
-      at(0, 0, S * 0.36, 0.34 * A, '#a9c7e8')
-      const n = 14
-      const r = S * 0.44 * br
-      for (let k = 0; k < n; k++) {
-        const th = rot + (k / n) * Math.PI * 2
-        at(Math.cos(th) * r, Math.sin(th) * r, 22, 0.5 * A, '#b9a7ff')
-      }
-      break
-    }
-    case 'follow': {
-      const n = 10
-      for (let k = 0; k < n; k++) {
-        const u = k / (n - 1)
-        const th = rot + u * 1.6
-        const r = S * 0.5
-        const ox = Math.cos(th) * r - Math.cos(rot + 0.8) * r
-        const oy = Math.sin(th) * r * 0.6 - Math.sin(rot + 0.8) * r * 0.6
-        at(ox, oy, 16 + 26 * u, (0.12 + 0.55 * u * u) * A, u > 0.85 ? '#f1e6ff' : u > 0.4 ? c.accent : '#e6c8ff')
-      }
-      break
-    }
-    case 'orbit': {
-      at(0, 0, S * 0.45, 0.14 * A, '#ffd9f0')
-      const r = S * 0.46
-      const n = 18
-      for (let k = 0; k < n; k++) {
-        const th = (k / n) * Math.PI * 2
-        at(Math.cos(th) * r, Math.sin(th) * r * 0.8, 12, 0.2 * A, '#bfe6e0')
-      }
-      const th = rot * 1.4
-      at(Math.cos(th) * r, Math.sin(th) * r * 0.8, 50, 0.6 * A, '#8fb4ff')
-      at(-Math.cos(th) * r, -Math.sin(th) * r * 0.8, 50, 0.6 * A, '#a98cff')
-      break
-    }
-    case 'weave': {
-      const n = 12
-      const w = S * 1.1
-      const ca = Math.cos(rot * 0.3)
-      const sa = Math.sin(rot * 0.3)
-      for (let k = 0; k < n; k++) {
-        const u = k / (n - 1) - 0.5
-        const ph = u * Math.PI * 2.2 + (reduced ? 0 : t * 0.9)
-        const along = u * w
-        const env = Math.cos(u * Math.PI) // strands taper at the ends
-        for (const s of [1, -1]) {
-          const off = Math.sin(ph) * 26 * s
-          at(along * ca - off * sa, along * sa + off * ca, 18 + 8 * env, (0.18 + 0.32 * env) * A, s > 0 ? '#cfe0ff' : '#e1d4ff')
-        }
-      }
-      break
-    }
-    case 'own': {
-      at(0, 0, S * 1.2 * br, 0.26 * A, c.accent)
-      at(0, 0, S * 0.75 * br, 0.3 * A, c.own)
-      at(0, 0, S * 0.3, 0.3 * A, c.own)
-      break
-    }
+    case 'encounter':
+      return c.accent
+    case 'curiosity':
+      return '#b9a7ff'
+    case 'follow':
+      return '#e6c8ff'
+    case 'orbit':
+      return '#8fb4ff'
+    case 'weave':
+      return '#7ce8c9'
+    case 'own':
+      return c.own
   }
 }

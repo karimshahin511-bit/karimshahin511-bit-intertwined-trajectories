@@ -87,7 +87,7 @@ interface Ring {
   color: string
 }
 
-/** Expanding rings of light (the void answering a touch). Pure state; draw with `draw(put)`. */
+/** Expanding blooms of light (the void answering a touch). Pure state; draw with `draw(put)`. */
 export class Ripples {
   rings: Ring[] = []
   total = 0
@@ -109,16 +109,18 @@ export class Ripples {
     for (const r of this.rings) e += r.power * (1 - r.age / r.life) ** 2
     return e
   }
+  /**
+   * Each answer is a bloom of light (group review 2026-12-12: no dotted rings): a soft halo that swells and fades, and a
+   * brief bright core where it was touched.
+   */
   draw(put: Put): void {
     for (const r of this.rings) {
       const u = r.age / r.life
       const e = 1 - (1 - u) ** 3
       const rad = 14 + r.reach * Math.sqrt(r.power) * e
       const a = 0.55 * r.power * (1 - u) ** 2
-      for (let i = 0; i < Ripples.DOTS; i++) {
-        const th = (i / Ripples.DOTS) * Math.PI * 2
-        put(r.x + Math.cos(th) * rad, r.y + Math.sin(th) * rad, Math.max(14, ((Math.PI * 2 * rad) / Ripples.DOTS) * 1.35) * (0.7 + 0.3 * (1 - u)), Math.min(0.9, a * 0.7))
-      }
+      put(r.x, r.y, rad * 2.1, Math.min(0.8, a * 0.55), r.color)
+      put(r.x, r.y, 40 + rad * 0.5, Math.min(0.9, a * 0.5 * (1 - u)), '#ffffff')
     }
   }
 }
