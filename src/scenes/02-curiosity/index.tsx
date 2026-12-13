@@ -276,28 +276,20 @@ function Curiosity(_props: SceneProps) {
 
   const firstInput = useFirstInputPending()
   const showHint = (useHintDelay(m.idle, 9) || firstInput) && (step === 'rest' || step === 'noticed')
-  const glow = () => {
-    const x = (pet.pos.x + other.pos.x) / 2
-    const y = (pet.pos.y + other.pos.y) / 2
-    const d = Math.hypot(other.pos.x - pet.pos.x, other.pos.y - pet.pos.y)
-    const near = Math.max(0, 1 - d / 760)
-    return { x, y, size: 520, opacity: 0.1 + near * 0.55, radius: 0.3, fill: 0.5, ring: 0 }
-  }
-
   // their personal space, readable: it widens and brightens as they grow wary, and glows softly when you are welcome
   const comfort = () => {
     const w = wary.current.w
     const d = Math.hypot(other.pos.x - pet.pos.x, other.pos.y - pet.pos.y)
     const r = 250 + 260 * w
     const welcome = stepRef.current === 'met' ? 0.35 : d < r && w < 0.2 ? 0.16 : 0
-    return { x: other.pos.x, y: other.pos.y, size: r * 2, opacity: 0.1 + w * 0.5 + welcome, radius: 0.46, fill: 0.04 + w * 0.1, ring: 0.45 + w * 0.4 }
+    // fewer lights (user review): the ring shows only when it means something, wariness or a welcome
+    return { x: other.pos.x, y: other.pos.y, size: r * 2, opacity: w * 0.6 + welcome, radius: 0.46, fill: 0.04 + w * 0.1, ring: 0.45 + w * 0.4 }
   }
 
   return (
     <>
       <RelationalAura pet={() => pet.pos} other={() => other.pos} size={300} />
       <CommonLight a={() => pet.pos} b={() => other.pos} />
-      <LiveAura get={glow} color="#a9c7e8" renderOrder={4} />
       {/* no rope or string while following (owner: no lines inside the scenes); the Other's light itself leads */}
       <LiveAura get={comfort} color="#b9a7ff" renderOrder={3} />
       <GrabHalo body={pet} grab={grab} size={360} />
