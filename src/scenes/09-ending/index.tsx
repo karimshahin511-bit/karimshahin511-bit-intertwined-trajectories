@@ -58,7 +58,10 @@ function Ending(_props: SceneProps) {
   const partnerDrive = useRef({ x: partnerX(0), y: Y, size: 96, opacity: 0.28 })
   const playhead = useRef<QuadState>({ x: PLAYHEAD_X(0), y: 351, w: 2, h: 394, opacity: 0.18 })
   const handle = useRef<QuadState>({ x: PLAYHEAD_X(0), y: 548, w: 34, h: 34, opacity: 0.55 })
-  const s = useRef({ t: 0, goal: 0, dragging: false, t0: 0, x0: 0, completed: false, idle: 0, grab: 0, handle: false, hOff: 0, key: 0, keyT: 0, keyAt: 0, keyGoal: 0, prevT: 0, vel: 0, flash: new Float32Array(9), passes: 0, taps: 0 })
+  const s = useRef({ t: 0, goal: 0, dragging: false, t0: 0, x0: 0, completed: false, idle: 0, grab: 0, handle: false, hOff: 0, key: 0, keyT: 0, keyAt: 0, keyGoal: 0, prevT: 0, vel: 0, flash: new Float32Array(9), passes: 0, taps: 0, shine: 0, glows: 0 })
+  /** At the end, a tap on the two lights makes them shine together (as often as you like). */
+  const shineDot = useRef<QuadState>({ x: 720, y: Y, w: 120, h: 120, opacity: 0 })
+  const [shone, setShone] = useState(false)
   const petTrail = useRef<ThreadState>({ pts: Array.from({ length: 14 }, () => ({ x: 0, y: 0 })), opacity: 0, width: 3 })
   const partnerTrail = useRef<ThreadState>({ pts: Array.from({ length: 14 }, () => ({ x: 0, y: 0 })), opacity: 0, width: 3 })
 
@@ -101,6 +104,16 @@ function Ending(_props: SceneProps) {
         else goTo(st.t0 + (e.x - st.x0) / PX_PER_STEP)
       } else if (e.type === 'up' && st.dragging) {
         st.dragging = false
+        // at the end, a tap on the pair: their light shines out together
+        const mx = (pet.pos.x + partner.pos.x) / 2
+        if (!e.moved && st.completed && Math.abs(e.x - mx) <= 190 && Math.abs(e.y - Y) <= 110) {
+          st.shine = 1
+          st.glows++
+          setShone(true)
+          sound.cue('shimmer', { gap: 0.4 })
+          st.handle = false
+          return
+        }
         // a tap on a station jumps to it; elsewhere the right half steps forward, the left half back
         let near = -1
         for (let i = 0; i <= STEPS; i++) if (Math.hypot(e.x - STATION_X(i), e.y - TRACK_Y) <= 30) near = i
@@ -237,7 +250,13 @@ function Ending(_props: SceneProps) {
       qt.pts[i].x = qx0 - qwalk * u
       qt.pts[i].y = Y + 3 * Math.sin(u * 6 + st.t + 1.7)
     }
-    dbgB('ending', { t: st.t, goal: st.goal, passes: st.passes, taps: st.taps, flash: fl, vel: st.vel })
+    st.shine = Math.max(0, st.shine - dt * 0.7)
+    const sd = shineDot.current
+    sd.x = (pet.pos.x + partner.pos.x) / 2
+    sd.y = Y
+    sd.w = sd.h = 120 + 420 * smooth(st.shine)
+    sd.opacity = 0.75 * smooth(st.shine)
+    dbgB('ending', { glows: st.glows, t: st.t, goal: st.goal, passes: st.passes, taps: st.taps, flash: fl, vel: st.vel })
     fieldState.energy = damp(fieldState.energy, 0.2 + 0.35 * (st.t / STEPS) + 0.25 * fl, 2, dt)
     void input
   })
@@ -263,6 +282,8 @@ function Ending(_props: SceneProps) {
       <GlowLayer count={STEPS * DOTS_PER_SEG + 9 + 10} fill={fillTrack} renderOrder={5} />
       <GlowDot state={handle} color="#ffffff" hard={0.3} renderOrder={7} />
       <GestureCue gesture="drag" at={{ x: petX(0) + 92, y: Y }} on={hint} size={200} />
+      <GlowDot state={shineDot} color="#fff2d6" renderOrder={6} />
+      <GestureCue gesture="tap" at={() => ({ x: (pet.pos.x + partner.pos.x) / 2, y: Y })} on={pos >= STEPS && !shone} size={200} />
       <CommonLight a={() => pet.pos} b={() => partnerDrive.current} />
       <Partner drive={partnerDrive} size={96} state={PARTNER_STATES[pos]} />
       <Pet body={pet} size={96} state={PET_STATES[pos]} />
