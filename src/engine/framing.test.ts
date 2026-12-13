@@ -38,3 +38,21 @@ describe('emotional framing', () => {
     expect(f.y).toBeCloseTo(300, 6)
   })
 })
+
+describe('directed shots', () => {
+  it('a close-up centres on the Pet and lets it fill the screen, within the wide view', async () => {
+    const { framingTarget, SHOT_MAX_ZOOM } = await import('./framing')
+    const t = framingTarget({ x: 720, y: 450 }, null, 0, m, 1, { zoom: 2.3, focus: 'pet' })
+    expect(t).toEqual({ zoom: 2.3, x: 0, y: 0 })
+    const big = framingTarget({ x: 720, y: 450 }, null, 0, m, 1, { zoom: 9, focus: 'pet' })
+    expect(big.zoom).toBe(SHOT_MAX_ZOOM)
+    const edge = framingTarget({ x: 1400, y: 60 }, null, 0, m, 1, { zoom: 2, focus: 'pet' })
+    expect(Math.abs(edge.x)).toBeLessThanOrEqual((m.visW / 2) * (1 - 1 / 2) + 1e-9)
+  })
+  it('a pair shot centres between the two', async () => {
+    const { framingTarget } = await import('./framing')
+    const t = framingTarget({ x: 620, y: 450 }, { x: 820, y: 450 }, 0, m, 1, { zoom: 1.8, focus: 'pair' })
+    expect(t.x).toBeCloseTo(0, 6)
+    expect(t.zoom).toBe(1.8)
+  })
+})

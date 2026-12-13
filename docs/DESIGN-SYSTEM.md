@@ -133,6 +133,17 @@ stays wide. It never shows more than the wide shot. Reduce motion keeps it still
 The backdrop is a soft, low-detail wash of its own light (a shallow depth of field) and darkens away from the
 characters, so the pair is the subject (`backdropLook.simple`, 0..1).
 
+Directed shots (`setShot`), as a calm app plays with the size of its character: at key beats the camera moves in so
+the Pet fills about half the screen, then pulls back as the world opens. Shots ease slowly (a dolly, not a cut),
+stay between 1× and 4.5×, and end when the scene ends.
+
+| Scene | Shot |
+|---|---|
+| 03 Connection | the pair, 1.7×, while they are woven together |
+| 05 Rejection | the Pet alone, 3×, in the dark |
+| 06 Withdrawal | the Pet, 4.2×, pulling back to 1× as the light returns |
+| 07 Real meeting | the pair, 1.5× while stroked, 1.9× when their light answers |
+
 ### Flow
 
 Auto continue (on by default, in Settings): a finished scene waits 4 s, goes to the graph, the line is drawn

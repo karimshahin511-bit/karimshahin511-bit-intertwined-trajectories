@@ -6,6 +6,7 @@ import { fieldState } from '../../engine/field'
 import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
 import { usePhysics } from '../../physics'
 import { useScene } from '../api'
+import { setShot, type Shot } from '../../engine/framing'
 import { setRelational } from '../../engine/relational'
 import { emitNarrative } from '../../narrative/events'
 import { useSceneBeats } from '../../narrative/useBeat'
@@ -35,6 +36,8 @@ const CIRCLE_S = 2
  * shyness of the pointer relaxes as the light returns, and a slow field of motes opens out around it. If you stop
  * breathing the space closes again, very slowly.
  */
+const closeUp: Shot = { zoom: 4.2, focus: 'pet' }
+
 function Withdrawal(_props: SceneProps) {
   const api = useScene(6)
   const world = usePhysics()
@@ -253,6 +256,10 @@ function Withdrawal(_props: SceneProps) {
     st.breath = damp(st.breath, breathTarget, reduced ? 20 : 3.2, dt)
     st.level = damp(st.level, st.done ? 1 : clamp01(h / HOLD_TOTAL), 4 * quick, dt)
     const L = st.level
+    // perspective (after Headspace): alone and small inside, the Pet fills half the screen; as its own light returns the
+    // camera pulls back and the world opens again
+    closeUp.zoom = 4.2 - 3.2 * smooth(L)
+    setShot(L > 0.985 ? null : closeUp)
     // holding turns the triangle into the hexagon and restores the Pet's OWN light, progressively (released: it keeps what it has)
     lightAt.current += dt
     if (lightAt.current > 0.2 && !st.done) {

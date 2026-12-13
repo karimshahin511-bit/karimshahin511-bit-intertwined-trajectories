@@ -8,6 +8,7 @@ import { input, subscribeGesture, subscribeKeys, subscribePinch, subscribeWheel 
 import { rewindInput, useBody, useField, usePhysics } from '../../physics'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
+import { setShot } from '../../engine/framing'
 import type { SceneModule, SceneProps } from '../types'
 import { useSceneBeats } from '../../narrative/useBeat'
 import { setAnxiety, setRelational } from '../../engine/relational'
@@ -165,6 +166,8 @@ function Connection(_props: SceneProps) {
     fieldState.shadow = 0.9
     // the heart: a flutter as they touch, racing as the black hole swallows the shared light
     setAnxiety(step === 'blackhole' ? 0.85 : step === 'touch' ? 0.35 : step === 'loose' ? 0.45 : 0)
+    // bound together, the two fill the screen; the black hole pulls back to show how small they are
+    setShot(step === 'held-3' || step === 'woven' || step === 'answered' ? { zoom: 1.7, focus: 'pair' } : null)
     fieldState.mood = step === 'blackhole' ? 'withdrawn' : step === 'loose' ? 'withdrawn' : step === 'held-3' || step === 'woven' || step === 'answered' ? 'warm' : step === 'apart' ? 'curious' : 'connected'
     if (step === 'woven' || step === 'pulse' || step === 'answered') complete()
   }, [step, pet, other, field, reducedMotion, complete])

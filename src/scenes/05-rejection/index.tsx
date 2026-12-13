@@ -7,6 +7,7 @@ import { useBody, useField, usePhysics } from '../../physics'
 import { subscribeKeys } from '../../engine/input'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
+import { setShot } from '../../engine/framing'
 import type { SceneModule, SceneProps } from '../types'
 import { useSceneBeats } from '../../narrative/useBeat'
 import { emitNarrative } from '../../narrative/events'
@@ -160,6 +161,8 @@ function Rejection(_props: SceneProps) {
     field.strength = step === 'start' || step === 'acting' ? -2.2e7 : 0
     // the heart: racing as the Pet reaches and is refused, pounding at the jealousy, slow and heavy in the dark
     setAnxiety({ start: 0.55, acting: 0.75, alt: 0.6, consequence: 0.7, compare: 0.95, dark: 0.4 }[step])
+    // in the dark the world shrinks to the Pet alone: a close-up (perspective after Headspace)
+    setShot(step === 'dark' ? { zoom: 3.0, focus: 'pet' } : null)
   }, [step, pet, other, field, reducedMotion])
   useEffect(
     () => () => {

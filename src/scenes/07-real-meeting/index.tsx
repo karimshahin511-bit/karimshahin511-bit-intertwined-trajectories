@@ -9,6 +9,9 @@ import { subscribeGesture, subscribeKeys } from '../../engine/input'
 import { usePhysics } from '../../physics'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
+import { setShot } from '../../engine/framing'
+import { figmaToWorld, worldToScreen } from '../../engine/stage'
+import { getStage } from '../../engine/metrics'
 import type { SceneModule, SceneProps } from '../types'
 import { sound } from '../../sound/engine'
 import { CommonLight, SpeedMeter, slowness, GlowDot, clamp01, damp, smooth, useBody, useField, useRewindRef, useRewindState, useStageClock, dbgB, type QuadState } from '../kit'
@@ -29,6 +32,13 @@ const PA_WAIT = { x: 792, y: 294 } // alt: the Partner waits, unhurried, driftin
 const HOLD_SECONDS = 2
 /** Pointer path (Figma px) of gentle strokes over the pair that fills the meeting, like HOLD_SECONDS of a held key. */
 const STROKE_PX = 900
+/** Debug: where the pair's midpoint is on screen, after the camera has moved. */
+const pairOnScreen = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+  const m = getStage()
+  const w = figmaToWorld((a.x + b.x) / 2, (a.y + b.y) / 2, m)
+  const p = worldToScreen(w.x, w.y, m)
+  return { x: Math.round(p.x), y: Math.round(p.y) }
+}
 const HIT = 135
 
 const petPath = (u: number) => ({ x: PET0.x + (PET1.x - PET0.x) * u, y: PET0.y + (PET1.y - PET0.y) * u + 37 * Math.sin(Math.PI * u) })
@@ -61,6 +71,8 @@ function RealMeeting(_props: SceneProps) {
     phaseRef.current = p
     // a nervous heart at the first real meeting, calming once they are together
     setAnxiety(p === 'start' ? 0.35 : 0.1)
+    // the light answers: the camera comes in on the two of them
+    setShot(p === 'hold' ? { zoom: 1.5, focus: 'pair' } : p === 'consequence' ? { zoom: 1.9, focus: 'pair' } : null)
     setPhaseState(p)
     const a = apiRef.current
     a.narrate(meta.narrative[p] ?? meta.narrative.start)
@@ -255,7 +267,7 @@ function RealMeeting(_props: SceneProps) {
     L.w = L.h = 60 + 150 * lv
     L.opacity = damp(L.opacity, lv * 0.9, 4, dt)
     fieldState.energy = damp(fieldState.energy, 0.25 + 0.4 * closeness + 0.3 * hp + 0.2 * st.prox, 2, dt)
-    dbgB('meeting', { stroke: hp, near: st.near, prox: st.prox, dist, light: L.opacity, partnerY: partner.pos.y, petY: pet.pos.y })
+    dbgB('meeting', { mid: pairOnScreen(pet.pos, partner.pos), stroke: hp, near: st.near, prox: st.prox, dist, light: L.opacity, partnerY: partner.pos.y, petY: pet.pos.y })
   })
 
 

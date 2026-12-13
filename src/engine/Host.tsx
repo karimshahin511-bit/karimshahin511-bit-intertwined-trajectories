@@ -11,7 +11,7 @@ import { useJourney } from '../state/store'
 import { postFx } from './postfx'
 import { stepRelational, cameraBeat, setNearness, nearnessFromDistance, anxiety } from './relational'
 import { petPair, petToOtherDistance } from '../motion/registry'
-import { framingTarget } from './framing'
+import { framingTarget, shot } from './framing'
 import { liveView } from './stage'
 import { OpticsPass } from './optics/transitions'
 
@@ -48,7 +48,8 @@ function StageRig() {
     const pair = j.phase === 'scene' && !reduced ? petPair() : { pet: null, other: null }
     const goal = framingTarget(pair.pet, pair.other, anxiety.value, getStage())
     if (!j.paused) {
-      const k = 1 - Math.exp(-1.3 * Math.min(dt, 0.1))
+      // a directed shot is a slow dolly; the automatic framing follows a little quicker
+      const k = 1 - Math.exp(-(shot.current ? 0.75 : 1.3) * Math.min(dt, 0.1))
       view.current.zoom += (goal.zoom - view.current.zoom) * k
       view.current.x += (goal.x - view.current.x) * k
       view.current.y += (goal.y - view.current.y) * k

@@ -217,12 +217,14 @@ test.describe('interaction B: genesis and scenes 5-10', () => {
     await page.mouse.move(640, 395, { steps: 6 })
     await page.mouse.up()
     await waitNarrative(page, 'There you are.', 30_000)
-    await page.mouse.move(700, 391)
+    // the camera frames the pair, so find them on screen
+    const mid = (await B(page, 'meeting')).mid as { x: number; y: number }
+    await page.mouse.move(mid.x, mid.y)
     await page.mouse.down()
     // a press held still is not the gesture: nothing fills
     await page.waitForTimeout(1_200)
     expect((await B(page, 'meeting')).stroke).toBe(0)
-    await strokeUntil(page, 700, 391, () => waitNarrative(page, 'Real. Two lights in the same room.', 45_000))
+    await strokeUntil(page, mid.x, mid.y, () => waitNarrative(page, 'Real. Two lights in the same room.', 45_000))
     await page.mouse.up()
     await expect.poll(async () => (await dbg(page)).settled, { timeout: 5_000 }).toBe(true)
     await expect(page.getByTestId('continue')).toBeVisible({ timeout: 30_000 })

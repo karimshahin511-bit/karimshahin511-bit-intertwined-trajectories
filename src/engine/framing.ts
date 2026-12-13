@@ -14,9 +14,34 @@ export const FRAME_PAN = 0.65
 /** Scenes may soften or switch off the framing (0..1), e.g. where the whole frame must stay in view. */
 export const framing = { strength: 1 }
 
+/**
+ * Directed shots (group review 2026-12-13, after Headspace's animations): at chosen moments a scene asks for a shot and
+ * the camera dollies to it, slowly. A close-up can let the Pet fill half the screen (zoom ~2.3), then the camera pulls
+ * back and the world opens again. `null` returns to the automatic framing. Reset between scenes.
+ */
+export interface Shot {
+  zoom: number
+  focus: 'pet' | 'pair' | { x: number; y: number }
+}
+export const SHOT_MAX_ZOOM = 4.5
+export const shot: { current: Shot | null } = { current: null }
+export function setShot(s: Shot | null): void {
+  shot.current = s
+}
+
 type Pt = { x: number; y: number }
 
-export function framingTarget(pet: Pt | null, other: Pt | null, anxiety: number, m: StageMetrics, strength = framing.strength): { zoom: number; x: number; y: number } {
+export function framingTarget(pet: Pt | null, other: Pt | null, anxiety: number, m: StageMetrics, strength = framing.strength, directed: Shot | null = shot.current): { zoom: number; x: number; y: number } {
+  if (directed) {
+    const zoom = Math.min(SHOT_MAX_ZOOM, Math.max(1, directed.zoom))
+    const f = directed.focus
+    const at = f === 'pet' ? pet : f === 'pair' ? (pet && other ? { x: (pet.x + other.x) / 2, y: (pet.y + other.y) / 2 } : pet) : f
+    if (!at) return { zoom: 1, x: 0, y: 0 }
+    const w = figmaToWorld(at.x, at.y, m)
+    const mx = (m.visW / 2) * (1 - 1 / zoom)
+    const my = (m.visH / 2) * (1 - 1 / zoom)
+    return { zoom, x: Math.min(mx, Math.max(-mx, w.x)), y: Math.min(my, Math.max(-my, w.y)) }
+  }
   if (!pet || strength <= 0) return { zoom: 1, x: 0, y: 0 }
   const n = other ? nearnessFromDistance(Math.hypot(other.x - pet.x, other.y - pet.y)) : 0
   const zoom = 1 + strength * (FRAME_ZOOM * n + 0.05 * Math.min(1, Math.max(0, anxiety)))
