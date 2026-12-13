@@ -36,7 +36,8 @@ const SCENE_BED: Partial<Record<BeatId, Partial<Beds>>> = {
   jealousy: { scene: 'party' },
   darkness: { scene: 'empty-room', extra: 'heartbeat', extra2: 'bulb' },
   withdrawal: { scene: 'sad-song', extra: 'empty-room' },
-  'partner-meeting': { scene: 'restaurant' },
+  // the first real meeting: the nerve it takes, not a restaurant (owner review 2026-12-13: emotional sound only)
+  'partner-meeting': { scene: 'courage' },
   'partner-moments': { scene: 'vinyl', extra: 'clock' },
   'ending-positive': { scene: 'water' },
 }
@@ -75,7 +76,9 @@ export const GENESIS_CUE: Partial<Record<GenesisStepId, string>> = {
 
 /** Cues for the beats entered (one-shots on top of the beds). */
 export const BEAT_CUE: Partial<Record<BeatId, string>> = {
+  curiosity: 'noticing', // the first time the Pet sees the other light
   following: 'heartbeat-boom',
+  blackhole: 'time-stop', // the shared motion falls out of step
   rejection: 'stepping-back',
   jealousy: 'someone-else',
   'ending-peaceful': 'always-glowing',

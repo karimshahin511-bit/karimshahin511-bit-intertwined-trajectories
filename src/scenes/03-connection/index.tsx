@@ -145,7 +145,7 @@ function Connection(_props: SceneProps) {
     if (step === 'woven' && ++woven.current >= 3) go('blackhole') // woven for a while: the black hole emerges
     if (step === 'held-3') emitNarrative({ type: 'hold-complete', beat: 'connection', target: 'connection' })
     if (step === 'touch') sound.cue('heartbeat-boom')
-    if (step === 'answered') sound.cue('chatting')
+    if (step === 'answered') sound.cue('moon-expanding') // answered: their light opens outward
     sound.layer('gesture', step === 'held-1' || step === 'held-2' ? 'puzzle-drag' : null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step])
