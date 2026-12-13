@@ -145,7 +145,9 @@ test.describe('03 Connection', () => {
     await said(page, /Paths crossing/, 20_000)
     await page.mouse.up()
     await said(page, /A pulse from them/, 12_000)
-    await page.mouse.click(870, 452) // the Partner's head
+    // the Partner's head, wherever the camera has framed it
+    const at = await page.evaluate(() => (window as unknown as { __IT_B: { orbit: { otherOnScreen: { x: number; y: number } } } }).__IT_B.orbit.otherOnScreen)
+    await page.mouse.click(at.x, at.y)
     await said(page, /Answered/)
     await expectContinue(page, 3)
     expect(errors, errors.join('\n')).toEqual([])
