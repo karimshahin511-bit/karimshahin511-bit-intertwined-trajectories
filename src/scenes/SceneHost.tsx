@@ -4,6 +4,7 @@ import { PhysicsProvider } from '../physics'
 import { BackgroundLayer, type BackgroundSource } from '../engine/optics'
 import { fieldState, resetFieldState } from '../engine/field'
 import { setAnxiety } from '../engine/relational'
+import { framing } from '../engine/framing'
 import { LAZY_SCENES, readyScene } from './index'
 import motion from '../data/figma/motion.json'
 import { SCENE_META } from '../data/journey'
@@ -35,6 +36,7 @@ export function SceneHost({ id, epoch }: { id: number | null; epoch: number }) {
     return () => {
       resetFieldState()
       setAnxiety(0)
+      framing.strength = 1
     }
   }, [meta])
 

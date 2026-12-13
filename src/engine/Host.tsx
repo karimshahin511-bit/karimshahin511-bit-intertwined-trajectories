@@ -6,11 +6,13 @@ import { BlendFunction } from 'postprocessing'
 import * as THREE from 'three'
 import { attachKeys, attachPointer } from './input'
 import { computeStage } from './stage'
-import { useStageMetrics } from './metrics'
+import { getStage, useStageMetrics } from './metrics'
 import { useJourney } from '../state/store'
 import { postFx } from './postfx'
-import { stepRelational, cameraBeat, setNearness, nearnessFromDistance } from './relational'
-import { petToOtherDistance } from '../motion/registry'
+import { stepRelational, cameraBeat, setNearness, nearnessFromDistance, anxiety } from './relational'
+import { petPair, petToOtherDistance } from '../motion/registry'
+import { framingTarget } from './framing'
+import { liveView } from './stage'
 import { OpticsPass } from './optics/transitions'
 
 /**
@@ -25,6 +27,7 @@ function StageRig() {
   const camera = useThree((s) => s.camera)
   const setMetrics = useStageMetrics((s) => s.set)
   const base = useRef(1)
+  const view = useRef({ zoom: 1, x: 0, y: 0 })
   useEffect(() => {
     const m = computeStage(size.width, size.height)
     base.current = m.scale
@@ -40,12 +43,28 @@ function StageRig() {
     // the closer the Pet is to another light, the faster its heart (every scene)
     setNearness(nearnessFromDistance(petToOtherDistance()))
     if (!j.paused) stepRelational(dt)
+    // emotional framing: in a scene the shot tightens on the pair as they come close (src/engine/framing.ts)
+    const reduced = j.settings.reducedMotion
+    const pair = j.phase === 'scene' && !reduced ? petPair() : { pet: null, other: null }
+    const goal = framingTarget(pair.pet, pair.other, anxiety.value, getStage())
+    if (!j.paused) {
+      const k = 1 - Math.exp(-1.3 * Math.min(dt, 0.1))
+      view.current.zoom += (goal.zoom - view.current.zoom) * k
+      view.current.x += (goal.x - view.current.x) * k
+      view.current.y += (goal.y - view.current.y) * k
+    }
+    const beat = cameraBeat(reduced)
+    liveView.zoom = view.current.zoom * beat
+    liveView.x = view.current.x
+    liveView.y = view.current.y
     if (camera instanceof THREE.OrthographicCamera) {
-      const z = base.current * cameraBeat(j.settings.reducedMotion)
+      const z = base.current * liveView.zoom
       if (Math.abs(camera.zoom - z) > 1e-6) {
         camera.zoom = z
         camera.updateProjectionMatrix()
       }
+      camera.position.x = liveView.x
+      camera.position.y = liveView.y
     }
   })
   return null

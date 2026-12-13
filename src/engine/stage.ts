@@ -69,16 +69,29 @@ export function worldToFigma(wx: number, wy: number, m: StageMetrics = DEFAULT_S
   return { x: wx / m.compress + FRAME.w / 2, y: FRAME.h / 2 - wy }
 }
 
-/** CSS px inside the canvas -> Figma px. */
-export function screenToFigma(px: number, py: number, m: StageMetrics): WorldPoint {
-  const wx = (px - m.width / 2) / m.scale
-  const wy = -(py - m.height / 2) / m.scale
+/**
+ * The live camera on top of the stage fit: an extra zoom (emotional framing x heartbeat) and the world point the camera
+ * centres on. Written once per frame by the engine host; identity everywhere else (tests, server).
+ */
+export interface CameraView {
+  zoom: number
+  x: number
+  y: number
+}
+export const liveView: CameraView = { zoom: 1, x: 0, y: 0 }
+
+/** CSS px inside the canvas -> Figma px (follows the live camera, so input lands where things are drawn). */
+export function screenToFigma(px: number, py: number, m: StageMetrics, v: CameraView = liveView): WorldPoint {
+  const k = m.scale * v.zoom
+  const wx = (px - m.width / 2) / k + v.x
+  const wy = -(py - m.height / 2) / k + v.y
   return worldToFigma(wx, wy, m)
 }
 
 /** World units -> CSS px inside the canvas. */
-export function worldToScreen(wx: number, wy: number, m: StageMetrics): WorldPoint {
-  return { x: m.width / 2 + wx * m.scale, y: m.height / 2 - wy * m.scale }
+export function worldToScreen(wx: number, wy: number, m: StageMetrics, v: CameraView = liveView): WorldPoint {
+  const k = m.scale * v.zoom
+  return { x: m.width / 2 + (wx - v.x) * k, y: m.height / 2 - (wy - v.y) * k }
 }
 
 /** Figma-space size to world size (sizes are not compressed). */

@@ -73,6 +73,24 @@ export function breathNear(x: number, y: number, maxDist = 150): number | null {
   return best
 }
 
+/** The visible Pet and the nearest visible other light (rendered Figma px), for the camera framing. */
+export function petPair(): { pet: { x: number; y: number } | null; other: { x: number; y: number } | null } {
+  let pet: StageEntry | null = null
+  for (const e of entries.values()) if (e.kind === 'pet' && e.presence >= 0.3) pet = e
+  if (!pet) return { pet: null, other: null }
+  let best: StageEntry | null = null
+  let bd = Infinity
+  for (const e of entries.values()) {
+    if (e === pet || e.kind === 'pet' || e.presence < 0.3) continue
+    const d = Math.hypot(e.rx - pet.rx, e.ry - pet.ry)
+    if (d < bd) {
+      bd = d
+      best = e
+    }
+  }
+  return { pet: { x: pet.rx, y: pet.ry }, other: best ? { x: best.rx, y: best.ry } : null }
+}
+
 /** Distance (Figma px, rendered positions) from the visible Pet to the nearest visible Partner or Other; Infinity if none. */
 export function petToOtherDistance(): number {
   let pet: StageEntry | null = null
