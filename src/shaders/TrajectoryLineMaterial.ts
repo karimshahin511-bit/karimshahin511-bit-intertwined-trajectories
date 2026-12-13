@@ -114,6 +114,8 @@ uniform float uProgress; uniform float uStart; uniform float uTime; uniform floa
 // the part of the line before uFadeTo fades by uFadeK (an old relationship fading as a new connection forms)
 uniform float uFadeTo; uniform float uFadeK;
 uniform float uTail; uniform float uTailLen; uniform float uGlint;
+// a thin chromatic fringe along the line, cool on one side and warm on the other (the GlowLab lines)
+uniform float uFringe;
 void main(){
   float r = abs(vSide);
   float aa = 0.08;
@@ -131,7 +133,9 @@ void main(){
   float trail = mix(1.0, 0.62 + 0.38 * tail, uTail);
   float glint = uGlint * pow(max(0.0, sin(vT * 517.0) * sin(vT * 293.0 + uTime * 0.9)), 40.0) * core;
   vec3 col = (uColor * core * shimmer + uGlow * (halo + head * (1.0 - r))) * trail + vec3(1.0) * glint;
-  float a = clamp((core + halo * 0.8) * trail + head * 0.6 + glint, 0.0, 1.0) * mask * uOpacity;
+  float edge = exp(-pow((r - uCoreFrac - 0.07) * 9.0, 2.0)) * uFringe * trail;
+  col += edge * (vSide > 0.0 ? vec3(0.35, 0.55, 1.0) : vec3(1.0, 0.55, 0.35));
+  float a = clamp((core + halo * 0.8 + edge * 0.6) * trail + head * 0.6 + glint, 0.0, 1.0) * mask * uOpacity;
   gl_FragColor = vec4(col * a, a);
   #include <colorspace_fragment>
 }
@@ -174,6 +178,7 @@ export function createTrajectoryLineMaterial(opts: TrajectoryOptions = {}) {
       uTail: { value: 0 },
       uTailLen: { value: 0.12 },
       uGlint: { value: 0 },
+      uFringe: { value: 0 },
     },
   })
 }

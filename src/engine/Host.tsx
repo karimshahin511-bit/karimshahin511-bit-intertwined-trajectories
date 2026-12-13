@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { PerformanceMonitor } from '@react-three/drei'
-import { EffectComposer, Bloom, Noise, Vignette } from '@react-three/postprocessing'
-import { BlendFunction } from 'postprocessing'
+import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing'
+import { LensEffect } from './optics/LensEffect'
 import * as THREE from 'three'
 import { attachKeys, attachPointer } from './input'
 import { computeStage } from './stage'
@@ -74,7 +74,11 @@ function StageRig() {
 function Post({ low }: { low: boolean }) {
   const reduced = useJourney((s) => s.settings.reducedMotion)
   const bloom = useRef<{ intensity: number } | null>(null)
-  const base = low ? 0.18 : 0.3
+  const base = low ? 0.26 : 0.42
+  // the soft lens over everything (grain, a chromatic fringe, a touch of blur): the GlowLab look
+  const lens = useMemo(() => new LensEffect(), [])
+  useEffect(() => () => lens.dispose(), [lens])
+  lens.still = reduced
   // scenes ease the bloom through `postFx.bloom` (the opening flight swells it, the moon dims it)
   useFrame(() => {
     if (bloom.current) bloom.current.intensity = base * Math.max(0.2, Math.min(2.2, postFx.bloom))
@@ -82,9 +86,9 @@ function Post({ low }: { low: boolean }) {
   return (
     <EffectComposer multisampling={0} enableNormalPass={false}>
       <OpticsPass />
-      <Bloom ref={bloom as never} mipmapBlur intensity={base} luminanceThreshold={0.9} luminanceSmoothing={0.2} radius={0.6} />
-      <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={reduced ? 0 : 0.025} />
-      <Vignette offset={0.45} darkness={0.2} />
+      <Bloom ref={bloom as never} mipmapBlur intensity={base} luminanceThreshold={0.62} luminanceSmoothing={0.3} radius={0.78} />
+      <primitive object={lens} />
+      <Vignette offset={0.4} darkness={0.32} />
     </EffectComposer>
   )
 }

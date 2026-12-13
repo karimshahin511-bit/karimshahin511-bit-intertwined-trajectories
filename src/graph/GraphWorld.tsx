@@ -132,6 +132,8 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
   const dust = useMemo(() => new GlowPoints(DUST.length, 0.5), [])
   const halos = useMemo(() => new GlowPoints(GRAPH_NODES.length + 2 + SHAPE_PTS, 1), [])
   const cores = useMemo(() => new GlowPoints(GRAPH_NODES.length + 2 + SHAPE_PTS, 0.18), [])
+  // each lived node is a small four-point star (the GlowLab look)
+  const stars = useMemo(() => new GlowPoints(GRAPH_NODES.length, 1, true), [])
   // the lights the two form where they meet (group sketch): halo in the episode's light, a warm white heart
   const meetHalo = useMemo(() => new GlowPoints(MEETINGS.length * 2, 1), [])
   const meetAlpha = useRef<number[]>(MEETINGS.map(() => 0))
@@ -158,8 +160,9 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
       ghostOld.dispose()
       oldBloom.dispose()
       washes.dispose()
+      stars.dispose()
     },
-    [petGeo, partnerGeo, petMat, partnerMat, dust, halos, cores, meetHalo, ghostPet, ghostPartner, petBloom, partnerBloom, washes, oldGeo, oldMat, ghostOld, oldBloom],
+    [petGeo, partnerGeo, petMat, partnerMat, dust, halos, cores, meetHalo, ghostPet, ghostPartner, petBloom, partnerBloom, washes, oldGeo, oldMat, ghostOld, oldBloom, stars],
   )
 
   useFrame((_, dt) => {
@@ -194,6 +197,7 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
       m.uniforms.uTail.value = 1
       m.uniforms.uTailLen.value = 0.14
       m.uniforms.uHeadGlow.value = 0.5
+      m.uniforms.uFringe.value = 0.55
     }
     petMat.uniforms.uProgress.value = pr.petEnd
     petMat.uniforms.uStart.value = pr.petStart
@@ -267,6 +271,7 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
       const swell = done ? 1.35 : 1
       halos.set(i, nx, ny, (hot ? 34 : isNext ? 18 + 4 * pulse : 18) * swell, al * (hot ? 0.95 : done ? 0.72 : 0.5), tint)
       cores.set(i, nx, ny, hot ? 6.8 : 4.5, Math.min(1, al * 0.95 + (hot ? 0.2 : 0)), done ? '#ffffff' : '#ffffff')
+      stars.set(i, nx, ny, (hot ? 44 : done ? 34 : 24) * (reduced ? 1 : 1 + 0.06 * Math.sin(t * 1.3 + i)), al * (done || hot ? 0.95 : 0.5), '#ffffff')
     })
     // heads
     const hi = GRAPH_NODES.length
@@ -303,6 +308,7 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
     }
     halos.commit(px)
     cores.commit(px)
+    stars.commit(px)
 
     // a light where they meet (one warm light, the same every time): formed once the node is lived; the old relationship's lights fade with its line
     MEETINGS.forEach((i, k) => {
@@ -353,6 +359,7 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
       {/* group review (2026-12-12): one colour per character keeps the chart readable; the episodes' own lights are no longer drawn on the lines */}
       <primitive object={halos.points} renderOrder={6} />
       <primitive object={cores.points} renderOrder={7} />
+      <primitive object={stars.points} renderOrder={7} />
     </group>
   )
 }

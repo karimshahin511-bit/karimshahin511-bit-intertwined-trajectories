@@ -14,10 +14,18 @@ const frag = /* glsl */ `
 precision highp float;
 varying float vAlpha; varying vec3 vColor;
 uniform float uSoft;
+// 1: a four-point star (a bright heart, two thin crossed rays fading out), as the GlowLab nodes
+uniform float uStar;
 void main(){
   vec2 c = gl_PointCoord - 0.5;
   float r = length(c) * 2.0;
   float a = (1.0 - smoothstep(1.0 - uSoft, 1.0, r)) * vAlpha;
+  if (uStar > 0.5) {
+    vec2 q = abs(c) * 2.0;
+    float rays = exp(-q.x * 34.0) * (1.0 - q.y) + exp(-q.y * 34.0) * (1.0 - q.x);
+    float heart = exp(-r * r * 60.0);
+    a = clamp(rays * 0.9 + heart, 0.0, 1.0) * (1.0 - smoothstep(0.85, 1.0, r)) * vAlpha;
+  }
   gl_FragColor = vec4(vColor * a, a);
   #include <colorspace_fragment>
 }
@@ -34,7 +42,7 @@ export class GlowPoints {
   private tmp = new THREE.Color()
   readonly count: number
 
-  constructor(count: number, soft: number) {
+  constructor(count: number, soft: number, star = false) {
     this.count = count
     this.pos = new Float32Array(count * 3)
     this.size = new Float32Array(count)
@@ -56,7 +64,7 @@ export class GlowPoints {
       blendEquation: THREE.AddEquation,
       blendSrc: THREE.OneFactor,
       blendDst: THREE.OneMinusSrcAlphaFactor,
-      uniforms: { uPx: { value: 1 }, uSoft: { value: soft } },
+      uniforms: { uPx: { value: 1 }, uSoft: { value: soft }, uStar: { value: star ? 1 : 0 } },
     })
     this.points = new THREE.Points(g, this.material)
     this.points.frustumCulled = false
