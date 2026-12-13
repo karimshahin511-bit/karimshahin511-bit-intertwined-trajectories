@@ -84,3 +84,19 @@ describe('the Graph World as an emotional chart (group sketch): time to the righ
     for (const u of samples(20)) expect(travelAlong('neutral', u)).toBeCloseTo(u)
   })
 })
+
+describe('two people, two lines', () => {
+  it('the first line ends at the rejection and drifts away; the new partner line starts on its own after Withdrawal', async () => {
+    const { partnerSplit, OLD_OTHER_PTS, NEW_PARTNER_PTS } = await import('./journeyPath')
+    const { nodeFraction } = await import('./data')
+    expect(partnerSplit(0)).toEqual({ old: 0, neo: 0 })
+    expect(partnerSplit(nodeFraction('partner', 6)).old).toBeCloseTo(1, 5)
+    expect(partnerSplit(nodeFraction('partner', 6)).neo).toBe(0)
+    expect(partnerSplit(1).old).toBeCloseTo(1, 6)
+    expect(partnerSplit(1).neo).toBeCloseTo(1, 6)
+    // the two lines do not touch: the new one starts well away from where the old one ends
+    const end = OLD_OTHER_PTS[OLD_OTHER_PTS.length - 1]
+    const start = NEW_PARTNER_PTS[0]
+    expect(Math.hypot(end.x - start.x, end.y - start.y)).toBeGreaterThan(60)
+  })
+})

@@ -134,3 +134,51 @@ export const JOURNEY_BOUNDS = (() => {
   const y1 = Math.max(...all.map((p) => p.y))
   return { x0, x1, y0, y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 }
 })()
+
+/**
+ * Two people, two lines (user review, 2026-12-13): the first person's line ends at the rejection (node 5) and drifts
+ * up and away; the new partner's line is a new line, starting on its own after the Withdrawal (node 6). Nothing joins
+ * them, so the new connection is never read as the old one coming back. PARTNER_JOURNEY still times the reveal.
+ */
+const P = PARTNER_JOURNEY
+const arc = (pts: Pt[]): number[] => {
+  const c = [0]
+  for (let i = 1; i < pts.length; i++) c.push(c[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y))
+  return c
+}
+const P_ARC = arc(P.pts)
+const P_LEN = P_ARC[P_ARC.length - 1]
+const I5 = P.nodeIdx[5]
+const I6 = P.nodeIdx[6]
+/** How far the first person's line drifts after the rejection, then ends (symbol units). */
+const DRIFT = { dx: EPISODE_W * 0.55, dy: -VALENCE_H * 0.55 }
+const DRIFT_N = 40
+export const OLD_OTHER_PTS: Pt[] = (() => {
+  const end = P.pts[I5]
+  const tail: Pt[] = []
+  for (let k = 1; k <= DRIFT_N; k++) {
+    const u = k / DRIFT_N
+    // it leaves level at first, then turns away and up, slowing as it goes
+    tail.push({ x: end.x + DRIFT.dx * u, y: end.y + DRIFT.dy * u * u })
+  }
+  return [...P.pts.slice(0, I5 + 1), ...tail]
+})()
+export const NEW_PARTNER_PTS: Pt[] = P.pts.slice(I6)
+const OLD_ARC = arc(OLD_OTHER_PTS)
+const OLD_LEN = OLD_ARC[OLD_ARC.length - 1]
+const OLD_MAIN = OLD_ARC[I5]
+const NEW_LEN = arc(NEW_PARTNER_PTS)[NEW_PARTNER_PTS.length - 1]
+
+/**
+ * From the reveal of the whole partner journey (arc fraction of PARTNER_JOURNEY, 0..1) to the reveal of each of the
+ * two drawn lines: the old line runs out (with its drift) over the Rejection-to-Withdrawal stretch, the new one is
+ * drawn from the Withdrawal onward.
+ */
+export function partnerSplit(f: number): { old: number; neo: number } {
+  const a = Math.min(1, Math.max(0, f)) * P_LEN
+  const a5 = P_ARC[I5]
+  const a6 = P_ARC[I6]
+  const oldArc = a <= a5 ? a : OLD_MAIN + (OLD_LEN - OLD_MAIN) * Math.min(1, (a - a5) / (a6 - a5))
+  const neoArc = a <= a6 ? 0 : a - a6
+  return { old: oldArc / OLD_LEN, neo: Math.min(1, neoArc / NEW_LEN) }
+}

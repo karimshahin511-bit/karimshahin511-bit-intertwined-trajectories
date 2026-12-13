@@ -2,7 +2,21 @@ import { Atmosphere } from '../engine/Atmosphere'
 import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useJourney } from '../state/store'
-import { GRAPH_NODES, FRAME_SCALE, SYMBOL, PET_LINE, PARTNER_LINE, nodeFraction, pointAt, regionsAfter, type Pt } from './data'
+import { GRAPH_NODES, FRAME_SCALE, SYMBOL, PET_LINE, nodeFraction, pointAt, regionsAfter, type Pt } from './data'
+import { NEW_PARTNER_PTS, OLD_OTHER_PTS, partnerSplit } from './journeyPath'
+
+/**
+ * The other light's head on the chart: the first person (violet) on their own line, fading as it drifts away after
+ * the rejection; the new partner (amber) on the new line. `n`: the node reached (-1 while a stretch is drawn).
+ */
+function otherHead(f: number, n: number): { pt: Pt; opacity: number; color: string; core: string } {
+  const sp = partnerSplit(f)
+  if (sp.neo > 0) return { pt: pointAt(NEW_PARTNER_PTS, sp.neo), opacity: 1, color: '#ffb559', core: '#fff2d6' }
+  const pt = pointAt(OLD_OTHER_PTS, sp.old)
+  // past the rejection the first person is leaving: their light thins out along the drift
+  const leaving = n >= 5 || sp.old > partnerSplit(nodeFraction('partner', 5)).old + 1e-4
+  return { pt, opacity: leaving ? 0.35 : 1, color: '#7a70d6', core: '#e5e0ff' }
+}
 import { nextSceneId, nodeState } from '../narrative/flow'
 import { graphUi, hotNode } from './GraphWorld'
 import { GraphWorld, defaultGraphParams, type GraphParams } from './GraphWorld'
@@ -127,10 +141,7 @@ export function GraphScreen() {
     p.pet = { pt: at, opacity: 1 }
     graphUi.head = { x: at.x, y: at.y }
     // the Partner rides its own, steadier line (where they meet the two heads touch)
-    const oat = pointAt(PARTNER_LINE, g && !g.done ? p.partnerEnd : partnerTo)
-    if (n < 5) p.other = { pt: oat, opacity: 1, color: '#7a70d6', core: '#e5e0ff' }
-    else if (n === 5) p.other = { pt: oat, opacity: 0.35, color: '#ffb559', core: '#fff2d6' }
-    else p.other = { pt: oat, opacity: 1, color: '#ffb559', core: '#fff2d6' }
+    p.other = otherHead(g && !g.done ? p.partnerEnd : partnerTo, n)
     // once the whole story is lived the graph rests on the whole chart, centred on the screen
     restZoom.current = done ? Math.min(1, 1300 / (SYMBOL.w * FRAME_SCALE)) : 1
     const restFx = done ? SYMBOL.cx - (720 - HEAD_SCREEN_X) / (FRAME_SCALE * restZoom.current) : at.x
@@ -269,7 +280,7 @@ export function GraphScreen() {
       const s = along ** 12
       const at = { x: on.x + (g.to.x - on.x) * s, y: on.y + (g.to.y - on.y) * s }
       p.pet.pt = at
-      if (p.other.pt) p.other.pt = pointAt(PARTNER_LINE, p.partnerEnd)
+      if (p.other.pt) p.other = otherHead(p.partnerEnd, -1)
       graphUi.head = at
       target.current.fx = at.x
       target.current.fy = at.y
