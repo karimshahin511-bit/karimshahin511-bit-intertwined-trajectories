@@ -240,7 +240,7 @@ export function RevealWorld() {
     Object.assign(graphView, { s: L.s, fx: L.fx, fy: L.fy, ax: L.ax, ay: L.ay, opacity: 1 })
     const p = params.current
     p.pet = { pt: { x: END.x, y: END.y }, opacity: L.heads }
-    p.other = { pt: { x: END.x, y: END.y }, opacity: peacefulRef.current ? 0 : L.heads, color: '#ffb559', core: '#fff2d6' }
+    p.other = { pt: { x: END.x, y: END.y }, opacity: peacefulRef.current ? 0 : L.heads, color: '#ff9bb8', core: '#ffe6ee' }
     p.partnerOpacity = peacefulRef.current ? 0 : 1
     p.nodeOpacity = L.heads
     p.lineOpacity = L.ink
@@ -283,7 +283,7 @@ export function RevealWorld() {
       for (let i = 0; i < n; i += 2) {
         const f = (i / n) ** 2
         put(fl.trailA[i].x, fl.trailA[i].y, 7 + 12 * f, 0.5 * f, '#a9c7e8')
-        put(fl.trailB[i].x, fl.trailB[i].y, 7 + 12 * f, 0.5 * f, '#f2c27a')
+        put(fl.trailB[i].x, fl.trailB[i].y, 7 + 12 * f, 0.5 * f, '#f59ab4')
       }
       // the link between the pair brightens with the phase lock
       const st = fl.state
@@ -293,7 +293,7 @@ export function RevealWorld() {
         put(st.a.x + (st.b.x - st.a.x) * q, st.a.y + (st.b.y - st.a.y) * q, 14 + 22 * lock, 0.04 + 0.34 * lock * Math.sin(q * Math.PI), '#fff2d6')
       }
       put(st.a.x, st.a.y, 330, 0.18, '#a9c7e8')
-      put(st.b.x, st.b.y, 330, 0.18, '#f2c27a')
+      put(st.b.x, st.b.y, 330, 0.18, '#f59ab4')
     }
     for (let i = 0; i < 9; i++) {
       const lit = E.lit[i]

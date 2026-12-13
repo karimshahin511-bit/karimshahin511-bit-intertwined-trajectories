@@ -46,8 +46,8 @@ export const PET_STATES: Record<PetState, CharacterLook> = {
 }
 
 const partner = (file: string, extra: Partial<CharacterLook> = {}): CharacterLook => ({
-  url: `/assets/characters/partner-amber-blob-${file}.svg`,
-  glow: '#f2c27a',
+  url: `/assets/characters/partner-rose-flower-${file}.svg`,
+  glow: '#f59ab4',
   energy: 0.55,
   breath: 1,
   blink: [3, 6.5],
@@ -82,8 +82,8 @@ export const OTHER_ART_PER_HEIGHT = 0.0073
 
 export const CHARACTER_COLORS = {
   pet: '#a9c7e8',
-  partner: '#f2c27a',
+  partner: '#f59ab4',
   other: '#7a70d6',
   petLine: '#dbebff',
-  partnerLine: '#f7b55c',
+  partnerLine: '#f59ab4',
 } as const

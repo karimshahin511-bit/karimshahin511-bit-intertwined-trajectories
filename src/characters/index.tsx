@@ -23,7 +23,7 @@ export function Pet({ state = 'neutral', ...rest }: Common & { state?: PetState 
   return <CharacterSprite look={PET_STATES[state]} kind="pet" stateKey={state} fallbackOrb {...rest} />
 }
 
-/** The amber Partner blob. 4 states. */
+/** The rose Partner flower (a different shape and colour from the Pet and the first person). 4 states. */
 export function Partner({ state = 'default', ...rest }: Common & { state?: PartnerState }) {
   return <CharacterSprite look={PARTNER_STATES[state]} kind="partner" stateKey={state} {...rest} />
 }
@@ -213,7 +213,7 @@ export function HintChevron({ x, y, size = 48, rotation = 0, visible = true, ren
   )
 }
 
-/** White outline that marks the Pet as "you" next to the amber Partner (T12). */
+/** White outline that marks the Pet as "you" next to the rose Partner (T12). */
 export function SelfMarker({ x, y, size = 128, opacity = 0.9, renderOrder = 9 }: { x: number; y: number; size?: number; opacity?: number; renderOrder?: number }) {
   const tex = useSvgTexture('/assets/characters/pet-self-marker.png', 1, true)
   const mat = useMemo(() => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, toneMapped: false }), [])

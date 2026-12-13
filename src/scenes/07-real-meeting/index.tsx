@@ -48,7 +48,7 @@ const partnerPath = (u: number) => ({ x: PA0.x + (PA1.x - PA0.x) * u, y: PA0.y +
 const projectU = (x: number) => clamp01((x - PET0.x) / (PET1.x - PET0.x))
 
 /**
- * Scene 7 · Real meeting. Drag the Pet (or press Right / Enter) toward the amber Partner: they move too.
+ * Scene 7 · Real meeting. Drag the Pet (or press Right / Enter) toward the rose Partner: they move too.
  * They meet halfway; then stroke the two gently back and forth (pointer), or hold Space for 2 s, and their light answers.
  * Hesitating for 6 s makes the Partner wait nearby, and after 7 s more they meet anyway.
  *

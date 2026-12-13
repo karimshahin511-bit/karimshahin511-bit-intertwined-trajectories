@@ -62,8 +62,8 @@ describe('relational light per beat', () => {
   })
   it('the NO branch never inherits the YES branch light', () => {
     expect(startState('ending-peaceful').shared).toBe(0)
-    expect(startState('ending-peaceful').accentColor).not.toBe('#ffb559')
-    expect(startState('partner-meeting').accentColor).toBe('#ffb559')
+    expect(startState('ending-peaceful').accentColor).not.toBe('#ff9bb8')
+    expect(startState('partner-meeting').accentColor).toBe('#ff9bb8')
   })
   it('a beat start equals the previous beat on the same path (replays start there)', () => {
     expect(startState('following')).toEqual(endState('curiosity'))

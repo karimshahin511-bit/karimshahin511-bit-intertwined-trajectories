@@ -6,8 +6,8 @@
 import { RELATIONAL_DEFAULT, setRelational, snapRelational, type RelationalState } from '../engine/relational'
 import { BEAT_ORDER, STORYBOARD, beatById, firstBeatOfScene, type BeatId } from './storyboard'
 
-/** The Pet's own colour comes back in Withdrawal; the other's accent is violet-pink, the partner's amber. */
-export const PARTNER_ACCENT = '#ffb559'
+/** The Pet's own colour comes back in Withdrawal; the other's accent is violet-pink, the partner's rose. */
+export const PARTNER_ACCENT = '#ff9bb8'
 
 /** Beats that precede `id` on its own path (the NO and YES branches never see each other). */
 function pathBefore(id: BeatId): BeatId[] {

@@ -97,12 +97,12 @@ export const otherEntity = {
   },
 } as const
 
-/** The new Partner (amber blob, Figma 02 Characters / Partner). */
+/** The new Partner (rose flower, its own shape and colour, Figma 02 Characters / Partner). */
 export const partner = {
-  default: CHAR + 'partner-amber-blob-default.svg', // 3:170
-  quiet: CHAR + 'partner-amber-blob-quiet.svg', // 3:188
-  pulse: CHAR + 'partner-amber-blob-pulse.svg', // 3:206
-  glance: CHAR + 'partner-amber-blob-glance.svg', // 3:225
+  default: CHAR + 'partner-rose-flower-default.svg', // 3:170
+  quiet: CHAR + 'partner-rose-flower-quiet.svg', // 3:188
+  pulse: CHAR + 'partner-rose-flower-pulse.svg', // 3:206
+  glance: CHAR + 'partner-rose-flower-glance.svg', // 3:225
 } as const
 
 /** Original irregular path geometry as exported from Figma (see trajectories.json; `space` tells the coordinate frame). */

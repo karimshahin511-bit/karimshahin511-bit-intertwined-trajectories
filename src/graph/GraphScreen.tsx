@@ -7,11 +7,11 @@ import { NEW_PARTNER_PTS, OLD_OTHER_PTS, partnerSplit } from './journeyPath'
 
 /**
  * The other light's head on the chart: the first person (violet) on their own line, fading as it drifts away after
- * the rejection; the new partner (amber) on the new line. `n`: the node reached (-1 while a stretch is drawn).
+ * the rejection; the new partner (rose) on the new line. `n`: the node reached (-1 while a stretch is drawn).
  */
 function otherHead(f: number, n: number): { pt: Pt; opacity: number; color: string; core: string } {
   const sp = partnerSplit(f)
-  if (sp.neo > 0) return { pt: pointAt(NEW_PARTNER_PTS, sp.neo), opacity: 1, color: '#ffb559', core: '#fff2d6' }
+  if (sp.neo > 0) return { pt: pointAt(NEW_PARTNER_PTS, sp.neo), opacity: 1, color: '#ff9bb8', core: '#ffe6ee' }
   const pt = pointAt(OLD_OTHER_PTS, sp.old)
   // past the rejection the first person is leaving: their light thins out along the drift
   const leaving = n >= 5 || sp.old > partnerSplit(nodeFraction('partner', 5)).old + 1e-4
