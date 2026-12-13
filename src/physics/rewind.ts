@@ -32,6 +32,8 @@ export const rewindInput = {
   held: new Set<string>(),
   /** Seconds of one-shot jump-back requested (button tap); consumed by the Rewinder. */
   jump: 0,
+  /** Two fingers held rewind, unless a scene uses two fingers itself (Connection's pinch); the pill and Z still rewind. */
+  twoFinger: true,
 }
 
 /** What the DOM shows (low frequency). */

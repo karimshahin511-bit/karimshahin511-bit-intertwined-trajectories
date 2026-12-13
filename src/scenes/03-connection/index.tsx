@@ -4,8 +4,8 @@ import { GestureCue, HoldProgress, OtherFigure, PET_STATES, Pet, useFirstInputPe
 import { affectionLight, type AffectionLight } from './affection'
 import { SCENE_META } from '../../data/journey'
 import { fieldRipple, fieldState } from '../../engine/field'
-import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
-import { useBody, useField, usePhysics } from '../../physics'
+import { input, subscribeGesture, subscribeKeys, subscribePinch, subscribeWheel } from '../../engine/input'
+import { rewindInput, useBody, useField, usePhysics } from '../../physics'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
@@ -169,6 +169,7 @@ function Connection(_props: SceneProps) {
     if (step === 'woven' || step === 'pulse' || step === 'answered') complete()
   }, [step, pet, other, field, reducedMotion, complete])
 
+  const actRef = useRef<(i: Intent) => void>(() => {})
   const act = (i: Intent) => {
     if (api.paused) return
     const s = stepRef.current
@@ -201,8 +202,51 @@ function Connection(_props: SceneProps) {
         break
     }
   }
+  actRef.current = act
   // a held press may drag: that is the weave
   useIntents(act, !done.current, { holdDragPx: Number.POSITIVE_INFINITY })
+
+  // bringing two fingers together brings the two lights together (approach: De Rooij & Jones 2015); a trackpad pinch
+  // does the same on a laptop. Spreading the fingers apart lets go. The one-finger hold and Space stay the alternatives.
+  useEffect(() => {
+    rewindInput.twoFinger = false
+    let pinching = false
+    let total = 1
+    let least = 1
+    let quiet: number | undefined
+    const begin = (x: number, y: number) => {
+      if (pinching) return
+      pinching = true
+      total = 1
+      least = 1
+      actRef.current({ type: 'holdStart', x, y, src: 'pointer' })
+    }
+    const end = (x: number, y: number) => {
+      if (!pinching) return
+      pinching = false
+      actRef.current({ type: 'holdEnd', x, y, src: 'pointer' })
+    }
+    const offP = subscribePinch((e) => {
+      if (e.type === 'start') begin(e.x, e.y)
+      else if (e.type === 'move') {
+        total *= e.scale
+        least = Math.min(least, total)
+        if (total / least > 1.3) end(e.x, e.y) // fingers spread apart again: letting go
+      } else end(e.x, e.y)
+    })
+    const offW = subscribeWheel((e) => {
+      if (!e.pinch || e.dy <= 0) return // trackpad pinch-in arrives as ctrl+wheel with positive dy
+      begin(e.x, e.y)
+      window.clearTimeout(quiet)
+      quiet = window.setTimeout(() => end(e.x, e.y), 320)
+    })
+    return () => {
+      offP()
+      offW()
+      window.clearTimeout(quiet)
+      rewindInput.twoFinger = true
+    }
+  }, [])
 
   const grab = useGrab(world, pet, { radius: 140, enabled: step === 'apart' || step === 'touch', onGrab: touch })
 

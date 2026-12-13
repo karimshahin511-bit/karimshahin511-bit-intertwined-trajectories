@@ -58,7 +58,7 @@ export function PhysicsProvider({ children }: { children: ReactNode }) {
     window.addEventListener('keyup', up)
     window.addEventListener('blur', blur)
     const offT = subscribeTouches((n) => {
-      if (n >= 2) rewindInput.held.add('touch')
+      if (n >= 2 && rewindInput.twoFinger) rewindInput.held.add('touch')
       else rewindInput.held.delete('touch')
     })
     return () => {
