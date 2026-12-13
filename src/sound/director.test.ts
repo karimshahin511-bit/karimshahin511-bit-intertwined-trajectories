@@ -32,3 +32,14 @@ describe('sound director', () => {
     expect(bedsFor(st({ completed: [1, 2, 3, 4, 5, 6], choice: 'yes' }), null).scene).toBe('void')
   })
 })
+
+describe('only emotional sound', () => {
+  it('realistic recordings are replaced by a feeling or by silence, and stand-ins exist', async () => {
+    const { feel, EMOTIONAL, SOUND_BY_ID } = await import('./library')
+    expect(feel('restaurant')).toBe('turns-warm')
+    expect(feel('party')).toBe('tension')
+    expect(feel('clock')).toBeNull()
+    expect(feel('heartbeat')).toBe('heartbeat')
+    for (const v of Object.values(EMOTIONAL)) if (v) expect(SOUND_BY_ID[v], v).toBeTruthy()
+  })
+})

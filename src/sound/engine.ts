@@ -8,7 +8,7 @@
  * - `setEnabled(false)` (the Sound setting) fades everything out and stops new sounds; `setDuck(0.35)` lowers the mix
  *   while paused. Without Web Audio (tests, old browsers) every call is a no-op.
  */
-import { SOUND_BY_ID, soundUrl } from './library'
+import { SOUND_BY_ID, feel, soundUrl } from './library'
 
 const FADE = 1.4
 
@@ -92,7 +92,9 @@ class SoundEngine {
   }
 
   /** Play a one-shot. `gap`: ignore repeats of the same cue within this many seconds. */
-  cue(id: string, opts: { gain?: number; rate?: number; gap?: number } = {}): void {
+  cue(asked: string, opts: { gain?: number; rate?: number; gap?: number } = {}): void {
+    const id = feel(asked)
+    if (!id) return
     const def = SOUND_BY_ID[id]
     if (!def || !this.ctx || !this.duck || !this.enabled) return
     const now = this.ctx.currentTime
@@ -114,7 +116,8 @@ class SoundEngine {
   }
 
   /** Crossfade a named layer to a looping sound (or to silence with null). Same id: only the level changes. */
-  layer(name: string, id: string | null, gain = 1): void {
+  layer(name: string, asked: string | null, gain = 1): void {
+    const id = asked ? feel(asked) : null
     this.wanted.set(name, id ? { id, gain } : null)
     const cur = this.layers.get(name)
     if (cur && id === cur.id) {

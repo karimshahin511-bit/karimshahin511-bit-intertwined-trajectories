@@ -139,11 +139,12 @@ test.describe('interaction B: genesis and scenes 5-10', () => {
     // pull only a little: the figure drifts a little
     await page.mouse.move(504, 359)
     await page.mouse.down()
-    await page.mouse.move(560, 350, { steps: 12 })
+    // few steps: the scene lets go by itself after 6 s of pulling, and a slow machine takes over a second per move
+    await page.mouse.move(560, 350)
     await until(page, 'rejection', (r) => r.tension > 0.15 && r.tension < 0.6)
     const light = await B(page, 'rejection')
     // pull harder: more tension, further drift
-    await page.mouse.move(610, 335, { steps: 6 })
+    await page.mouse.move(610, 335)
     await until(page, 'rejection', (r) => r.tension > light.tension + 0.05)
     await until(page, 'rejection', (r) => r.otherX > rest.otherX + 25)
     await page.screenshot({ path: QA + '05-tug.png' })

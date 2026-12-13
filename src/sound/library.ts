@@ -93,6 +93,39 @@ export const SOUNDS: SoundDef[] = [
   S('always-glowing', 'You were always glowing', '14 · Glow, final', 'cue', 0.55, 'The final reveal'),
 ]
 
+/**
+ * Only emotional sound: the realistic recordings (a city, a crowd, a restaurant, a party, clocks, a keyboard,
+ * chatter, notifications, water) are not played. Each is replaced by an abstract sound of the same feeling, or by
+ * silence (null). Applied by the engine to every cue and bed, so nothing realistic can slip through.
+ */
+export const EMOTIONAL: Readonly<Record<string, string | null>> = {
+  city: 'void',
+  crowd: 'void',
+  cheering: null,
+  fireworks: null,
+  vinyl: 'turns-warm',
+  restaurant: 'turns-warm',
+  party: 'tension',
+  clock: null,
+  'clock-fast': null,
+  'waiting-clock': null,
+  'empty-room': null,
+  bulb: null,
+  water: 'turns-warm',
+  'key-tap': null,
+  chatting: 'heartbeat-boom',
+  notification: 'pop',
+  scribbling: null,
+  candle: 'shimmer',
+  'message-sent': 'ui-confirm',
+  'water-touch': 'pop',
+  'puzzle-drag': null,
+  'puzzle-click': 'heartbeat-boom',
+}
+
+/** The sound actually played for an id: itself, its emotional stand-in, or null (silence). */
+export const feel = (id: string): string | null => (id in EMOTIONAL ? EMOTIONAL[id] : id)
+
 export const SOUND_BY_ID: Record<string, SoundDef> = Object.fromEntries(SOUNDS.map((s) => [s.id, s]))
 
 export const soundUrl = (id: string): string => `${import.meta.env.BASE_URL ?? '/'}assets/sound/${id}.mp3`
