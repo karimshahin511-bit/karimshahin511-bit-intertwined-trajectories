@@ -126,6 +126,13 @@ The camera breathes in and out with the Pet's heart in every scene; it is the on
 
 Reduce motion keeps the camera still.
 
+### Camera and depth (`src/engine/framing.ts`)
+
+The camera is an actor. As two lights come close the shot tightens (up to +22%) and centres between them; apart, it
+stays wide. It never shows more than the wide shot. Reduce motion keeps it still.
+The backdrop is a soft, low-detail wash of its own light (a shallow depth of field) and darkens away from the
+characters, so the pair is the subject (`backdropLook.simple`, 0..1).
+
 ### Flow
 
 Auto continue (on by default, in Settings): a finished scene waits 4 s, goes to the graph, the line is drawn
@@ -157,15 +164,19 @@ Auto continue (on by default, in Settings): a finished scene waits 4 s, goes to 
 Tap, keep tapping, hold, drag, flick, circle, stroke. They work the same with mouse, touch and pen.
 Keyboard: Enter or Space acts, Escape pauses or closes, G Graph, N next, R again.
 
+Speed and direction carry the feeling (research notes, 2026-12-13): slow, smooth gestures read as calm and tender;
+fast, jerky ones as agitation; moving toward the other is approach. `slowness()` in `src/scenes/kit/gestures.ts`
+weights a gesture by its speed (full up to 650 px/s, a quarter when rushed).
+
 | Scene | Main gesture |
 |---|---|
 | Prologue | tap, drag |
 | Curiosity | drag (gently; rushing makes the other wary) |
-| Connection | tap, hold, drag |
-| Uncertainty | tap, flick |
+| Connection | tap, hold, drag; **bring two fingers together** (or a trackpad pinch) to hold the two lights, spread them to let go |
+| Uncertainty | tap, flick; **frantic tapping makes the heart race** |
 | Rejection | keep tapping, hold, drag |
-| Withdrawal | hold, circle |
-| Real meeting | drag to meet, then **stroke** the two back and forth (a still press does nothing; keyboard: hold Space) |
+| Withdrawal | hold, **a slow circle** (a hurried one gathers little light) |
+| Real meeting | drag to meet, then **stroke slowly** back and forth (a still press does nothing, rushed rubbing little; keyboard: hold Space) |
 | Shared moments | tap in rhythm, draw |
 | Ending | drag (scrub) |
 
