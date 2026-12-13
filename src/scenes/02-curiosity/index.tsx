@@ -78,6 +78,8 @@ function Curiosity(_props: SceneProps) {
   const other = useBody(world, { id: 'other', x: 1100, y: 195, radius: 90, stiffness: 5, damping: 4.4, drag: 1.4 })
 
   const rush = useRef({ t: 0 }).current
+  /** The hello when the other light is tapped (1 -> 0): a brief shared glow. */
+  const hello = useRef(0)
   /** Live wariness 0..1: how fast the Pet is closing on them, read and shaped by the player. `hold` = keyboard creep time. */
   const wary = useRef({ w: 0, hold: 0, px: Number.NaN, py: 0, cl: 0, sustain: 0 })
   useRewindState(
@@ -153,6 +155,15 @@ function Curiosity(_props: SceneProps) {
         back()
         break
       case 'tap': {
+        // once they have met, tapping the other light is a hello: their lights touch, and they set off together
+        if (s === 'met' && Math.hypot(i.x - other.pos.x, i.y - other.pos.y) < 150) {
+          touch()
+          hello.current = 1
+          sound.cue('heartbeat-boom', { gap: 0.8 })
+          setRelational({ shared: 0.4, intensity: 0.75 })
+          go('follow')
+          break
+        }
         // click the Pet's head = approach; click behind it = step back; elsewhere right of it = approach
         const px = pet.pos.x
         if (Math.hypot(i.x - px, i.y - pet.pos.y) < 150) approach()
@@ -281,7 +292,8 @@ function Curiosity(_props: SceneProps) {
     const w = wary.current.w
     const d = Math.hypot(other.pos.x - pet.pos.x, other.pos.y - pet.pos.y)
     const r = 250 + 260 * w
-    const welcome = stepRef.current === 'met' ? 0.35 : d < r && w < 0.2 ? 0.16 : 0
+    const welcome = (stepRef.current === 'met' ? 0.35 : d < r && w < 0.2 ? 0.16 : 0) + hello.current * 0.5
+    hello.current = Math.max(0, hello.current - 0.02)
     // fewer lights (user review): the ring shows only when it means something, wariness or a welcome
     return { x: other.pos.x, y: other.pos.y, size: r * 2, opacity: w * 0.6 + welcome, radius: 0.46, fill: 0.04 + w * 0.1, ring: 0.45 + w * 0.4 }
   }
@@ -296,6 +308,8 @@ function Curiosity(_props: SceneProps) {
       <Pet body={pet} size={270} state={PET[step]} />
       <OtherFigure body={other} size={240} variant="other-rejects-pet" state={OTHER[step]} opacity={step === 'wary' ? 0.8 : 1} ease={5} />
       <GestureCue gesture="drag" at={() => ({ x: pet.pos.x + 210, y: pet.pos.y })} size={300} on={showHint} />
+      {/* a second way in, once they have met: tap the other light to say hello */}
+      <GestureCue gesture="tap" at={() => other.pos} size={220} on={step === 'met'} />
     </>
   )
 }
