@@ -3,6 +3,30 @@
 Everything visual and interactive that the code uses, in one place. Each section names the file that holds the real
 values: if this page and the code disagree, the code is right and this page needs updating.
 
+## Style: soft neon noir (owner brief, 2026-12-13)
+
+A minimalist, cinematic light-line style: glowing light on darkness, finished like night-time film. Colour carries
+emotion. It is a visual layer only: mechanics, story, text and timing are unchanged.
+
+| Emotion | Colour | Where it shows |
+|---|---|---|
+| Love | `#ff7ab2` | connection, the partner, the light answering |
+| Warmth, hope | `#ffcf6a` | curiosity, the yes, the ending |
+| Calm, self | `#b9afff` | darkness, withdrawal, the peaceful ending |
+| The other | `#82b9ff` | the black hole, the rejection |
+| Jealousy, anger | `#ff5848` | overthinking, jealousy |
+| Neutral | `#f0f2ff` (rim `#b2c0e8`) | everything else |
+
+- Ground `#0d0e10`, warming toward `#150b11` in romantic moments.
+- `src/engine/emotionFx.ts`: global kicks that decay every frame (shake, flash, bloom, spin, chromatic split, colour
+  drain, emotion tint), fired by the moments the story already marks (its emotional sound cues and the beats).
+  Read once on the final composite (`LensEffect`, the bloom in `Host`). Reduced motion: no shake, no spin.
+- Type: Inter Tight (self-hosted), 300 for large text, 400 for small UI, never bold.
+- Narration: centred near the top, large and light, soft white `#fff6fb` with a faint pink glow, fading in from a blur.
+- Hints and buttons are pills: dark translucent `rgba(18,16,28,.62)`, a 1 px line `rgba(255,225,240,.4)`, a backdrop
+  blur, a slow pink glow, a small animated line icon. Hints stay beside the character they are about.
+- Ambient life: faint twinkling stars (four-point sparkles now and then) and drifting dust in every scene.
+
 ## 1. Principle: light is the only language
 
 The interface is made of light on a near-black void. A control is a word (or a dot) of light; its state is how brightly
