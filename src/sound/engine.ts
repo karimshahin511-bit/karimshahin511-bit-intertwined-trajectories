@@ -93,6 +93,8 @@ class SoundEngine {
 
   /** Play a one-shot. `gap`: ignore repeats of the same cue within this many seconds. */
   cue(asked: string, opts: { gain?: number; rate?: number; gap?: number } = {}): void {
+    // the emotional moment is told to the visual layer too, whether or not sound is on
+    for (const fn of cueListeners) fn(asked)
     const id = feel(asked)
     if (!id) return
     const def = SOUND_BY_ID[id]
@@ -201,6 +203,13 @@ class SoundEngine {
     for (const [k, v] of this.layers) o[k] = v.id
     return o
   }
+}
+
+/** Listeners told of every cue asked for (the visual layer reacts to the same emotional moments). */
+const cueListeners = new Set<(id: string) => void>()
+export function onCue(fn: (id: string) => void): () => void {
+  cueListeners.add(fn)
+  return () => cueListeners.delete(fn)
 }
 
 export const sound = new SoundEngine()
