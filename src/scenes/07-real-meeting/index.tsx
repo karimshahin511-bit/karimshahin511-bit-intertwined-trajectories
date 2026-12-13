@@ -10,7 +10,7 @@ import { usePhysics } from '../../physics'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import { setShot } from '../../engine/framing'
-import { figmaToWorld, worldToScreen } from '../../engine/stage'
+import { figmaToWorld, liveView, worldToScreen } from '../../engine/stage'
 import { getStage } from '../../engine/metrics'
 import type { SceneModule, SceneProps } from '../types'
 import { sound } from '../../sound/engine'
@@ -168,7 +168,8 @@ function RealMeeting(_props: SceneProps) {
         // a caress is slow: gentle strokes warm the light fully, rushed rubbing only a little
         const w = slowness(meter.push(e.x, e.y, e.t ?? performance.now()))
         if (step > 0.5 && step < 140 && overPair(e.x, e.y)) {
-          st.gain += (step / STROKE_PX) * HOLD_SECONDS * w
+          // measured on screen: the camera leaning in must not make the same caress count for less
+          st.gain += ((step * Math.max(1, liveView.zoom)) / STROKE_PX) * HOLD_SECONDS * w
           st.since = e.t ?? performance.now()
         }
       } else if (e.type === 'up') {
