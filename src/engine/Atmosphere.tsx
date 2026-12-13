@@ -52,6 +52,35 @@ export function DustMotes({ opacity = 1, count = N }: { opacity?: number; count?
   return <primitive object={dots.points} renderOrder={2} />
 }
 
+/**
+ * Soft neon noir: ambient life at all times. Faint stars twinkle across the dark, a few of them flaring into four-point
+ * sparkles now and then. Far behind everything, they move with the world but never ask for attention.
+ */
+const STARS = 36
+export function TwinkleStars({ opacity = 1 }: { opacity?: number }) {
+  const dots = useMemo(() => new GlowPoints(STARS, 0.5, true), [])
+  const seeds = useMemo(() => {
+    const r = createRng(9127)
+    return Array.from({ length: STARS }, () => ({ x: (r.next() - 0.5) * 1680, y: (r.next() - 0.5) * 980, s: 7 + r.next() * 9, p: r.next() * 6.28, f: 0.4 + r.next() * 0.9, warm: r.next() < 0.2 }))
+  }, [])
+  const op = useRef(opacity)
+  op.current = opacity
+  useEffect(() => () => dots.dispose(), [dots])
+  useFrame(({ clock }) => {
+    const t = useJourney.getState().settings.reducedMotion ? 0 : clock.elapsedTime
+    const st = getStage()
+    for (let i = 0; i < STARS; i++) {
+      const d = seeds[i]
+      const tw = 0.5 + 0.5 * Math.sin(t * d.f + d.p)
+      // now and then a star flares into a sparkle
+      const flare = Math.pow(Math.max(0, Math.sin(t * d.f * 0.37 + d.p * 3)), 24)
+      dots.set(i, d.x * st.compress, d.y, d.s * (1 + 1.2 * flare), (0.06 + 0.16 * tw + 0.5 * flare) * op.current, d.warm ? '#ffcf6a' : '#f0f2ff')
+    }
+    dots.commit(st.scale)
+  })
+  return <primitive object={dots.points} renderOrder={1} />
+}
+
 /** The indigo void + wake light of the intro, held still for the worlds after it. */
 export function Atmosphere({ light = 0.06, size = 520, voidOpacity = 0.13, cy = 450, dust = 1 }: { light?: number; size?: number; voidOpacity?: number; cy?: number; dust?: number }) {
   const c = atmosphereCarry

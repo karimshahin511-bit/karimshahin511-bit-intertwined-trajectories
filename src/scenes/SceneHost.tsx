@@ -1,4 +1,4 @@
-import { DustMotes } from '../engine/Atmosphere'
+import { DustMotes, TwinkleStars } from '../engine/Atmosphere'
 import { Suspense, createElement, useEffect, useMemo } from 'react'
 import { PhysicsProvider } from '../physics'
 import { BackgroundLayer, type BackgroundSource } from '../engine/optics'
@@ -45,6 +45,7 @@ export function SceneHost({ id, epoch }: { id: number | null; epoch: number }) {
   return (
     <PhysicsProvider key={`${id}-${epoch}`}>
       <BackgroundLayer src={bg} />
+      <TwinkleStars opacity={0.8} />
       <DustMotes opacity={0.7} count={40} />
       <Suspense fallback={null}>
         {createElement(Scene, { meta })}
