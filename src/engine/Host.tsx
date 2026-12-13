@@ -9,6 +9,7 @@ import { computeStage } from './stage'
 import { getStage, useStageMetrics } from './metrics'
 import { useJourney } from '../state/store'
 import { postFx } from './postfx'
+import { emotionFx, stepEmotionFx } from './emotionFx'
 import { stepRelational, cameraBeat, setNearness, nearnessFromDistance, anxiety } from './relational'
 import { petPair, petToOtherDistance } from '../motion/registry'
 import { framingTarget, shot } from './framing'
@@ -80,8 +81,14 @@ function Post({ low }: { low: boolean }) {
   useEffect(() => () => lens.dispose(), [lens])
   lens.still = reduced
   // scenes ease the bloom through `postFx.bloom` (the opening flight swells it, the moon dims it)
-  useFrame(() => {
-    if (bloom.current) bloom.current.intensity = base * Math.max(0.2, Math.min(2.2, postFx.bloom))
+  const { size, viewport } = useThree()
+  useFrame((_, dt) => {
+    // colour = emotion: one global layer of kicks and tints, applied once to the final composite
+    stepEmotionFx(dt, reduced)
+    lens.feel(emotionFx, size.width, size.height, viewport.dpr)
+    // the bloom breathes with the heart and blooms on the strong moments
+    const k = 1 + 0.35 * emotionFx.pulse + emotionFx.bloomKick
+    if (bloom.current) bloom.current.intensity = base * Math.max(0.2, Math.min(3, postFx.bloom * k))
   })
   return (
     <EffectComposer multisampling={0} enableNormalPass={false}>
@@ -127,7 +134,7 @@ export function Host({ children }: { children: ReactNode }) {
         frameloop={visible ? 'always' : 'never'}
         camera={{ position: [0, 0, 100], zoom: 1, near: 0.1, far: 1000 }}
         gl={{ antialias: false, alpha: false, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, outputColorSpace: THREE.LinearSRGBColorSpace }}
-        onCreated={({ gl }) => gl.setClearColor('#0a0a0c')}
+        onCreated={({ gl }) => gl.setClearColor('#0d0e10')}
         aria-hidden="true"
         data-testid="canvas"
       >
