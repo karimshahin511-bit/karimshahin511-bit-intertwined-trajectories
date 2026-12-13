@@ -32,6 +32,8 @@ const PA_WAIT = { x: 792, y: 294 } // alt: the Partner waits, unhurried, driftin
 const HOLD_SECONDS = 2
 /** Pointer path (Figma px) of gentle strokes over the pair that fills the meeting, like HOLD_SECONDS of a held key. */
 const STROKE_PX = 900
+/** Debug: the last caress step and its speed weight. */
+const caress = { w: 0, step: 0 }
 /** Debug: where the pair's midpoint is on screen, after the camera has moved. */
 const pairOnScreen = (a: { x: number; y: number }, b: { x: number; y: number }) => {
   const m = getStage()
@@ -167,6 +169,8 @@ function RealMeeting(_props: SceneProps) {
         st.sy = e.y
         // a caress is slow: gentle strokes warm the light fully, rushed rubbing only a little
         const w = slowness(meter.push(e.x, e.y, e.t ?? performance.now()))
+        caress.w = w
+        caress.step = step
         if (step > 0.5 && step < 140 && overPair(e.x, e.y)) {
           // measured on screen: the camera leaning in must not make the same caress count for less
           st.gain += ((step * Math.max(1, liveView.zoom)) / STROKE_PX) * HOLD_SECONDS * w
@@ -235,7 +239,7 @@ function RealMeeting(_props: SceneProps) {
         if (p === 'meet' && st.hold > 0.05) setPhase('hold')
       } else {
         // stopping the strokes lets the warmth ebb, but only after a real pause (wall clock: a slow frame is not a pause)
-        const idle = (performance.now() - st.since) / 1000 - 1.2
+        const idle = (performance.now() - st.since) / 1000 - 2
         if (idle > 0) st.hold = Math.max(0, st.hold - Math.min(dt, idle) * 0.8)
         if (p === 'hold' && st.hold <= 0) setPhase('meet')
       }
@@ -269,7 +273,7 @@ function RealMeeting(_props: SceneProps) {
     L.w = L.h = 60 + 150 * lv
     L.opacity = damp(L.opacity, lv * 0.9, 4, dt)
     fieldState.energy = damp(fieldState.energy, 0.25 + 0.4 * closeness + 0.3 * hp + 0.2 * st.prox, 2, dt)
-    dbgB('meeting', { mid: pairOnScreen(pet.pos, partner.pos), stroke: hp, near: st.near, prox: st.prox, dist, light: L.opacity, partnerY: partner.pos.y, petY: pet.pos.y })
+    dbgB('meeting', { caress, mid: pairOnScreen(pet.pos, partner.pos), stroke: hp, near: st.near, prox: st.prox, dist, light: L.opacity, partnerY: partner.pos.y, petY: pet.pos.y })
   })
 
 

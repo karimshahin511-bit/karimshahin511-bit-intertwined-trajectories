@@ -7,11 +7,11 @@ async function strokeUntil(page: Page, x: number, y: number, done: () => Promise
   const watcher = done().then(() => {
     finished = true
   })
-  // a caress is slow (the scene weighs speed): small steps with a pause, about 300 px/s
+  // a caress is slow (the scene weighs speed): steps of about 70 px with a pause
   const glide = async (from: number, to: number) => {
-    for (let k = 1; k <= 8 && !finished; k++) {
-      await page.mouse.move(from + ((to - from) * k) / 8, y)
-      await page.waitForTimeout(90)
+    for (let k = 1; k <= 3 && !finished; k++) {
+      await page.mouse.move(from + ((to - from) * k) / 3, y)
+      await page.waitForTimeout(150)
     }
   }
   for (let i = 0; i < 40 && !finished; i++) {
