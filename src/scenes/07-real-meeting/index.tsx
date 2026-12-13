@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSceneBeats } from '../../narrative/useBeat'
 import { setAnxiety } from '../../engine/relational'
 import { useFrame } from '@react-three/fiber'
@@ -11,7 +11,7 @@ import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import type { SceneModule, SceneProps } from '../types'
 import { sound } from '../../sound/engine'
-import { CommonLight, GlowDot, clamp01, damp, smooth, useBody, useField, useRewindRef, useRewindState, useStageClock, dbgB, type QuadState } from '../kit'
+import { CommonLight, SpeedMeter, slowness, GlowDot, clamp01, damp, smooth, useBody, useField, useRewindRef, useRewindState, useStageClock, dbgB, type QuadState } from '../kit'
 
 const meta = SCENE_META[6]
 
@@ -77,6 +77,7 @@ function RealMeeting(_props: SceneProps) {
   const partner = useBody(world, { id: 'partner', x: PA0.x, y: PA0.y, radius: 96, stiffness: 5, damping: 4.4, drag: 1.4, magnet: 0, collide: false })
   const pull = useField(world, { a: pet, b: partner, strength: 0, softening: 80, maxForce: 500 })
 
+  const meter = useMemo(() => new SpeedMeter(), [])
   const light = useRef<QuadState>({ x: 720, y: 377, w: 60, h: 60, opacity: 0 })
   const s = useRef({ goal: 0, holding: false, hold: 0, idle: 0, level: 0, grabbed: false, prox: 0, near: 0, t: 0, stroking: false, sx: 0, sy: 0, gain: 0, since: -1e9 })
 
@@ -145,12 +146,16 @@ function RealMeeting(_props: SceneProps) {
         st.stroking = (p === 'meet' || p === 'hold') && overPair(e.x, e.y) && !apiRef.current.paused
         st.sx = e.x
         st.sy = e.y
+        meter.reset()
+        meter.push(e.x, e.y, e.t ?? performance.now())
       } else if (e.type === 'move' && st.stroking) {
         const step = Math.hypot(e.x - st.sx, e.y - st.sy)
         st.sx = e.x
         st.sy = e.y
+        // a caress is slow: gentle strokes warm the light fully, rushed rubbing only a little
+        const w = slowness(meter.push(e.x, e.y, e.t ?? performance.now()))
         if (step > 0.5 && step < 140 && overPair(e.x, e.y)) {
-          st.gain += (step / STROKE_PX) * HOLD_SECONDS
+          st.gain += (step / STROKE_PX) * HOLD_SECONDS * w
           st.since = e.t ?? performance.now()
         }
       } else if (e.type === 'up') {

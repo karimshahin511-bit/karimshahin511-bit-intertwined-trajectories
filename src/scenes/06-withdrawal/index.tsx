@@ -10,7 +10,7 @@ import { setRelational } from '../../engine/relational'
 import { emitNarrative } from '../../narrative/events'
 import { useSceneBeats } from '../../narrative/useBeat'
 import type { SceneModule, SceneProps } from '../types'
-import { CircleTrace, GlowDot, RefAura, RelationalAura, clamp01, damp, smooth, useBody, useRewindRef, useStageClock, GlowLayer, Ripples, dbgB, type AuraState, type QuadState } from '../kit'
+import { CircleTrace, SpeedMeter, slowness, GlowDot, RefAura, RelationalAura, clamp01, damp, smooth, useBody, useRewindRef, useStageClock, GlowLayer, Ripples, dbgB, type AuraState, type QuadState } from '../kit'
 
 const meta = SCENE_META[5]
 
@@ -131,6 +131,7 @@ function Withdrawal(_props: SceneProps) {
   /** Loops traced around the Pet: holding yourself. Each loop gathers light, like a breath (faculty review: more gestures). */
   const trace = useMemo(() => new CircleTrace(HOME.x, HOME.y, 90, 360), [])
   const circleRef = useRef(0)
+  const meter = useMemo(() => new SpeedMeter(), [])
   const traceAdd = (add: number) => {
     const a = apiRef.current
     const st = s.current
@@ -158,7 +159,13 @@ function Withdrawal(_props: SceneProps) {
         trace.cy = pet.pos.y
         trace.reset()
         trace.step(e.x, e.y)
-      } else if (e.type === 'move' && down) traceAdd(trace.step(e.x, e.y))
+        meter.reset()
+        meter.push(e.x, e.y, e.t ?? performance.now())
+      } else if (e.type === 'move' && down) {
+        // holding yourself is slow: a calm loop gathers its full light, a hurried one only a little
+        const v = meter.push(e.x, e.y, e.t ?? performance.now())
+        traceAdd(trace.step(e.x, e.y) * slowness(v))
+      }
       else if (e.type === 'up') down = false
       if (e.type === 'down' && Math.hypot(e.x - pet.pos.x, e.y - pet.pos.y) <= HIT) press()
       else if (e.type === 'down' && Math.hypot(e.x - pet.pos.x, e.y - pet.pos.y) > HIT + 90) s.current.farDown = { x: e.x, y: e.y, t: performance.now() }

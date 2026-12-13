@@ -86,3 +86,39 @@ export class CircleTrace {
     return add
   }
 }
+
+/**
+ * Speed matters (research notes, 2026-12-13): slow, smooth movement reads as calm and tender, fast and jerky movement as
+ * agitation (Pollick et al. 2001; Gao et al. 2012: stroke speed tracks arousal). Slow strokes at caress speed are the
+ * most pleasant (Löken et al. 2009). `slowness` turns a pointer speed (Figma px/s) into a weight: 1 at a gentle pace,
+ * falling smoothly to `floor` when rushed, so a hurried gesture still counts a little and never feels broken.
+ */
+export const CALM_SPEED = 650
+export const RUSH_SPEED = 1700
+export function slowness(speed: number, floor = 0.25): number {
+  const x = Math.min(1, Math.max(0, (speed - CALM_SPEED) / (RUSH_SPEED - CALM_SPEED)))
+  return 1 - (1 - floor) * x * x * (3 - 2 * x)
+}
+
+/** Pointer speed from successive samples (Figma px/s), smoothed so a single jittery sample does not decide. */
+export class SpeedMeter {
+  private x = 0
+  private y = 0
+  private t = -1
+  speed = 0
+  reset(): void {
+    this.t = -1
+    this.speed = 0
+  }
+  push(x: number, y: number, t: number): number {
+    if (this.t >= 0) {
+      const dt = Math.max(1, t - this.t) / 1000
+      const v = Math.hypot(x - this.x, y - this.y) / dt
+      this.speed += (v - this.speed) * Math.min(1, dt * 8)
+    }
+    this.x = x
+    this.y = y
+    this.t = t
+    return this.speed
+  }
+}

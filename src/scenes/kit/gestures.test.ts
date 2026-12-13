@@ -58,3 +58,22 @@ describe('CircleTrace: loops drawn around the Pet', () => {
     expect(far.turns).toBe(0)
   })
 })
+
+describe('slowness: gentle gestures count fully, rushed ones a little', () => {
+  it('weights by speed', async () => {
+    const { slowness, CALM_SPEED, RUSH_SPEED } = await import('./gestures')
+    expect(slowness(100)).toBe(1)
+    expect(slowness(CALM_SPEED)).toBe(1)
+    expect(slowness(RUSH_SPEED)).toBeCloseTo(0.25, 6)
+    expect(slowness(5000)).toBeCloseTo(0.25, 6)
+    expect(slowness((CALM_SPEED + RUSH_SPEED) / 2)).toBeGreaterThan(0.25)
+    expect(slowness((CALM_SPEED + RUSH_SPEED) / 2)).toBeLessThan(1)
+  })
+  it('measures a steady speed', async () => {
+    const { SpeedMeter } = await import('./gestures')
+    const m = new SpeedMeter()
+    for (let i = 0; i <= 60; i++) m.push(i * 10, 0, i * 16) // 10 px per 16 ms = 625 px/s
+    expect(m.speed).toBeGreaterThan(560)
+    expect(m.speed).toBeLessThan(690)
+  })
+})
