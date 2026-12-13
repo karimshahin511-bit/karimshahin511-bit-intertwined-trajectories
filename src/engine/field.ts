@@ -137,3 +137,6 @@ export function dentEnergy(): number {
  * (Figma px; k = 0 leaves the pointer alone, 1 = fully on the target).
  */
 export const pointerSnap = { x: 0, y: 0, k: 0 }
+
+/** How much the scene backdrop dissolves into a soft, low-detail wash (0 = the full picture, 1 = simplest). */
+export const backdropLook = { simple: 1 }

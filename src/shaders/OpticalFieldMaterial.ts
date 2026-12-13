@@ -30,7 +30,7 @@ const frag = /* glsl */ `
 precision highp float;
 varying vec2 vWorld;
 uniform float uTime; uniform float uMotion; uniform vec2 uView; uniform float uMode;
-uniform sampler2D uPoster; uniform float uPosterReady;
+uniform sampler2D uPoster; uniform float uPosterReady; uniform float uSimple;
 uniform sampler2D uPosterB; uniform float uBackMix;
 ${OPTICS_UNIFORMS_GLSL}
 uniform vec2 uPointer; uniform float uPointerStrength;
@@ -141,6 +141,19 @@ void main(){
       vec2 dir = normalize(p + 1e-3);
       vec2 o = dir * ca * vec2(1.0, va);
       c = vec3(backAt(uv + o).r, backAt(uv).g, backAt(uv - o).b);
+      // simpler backdrop (group review 2026-12-13): the place dissolves into a soft, low-detail wash of its own light,
+      // like a shallow depth of field: the characters stay sharp, the world behind them is only colour and mood
+      if (uSimple > 0.001) {
+        vec3 bl = backAt(uv);
+        for (int k = 0; k < 8; k++) {
+          float a = float(k) * 0.7853982;
+          bl += backAt(uv + vec2(cos(a), sin(a) * va) * 0.045);
+        }
+        bl /= 9.0;
+        float lb = dot(bl, vec3(0.299, 0.587, 0.114));
+        bl = mix(vec3(lb), bl, 0.6) * 0.72;
+        c = mix(c, bl, uSimple);
+      }
     } else {
       c = prismatic(p - (uv - uv0) * 1440.0, t);
     }
@@ -154,6 +167,13 @@ void main(){
     // its bright lights stay but quieter; the characters' own light (added below) is untouched.
     float lumN = dot(c, vec3(0.299, 0.587, 0.114));
     c *= mix(1.0 - 0.92 * uShadow, 1.0 - 0.62 * uShadow, smoothstep(0.2, 0.7, lumN));
+    // a pool of attention around the characters: the backdrop is darker the further it is from them
+    float dmin = 1e6;
+    for (int i = 0; i < ${MAX_FIELD_CHARS}; i++) {
+      if (uChars[i].z > 0.001) dmin = min(dmin, length(p - uChars[i].xy));
+    }
+    float focus = dmin > 1e5 ? 1.0 : exp(-dmin * dmin / (2.0 * 430.0 * 430.0));
+    c *= mix(1.0 - 0.5 * uSimple, 1.0, focus);
     col = c;
   }
 
@@ -217,6 +237,7 @@ export function createOpticalFieldMaterial() {
       uMode: { value: FIELD_MODE.void },
       uPoster: { value: blank },
       uPosterReady: { value: 0 },
+      uSimple: { value: 1 },
       uPosterB: { value: blank },
       uBackMix: { value: 0 },
       ...opticsUniforms,

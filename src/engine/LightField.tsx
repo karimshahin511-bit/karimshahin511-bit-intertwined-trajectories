@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { createOpticalFieldMaterial, FIELD_MODE, MAX_FIELD_CHARS, MAX_FIELD_DENTS, MAX_FIELD_RIPPLES, type FieldMode } from '../shaders'
 import { loadImageTexture } from './textures'
-import { dents, pointerSnap, fieldLights, fieldPush, fieldRipple, fieldState, ripples, RIPPLE_LIFE, type FieldMood } from './field'
+import { backdropLook, dents, pointerSnap, fieldLights, fieldPush, fieldRipple, fieldState, ripples, RIPPLE_LIFE, type FieldMood } from './field'
 import { input, subscribeGesture } from './input'
 import { useRewind } from '../physics/rewind'
 import { getStage } from './metrics'
@@ -163,6 +163,7 @@ export function LightField({ mode, poster = null, genesis, opacity = 1, backdrop
     u.uMotion.value = reduced ? 0 : 1
     u.uMode.value = FIELD_MODE[propsRef.current.mode]
     u.uOpacity.value = propsRef.current.opacity
+    u.uSimple.value = backdropLook.simple
     const k = 1 - Math.exp(-3 * dt)
     sm.energy += (fieldState.energy - sm.energy) * k
     sm.emotion += (fieldState.emotion - sm.emotion) * k
