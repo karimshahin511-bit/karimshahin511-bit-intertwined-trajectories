@@ -9,6 +9,8 @@ import { rewindInput, useBody, useField, usePhysics } from '../../physics'
 import type { StageVariant } from '../../state/store'
 import { useScene } from '../api'
 import { setShot } from '../../engine/framing'
+import { figmaToScreen } from '../../engine/stage'
+import { getStage } from '../../engine/metrics'
 import type { SceneModule, SceneProps } from '../types'
 import { useSceneBeats } from '../../narrative/useBeat'
 import { setAnxiety, setRelational } from '../../engine/relational'
@@ -167,7 +169,8 @@ function Connection(_props: SceneProps) {
     // the heart: a flutter as they touch, racing as the black hole swallows the shared light
     setAnxiety(step === 'blackhole' ? 0.85 : step === 'touch' ? 0.35 : step === 'loose' ? 0.45 : 0)
     // bound together, the two fill the screen; the black hole pulls back to show how small they are
-    setShot(step === 'held-3' || step === 'woven' || step === 'answered' ? { zoom: 1.7, focus: 'pair' } : null)
+    // one steady shot from the weaving to the answer (no zooming out for the pulse in between)
+    setShot(step === 'held-3' || step === 'woven' || step === 'pulse' || step === 'answered' ? { zoom: 1.7, focus: 'pair' } : null)
     fieldState.mood = step === 'blackhole' ? 'withdrawn' : step === 'loose' ? 'withdrawn' : step === 'held-3' || step === 'woven' || step === 'answered' ? 'warm' : step === 'apart' ? 'curious' : 'connected'
     if (step === 'woven' || step === 'pulse' || step === 'answered') complete()
   }, [step, pet, other, field, reducedMotion, complete])
@@ -370,7 +373,7 @@ function Connection(_props: SceneProps) {
       dbgB('affection', { ...a })
     }
     fieldState.tension = w.tension * 0.85
-    dbgB('orbit', { step: s, th: orbit.current.th, gap: Math.hypot(other.pos.x - pet.pos.x, other.pos.y - pet.pos.y), pet: [pet.pos.x, pet.pos.y], other: [other.pos.x, other.pos.y] })
+    dbgB('orbit', { step: s, th: orbit.current.th, gap: Math.hypot(other.pos.x - pet.pos.x, other.pos.y - pet.pos.y), pet: [pet.pos.x, pet.pos.y], other: [other.pos.x, other.pos.y], otherOnScreen: figmaToScreen(other.pos.x, other.pos.y, getStage()) })
     if (weaving && w.tension > 0.62) fieldState.mood = 'tense'
     else if (fieldState.mood === 'tense') fieldState.mood = s === 'held-3' || s === 'woven' ? 'warm' : 'connected'
   })

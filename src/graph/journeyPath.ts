@@ -182,3 +182,6 @@ export function partnerSplit(f: number): { old: number; neo: number } {
   const neoArc = a <= a6 ? 0 : a - a6
   return { old: oldArc / OLD_LEN, neo: Math.min(1, neoArc / NEW_LEN) }
 }
+
+/** Fraction of the old line taken by its drift away (it fades out over it). */
+export const OLD_DRIFT_FRACTION = 1 - OLD_MAIN / OLD_LEN

@@ -8,7 +8,7 @@ import { useJourney } from '../state/store'
 import { DUST, GRAPH_NODES, PET_LINE, type Pt, type RegionName } from './data'
 import { GlowPoints } from './GlowPoints'
 import { graphView } from './view'
-import { MEETINGS, NEW_PARTNER_PTS, OLD_OTHER_PTS, PET_JOURNEY, partnerSplit } from './journeyPath'
+import { MEETINGS, NEW_PARTNER_PTS, OLD_DRIFT_FRACTION, OLD_OTHER_PTS, PET_JOURNEY, partnerSplit } from './journeyPath'
 import { SCENE_LIGHT } from '../narrative/graphContrib'
 import { dbgB } from '../debug'
 
@@ -126,6 +126,16 @@ export function GraphWorld({ params }: { params: MutableRefObject<GraphParams> }
   const petBloom = useMemo(() => createTrajectoryLineMaterial({ color: '#9cc3ff', glow: '#9cc3ff' }), [])
   const partnerBloom = useMemo(() => createTrajectoryLineMaterial({ color: '#ff9fbb', glow: '#ff7fa3' }), [])
   const oldBloom = useMemo(() => createTrajectoryLineMaterial({ color: '#9a8ff0', glow: '#7a70d6' }), [])
+  // lines that begin or end on their own fade gently in and out (never cut off): the first person's line fades out
+  // over its drift, the new partner's fades in from nothing, and every line fades in from the far left
+  useEffect(() => {
+    for (const m of [petMat, petBloom, ghostPet]) m.uniforms.uFadeIn.value = 0.04
+    for (const m of [oldMat, oldBloom, ghostOld]) {
+      m.uniforms.uFadeIn.value = 0.06
+      m.uniforms.uFadeOut.value = OLD_DRIFT_FRACTION
+    }
+    for (const m of [partnerMat, partnerBloom, ghostPartner]) m.uniforms.uFadeIn.value = 0.3
+  }, [petMat, petBloom, ghostPet, oldMat, oldBloom, ghostOld, partnerMat, partnerBloom, ghostPartner])
   // each episode is lit by its own scene's light: a soft haze behind its part of the path (the line keeps its colour)
   const washes = useMemo(() => new GlowPoints(8 * WASH_PTS, 1), [])
   const washAlpha = useRef<number[]>(Array.from({ length: 8 }, () => 0))

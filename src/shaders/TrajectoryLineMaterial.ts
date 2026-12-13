@@ -116,6 +116,8 @@ uniform float uFadeTo; uniform float uFadeK;
 uniform float uTail; uniform float uTailLen; uniform float uGlint;
 // a thin chromatic fringe along the line, cool on one side and warm on the other (the GlowLab lines)
 uniform float uFringe;
+// a line that starts or ends away from the others fades in / out over this fraction of its length, never cut off
+uniform float uFadeIn; uniform float uFadeOut;
 void main(){
   float r = abs(vSide);
   float aa = 0.08;
@@ -124,7 +126,8 @@ void main(){
   float endMask = uProgress >= 0.999 ? 1.0 : smoothstep(uProgress, uProgress - 0.015, vT);
   float startMask = uStart <= 0.001 ? 1.0 : smoothstep(uStart - 0.001, uStart + 0.02, vT);
   float fadeMask = 1.0 - uFadeK * (1.0 - smoothstep(uFadeTo - 0.03, uFadeTo, vT));
-  float mask = endMask * startMask * fadeMask;
+  float ends = smoothstep(0.0, max(1e-4, uFadeIn), vT) * (1.0 - smoothstep(1.0 - max(1e-4, uFadeOut), 1.0, vT));
+  float mask = endMask * startMask * fadeMask * ends;
   float shimmer = 1.0 + uShimmer * 0.25 * sin(vT * 90.0 - uTime * 2.2);
   float head = uHeadGlow * exp(-pow((uProgress - vT) * 18.0, 2.0));
   // the trail of a shooting star: bright at the head, the older light dimmer (never gone: it is remembered), with
@@ -179,6 +182,8 @@ export function createTrajectoryLineMaterial(opts: TrajectoryOptions = {}) {
       uTailLen: { value: 0.12 },
       uGlint: { value: 0 },
       uFringe: { value: 0 },
+      uFadeIn: { value: 0 },
+      uFadeOut: { value: 0 },
     },
   })
 }

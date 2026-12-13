@@ -89,6 +89,13 @@ export function screenToFigma(px: number, py: number, m: StageMetrics, v: Camera
 }
 
 /** World units -> CSS px inside the canvas. */
+/** Figma px -> screen px, through the live camera (debug and tests: where a character is on screen). */
+export function figmaToScreen(x: number, y: number, m: StageMetrics, v: CameraView = liveView): WorldPoint {
+  const w = figmaToWorld(x, y, m)
+  const p = worldToScreen(w.x, w.y, m, v)
+  return { x: Math.round(p.x), y: Math.round(p.y) }
+}
+
 export function worldToScreen(wx: number, wy: number, m: StageMetrics, v: CameraView = liveView): WorldPoint {
   const k = m.scale * v.zoom
   return { x: m.width / 2 + (wx - v.x) * k, y: m.height / 2 - (wy - v.y) * k }
