@@ -695,15 +695,17 @@ button {
 /* gesture caption: one word under the animated gesture cue (tap / hold / drag) */
 .gesture-caption {
   position: absolute;
+  /* placed by GestureCaption under its cue, beside the character; this is only the starting point */
   left: 50%;
-  bottom: calc(118px * var(--s, 1));
+  top: 70%;
   transform: translate(-50%, 6px);
   margin: 0;
   padding: 6px 14px;
   color: rgba(236, 242, 255, 0.92);
   text-shadow: 0 0 10px rgba(10, 10, 14, 0.9), var(--glow-on);
-  font-size: 13px;
-  letter-spacing: 0.08em;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   pointer-events: none;
   opacity: 0;

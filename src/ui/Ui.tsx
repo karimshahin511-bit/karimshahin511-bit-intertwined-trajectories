@@ -14,7 +14,7 @@ import { useRewind } from '../physics'
 import { useFigmaY } from './useStageCss'
 import { Ghost } from './Ghost'
 import { setRelational } from '../engine/relational'
-import { useGestureCaption } from '../characters/GestureCue'
+import { captionAt, useGestureCaption } from '../characters/GestureCue'
 import { GROW_DELAY, GROW_S } from '../graph/GraphScreen'
 
 function useHotkeys() {
@@ -504,8 +504,25 @@ const GESTURE_WORD = { tap: 'Tap', hold: 'Hold', drag: 'Drag', flick: 'Flick', c
 function GestureCaption() {
   const g = useGestureCaption()
   const paused = useJourney((s) => s.paused)
+  const ref = useRef<HTMLParagraphElement>(null)
+  // the word follows its cue, next to the character (not fixed at the bottom of the screen)
+  useEffect(() => {
+    let raf = 0
+    const tick = () => {
+      const el = ref.current
+      if (el && captionAt.x >= 0) {
+        const x = Math.min(window.innerWidth - 80, Math.max(80, captionAt.x))
+        const y = Math.min(window.innerHeight - 60, Math.max(60, captionAt.y))
+        el.style.left = `${x}px`
+        el.style.top = `${y}px`
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [])
   return (
-    <p className={`gesture-caption${g && !paused ? ' gesture-caption--on' : ''}`} aria-live="polite" data-testid="gesture-caption">
+    <p ref={ref} className={`gesture-caption${g && !paused ? ' gesture-caption--on' : ''}`} aria-live="polite" data-testid="gesture-caption">
       {g ? GESTURE_WORD[g] : ''}
     </p>
   )

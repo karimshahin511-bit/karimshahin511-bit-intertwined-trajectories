@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { getStage } from '../engine/metrics'
-import { figmaToWorld } from '../engine/stage'
+import { figmaToWorld, liveView, worldToScreen } from '../engine/stage'
 import { subscribeGesture, subscribeKeys } from '../engine/input'
 import { useJourney } from '../state/store'
 
@@ -30,6 +30,16 @@ const recompute = () => {
     capSnapshot = last
     capSubs.forEach((f) => f())
   }
+}
+/**
+ * Where the caption goes on screen (CSS px): just under the most recent visible cue, so the word sits by the
+ * character it is about, not at the bottom of the interface. Written each frame by that cue.
+ */
+export const captionAt = { x: -1, y: -1 }
+const lastCaptionId = () => {
+  let last = -1
+  for (const k of captions.keys()) last = k
+  return last
 }
 /** The gesture of the most recent visible cue (null: none). */
 export function useGestureCaption(): Gesture | null {
@@ -178,13 +188,16 @@ export function GestureCue({ gesture, at, on, dir = { x: 1, y: 0 }, size = 220, 
   )
   useEffect(() => () => mat.dispose(), [mat])
   // the caption follows the cue's visibility
+  const capId = useRef(-1)
   useEffect(() => {
     if (!on) return
     const id = ++capSeq
+    capId.current = id
     captions.set(id, gesture)
     recompute()
     return () => {
       captions.delete(id)
+      capId.current = -1
       recompute()
     }
   }, [on, gesture])
@@ -202,6 +215,13 @@ export function GestureCue({ gesture, at, on, dir = { x: 1, y: 0 }, size = 220, 
     const c = typeof at === 'function' ? at() : at
     const w = figmaToWorld(c.x, c.y, getStage())
     m.position.set(w.x, w.y, 0)
+    if (capId.current >= 0 && capId.current === lastCaptionId()) {
+      // the caption sits just under the cue, in its own place on screen (the camera may have moved)
+      const st0 = getStage()
+      const p = worldToScreen(w.x, w.y, st0)
+      captionAt.x = p.x
+      captionAt.y = p.y + size * 0.42 * st0.scale * liveView.zoom
+    }
     m.scale.set(size, size, 1)
     m.visible = s.op > 0.01
     const u = mat.uniforms
