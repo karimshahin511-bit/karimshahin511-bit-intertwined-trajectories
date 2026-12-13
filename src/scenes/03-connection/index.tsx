@@ -41,7 +41,7 @@ const TIMERS: Partial<Record<Step, Timer<Step>>> = {
   'held-1': [2.5, 'held-2'],
   'held-2': [2.5, 'held-3'],
   woven: [4, 'pulse'],
-  pulse: [2.2, 'woven'],
+  pulse: [4, 'woven'], // time to notice the pulse and answer it
   answered: [3, 'blackhole'],
   loose: [6, 'blackhole'],
   blackhole: [8, 'done'],
