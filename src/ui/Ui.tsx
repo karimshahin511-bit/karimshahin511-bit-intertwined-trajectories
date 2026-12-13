@@ -500,6 +500,22 @@ function useOverlayPresence(kind: 'settings' | 'pause' | null, reduced: boolean)
 
 const GESTURE_WORD = { tap: 'Tap', hold: 'Hold', drag: 'Drag', flick: 'Flick', circle: 'Circle', taps: 'Keep tapping', stroke: 'Stroke', swipe: 'Swipe' } as const
 
+/** A small line icon for the hint pill (stroke 1.6, its moving part animated). */
+function HintIcon({ g }: { g: keyof typeof GESTURE_WORD }) {
+  const p = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
+  const body: Record<keyof typeof GESTURE_WORD, React.ReactNode> = {
+    tap: <><circle cx="9" cy="9" r="2.2" {...p} /><circle className="move" cx="9" cy="9" r="6" {...p} opacity="0.6" /></>,
+    taps: <><circle cx="9" cy="9" r="2.2" {...p} /><circle className="move" cx="9" cy="9" r="5" {...p} opacity="0.6" /><circle cx="9" cy="9" r="7.6" {...p} opacity="0.35" /></>,
+    hold: <><circle cx="9" cy="9" r="2.4" {...p} /><circle className="move" cx="9" cy="9" r="6.5" {...p} strokeDasharray="3 2.4" opacity="0.7" /></>,
+    drag: <><path d="M2 9h11" {...p} opacity="0.6" /><path className="move" d="M12 5l4 4-4 4" {...p} /></>,
+    swipe: <><path d="M1.5 9h12" {...p} opacity="0.5" /><path className="move" d="M12.5 5.5L16 9l-3.5 3.5" {...p} /></>,
+    flick: <><path d="M4 14L13 5" {...p} opacity="0.6" /><path className="move" d="M9 4.5h4.5V9" {...p} /></>,
+    circle: <><path d="M9 2.5a6.5 6.5 0 1 1-6.2 4.5" {...p} opacity="0.7" /><path className="move" d="M1.5 4.5l1.3 2.5 2.6-1" {...p} /></>,
+    stroke: <><path className="move" d="M2.5 9c2-3 4.5-3 6.5 0s4.5 3 6.5 0" {...p} /></>,
+  }
+  return <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">{body[g]}</svg>
+}
+
 /** The word for the gesture the scene is asking for, under its animated cue (polite live region). */
 function GestureCaption() {
   const g = useGestureCaption()
@@ -512,8 +528,8 @@ function GestureCaption() {
       const el = ref.current
       if (el && captionAt.x >= 0) {
         const x = Math.min(window.innerWidth - 80, Math.max(80, captionAt.x))
-        // above the narrative band at the bottom, so the word never sits on the story line
-        const y = Math.min(window.innerHeight - 190, Math.max(60, captionAt.y))
+        // below the narrative line at the top and above "Back to graph", so the hint never sits on the story line
+        const y = Math.min(window.innerHeight - 80, Math.max(220, captionAt.y))
         el.style.left = `${x}px`
         el.style.top = `${y}px`
       }
@@ -524,6 +540,7 @@ function GestureCaption() {
   }, [])
   return (
     <p ref={ref} className={`gesture-caption${g && !paused ? ' gesture-caption--on' : ''}`} aria-live="polite" data-testid="gesture-caption">
+      {g ? <HintIcon g={g} /> : null}
       {g ? GESTURE_WORD[g] : ''}
     </p>
   )

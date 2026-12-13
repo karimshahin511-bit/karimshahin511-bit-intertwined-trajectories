@@ -2,8 +2,8 @@ import { useNarration } from '../scenes/api'
 
 /**
  * One narrative line, announced politely (aria-live). Inter Medium 24 white@0.95 per Figma.
- * Owner review (2026-12-13): at mid-height the line ran over the characters; it now sits in the low band, just above
- * "Back to graph", where the camera never frames a character.
+ * Soft neon noir (owner style brief, 2026-12-13): the line is centred near the top, large and light, fading in from a
+ * soft blur; the characters keep the middle of the frame.
  */
 export function Narrative() {
   const text = useNarration((s) => s.text)
@@ -12,7 +12,7 @@ export function Narrative() {
       <div className="scrim" aria-hidden="true" />
       <p
         className="narrative"
-        style={{ bottom: 'clamp(92px, 12vh, 124px)' }}
+        style={{ top: 'clamp(72px, 11vh, 120px)' }}
         aria-live="polite"
         role="status"
         data-testid="narrative"
