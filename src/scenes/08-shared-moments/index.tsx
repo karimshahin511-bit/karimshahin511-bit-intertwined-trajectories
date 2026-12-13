@@ -94,6 +94,8 @@ function SharedMoments(_props: SceneProps) {
   const [partnerLook, setPartnerLook] = useState<PartnerState>('default')
   const [draw, setDraw] = useState(false)
   const [cue, setCue] = useState(false)
+  /** The lit beads can be grabbed and flung: a flick cue on the last one says so, until the first fling. */
+  const [flickAt, setFlickAt] = useState(-1)
 
   const pet = useBody(world, { id: 'pet', x: PET_HOME.x, y: PET_HOME.y, radius: 80, stiffness: 14, damping: 7, magnet: 0, collide: false })
   const partner = useBody(world, { id: 'partner', x: PARTNER_HOME.x, y: PARTNER_HOME.y, radius: 80, stiffness: 11, damping: 6.5, magnet: 0, collide: false })
@@ -353,6 +355,8 @@ function SharedMoments(_props: SceneProps) {
         st.cueOn = cueNow
         setCue(cueNow)
       }
+      const fl = st.count >= 2 && st.flings === 0 && !st.done && !cueNow ? st.want.lastIndexOf(true) : -1
+      if (fl !== flickAt) setFlickAt(fl)
     }
     if (draw && !st.done) {
       st.drawIdle += dt
@@ -477,6 +481,7 @@ function SharedMoments(_props: SceneProps) {
         <GlowDot key={i} state={{ current: d }} renderOrder={7} />
       ))}
       <GestureCue gesture="tap" at={PET_HOME} on={!draw && phase !== 'consequence' && cue} />
+      <GestureCue gesture="flick" size={170} dir={{ x: 0.4, y: -1 }} at={() => beads[Math.max(0, flickAt)].pos} on={!draw && phase !== 'consequence' && flickAt >= 0} />
       <CommonLight a={() => pet.pos} b={() => partner.pos} />
       <Partner body={partner} size={128} state={partnerLook} handleRef={partnerHandle} />
       <Pet body={pet} size={128} state={petLook} handleRef={petHandle} />
