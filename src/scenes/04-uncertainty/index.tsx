@@ -95,6 +95,7 @@ function Overthinking(_props: SceneProps) {
   )
   // sel / hover / grab: 0..N-1 a disturbance, N + k memory fragment k
   const S = useRef({ t: 0, acts: 0, grab: -1, sel: -1, hover: -1, done: false, first: false, kick: 0, hesT: 0, hes: 0, discovered: false, lastLight: 0, chaos: 1, memTouched: false, idle: 0, letGo: 0 })
+  const presses = useRef<number[]>([])
   // the narrative copy (DOM) in Figma px, refreshed a few times a second: memories keep their bright cores off the text
   const copy = useRef<{ rect: Rect | null; at: number }>({ rect: null, at: -1 })
   const mem = useMemo(() => new MemoryField(createRng(77), { pet: PET_AT, bounds: BOUNDS, rMin: 230, rMax: 400, avoid: () => copy.current.rect, compress: () => getStage().compress }), [])
@@ -223,7 +224,10 @@ function Overthinking(_props: SceneProps) {
       const s = S.current
       if (apiRef.current.paused || s.done) return
       const now = e.t ?? performance.now()
-      if (e.type === 'down') fl.down(e.x, e.y, now)
+      if (e.type === 'down') {
+        fl.down(e.x, e.y, now)
+        presses.current.push(performance.now())
+      }
       else if (e.type === 'move') fl.move(e.x, e.y, now)
       if (e.type === 'down') {
         downAt = { x: e.x, y: e.y }
@@ -388,12 +392,17 @@ function Overthinking(_props: SceneProps) {
     fieldState.tension = 0.5 * s.chaos
     fieldState.mood = 'tense'
     // the heart races with the disorder (camera pulse and lean, heard on every beat)
-    setAnxiety(s.done ? 0.6 : 0.5 + 0.5 * s.chaos)
+    // frantic tapping feeds it (fast, jerky input = high arousal: Gao et al. 2012); slowing down lets it settle
+    const nowMs = performance.now()
+    while (presses.current.length && nowMs - presses.current[0] > 2500) presses.current.shift()
+    const frenzy = Math.min(1, presses.current.length / 8)
+    setAnxiety(Math.min(1, (s.done ? 0.5 : 0.35 + 0.35 * s.chaos) + 0.3 * frenzy))
+    dbgB('frenzy', frenzy)
     fieldState.dim = 0.55 // the backdrop all but gone: only the thoughts' light
     fieldState.shadow = 0.95
     if (s.t - s.lastLight > 0.3) {
       s.lastLight = s.t
-      setRelational({ intensity: 0.5 + 0.45 * s.chaos })
+      setRelational({ intensity: Math.min(1, 0.45 + 0.3 * s.chaos + 0.25 * frenzy) })
     }
     ripples.update(reduced ? dt * 2 : dt)
     // ---- completion
