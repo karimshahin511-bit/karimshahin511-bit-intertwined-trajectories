@@ -160,7 +160,7 @@ Auto continue (on by default, in Settings): a finished scene waits 4 s, goes to 
 | Current page in the menu | label, not a button, glowing | `.nav-here` |
 | Gesture cue | a pale light that performs the gesture (a drag travels, a tap opens a ring, a hold swells, a stroke sweeps side to side), one word under it | `src/characters/GestureCue.tsx` |
 | Hold progress | the light fills while you hold | scenes |
-| Narrative line | one short sentence, lower left | `src/ui/Narrative.tsx` |
+| Narrative line | one short sentence, in the low band just above "Back to graph", never over a character | `src/ui/Narrative.tsx` |
 | About the group | each member as one of the six Pet drawings, a small credit line | `InfoPage` in `src/ui/Ui.tsx` |
 
 ## 8. Characters (`public/assets/characters/`)
@@ -173,9 +173,9 @@ Auto continue (on by default, in Settings): a finished scene waits 4 s, goes to 
 
 ## 9. Gestures
 
-Tap, keep tapping, hold, drag, flick, circle, stroke. They work the same with mouse, touch and pen.
+Tap, keep tapping, hold, drag, flick, circle, stroke, swipe. They work the same with mouse, touch and pen.
 Every cue is drawn where the gesture is done, by the character, and its one word (Tap, Hold, Drag...) sits right under
-it: never at the bottom of the interface.
+it: never at the bottom of the interface, and always above the narrative line.
 Keyboard: Enter or Space acts, Escape pauses or closes, G Graph, N next, R again.
 
 Speed and direction carry the feeling (research notes, 2026-12-13): slow, smooth gestures read as calm and tender;
@@ -190,9 +190,9 @@ weights a gesture by its speed (full up to 650 px/s, a quarter when rushed).
 | Uncertainty | tap, flick; **frantic tapping makes the heart race** |
 | Rejection | keep tapping, hold, drag |
 | Withdrawal | hold, **a slow circle** (a hurried one gathers little light) |
-| Real meeting | drag to meet, then **stroke slowly** back and forth (a still press does nothing, rushed rubbing little; keyboard: hold Space) |
-| Shared moments | tap in rhythm, draw |
-| Ending | drag (scrub) |
+| Real meeting | the new person arrives veiled: **swipe across them** to uncover their light (Arrow Up; it also lifts by itself); drag to meet, then **stroke slowly** back and forth (a still press does nothing, rushed rubbing little; keyboard: hold Space) |
+| Shared moments | tap in rhythm, draw; **flick a lit bead** (a cue shows on the last one until the first fling) |
+| Ending | drag (scrub); at the end, **tap the two lights** and they shine together |
 
 ## 10. The Graph
 
@@ -204,12 +204,25 @@ weights a gesture by its speed (full up to 650 px/s, a quarter when rushed).
 - A faint haze of each episode's light sits behind its part.
 - The meetings are marked by lights.
 - Dust: 90 faint points.
+- Lines are thin, with a chromatic fringe (cool on one edge, warm on the other, `uFringe`), and the nodes are
+  four-point stars (`GlowPoints` with `star`).
+- A line that starts or ends on its own fades in or out gently (`uFadeIn`, `uFadeOut`), never cut off.
 
 ## 11. Sound
 
 Only emotional sound: abstract beds and cues (warmth, tension, a heartbeat, breath, shimmer). The realistic recordings
 of the library (city, crowd, restaurant, party, clocks, keyboard, chatter, notifications, water) are never played:
 `EMOTIONAL` in `src/sound/library.ts` swaps each for a sound of the same feeling, or for silence.
+
+The strong moments take the library's most fitting sounds: the first sight of the other light (*noticing*), their touch
+(*heartbeat boom*), the pulse answered (*moon expanding*), the black hole (*time stopping*), the rejection
+(*stepping back*), the jealousy (*someone else*), the first real meeting under *building up the courage*, the veil
+lifted (*noticing*), the light answering (*lights turning on*), the end (*you were always glowing*).
+
+## Optics
+
+Everything is seen through a soft lens (`src/engine/optics/LensEffect.ts`, after Bloom): a slight blur, film grain
+stronger in the dark, a chromatic split that grows toward the edges. Reduce motion stills the grain.
 
 ## 12. App and security
 
