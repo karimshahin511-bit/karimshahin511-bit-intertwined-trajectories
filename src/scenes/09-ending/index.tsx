@@ -12,6 +12,8 @@ import type { SceneModule, SceneProps } from '../types'
 import { sound } from '../../sound/engine'
 import { CommonLight, GlowDot, clamp01, damp, smooth, useBody, useRewindRef, GlowLayer, dbgB, type QuadState, type ThreadState } from '../kit'
 
+/** How long an arrow must be held before it scrubs continuously (ms, about a keyboard's repeat delay). */
+const HOLD_MS = 500
 const meta = SCENE_META[8]
 
 // scenes.json: positions pos-0..pos-7, end. Pet 312..600 and Partner 1032..744 (frame left) at 96x96.
@@ -56,13 +58,13 @@ function Ending(_props: SceneProps) {
   const partnerDrive = useRef({ x: partnerX(0), y: Y, size: 96, opacity: 0.28 })
   const playhead = useRef<QuadState>({ x: PLAYHEAD_X(0), y: 351, w: 2, h: 394, opacity: 0.18 })
   const handle = useRef<QuadState>({ x: PLAYHEAD_X(0), y: 548, w: 34, h: 34, opacity: 0.55 })
-  const s = useRef({ t: 0, goal: 0, dragging: false, t0: 0, x0: 0, completed: false, idle: 0, grab: 0, handle: false, hOff: 0, key: 0, keyT: 0, prevT: 0, vel: 0, flash: new Float32Array(9), passes: 0, taps: 0 })
+  const s = useRef({ t: 0, goal: 0, dragging: false, t0: 0, x0: 0, completed: false, idle: 0, grab: 0, handle: false, hOff: 0, key: 0, keyT: 0, keyAt: 0, keyGoal: 0, prevT: 0, vel: 0, flash: new Float32Array(9), passes: 0, taps: 0 })
   const petTrail = useRef<ThreadState>({ pts: Array.from({ length: 14 }, () => ({ x: 0, y: 0 })), opacity: 0, width: 3 })
   const partnerTrail = useRef<ThreadState>({ pts: Array.from({ length: 14 }, () => ({ x: 0, y: 0 })), opacity: 0, width: 3 })
 
   // rewind: the playhead and everything it lit; live pointer / key holds are not history
   useRewindRef('s', s, {
-    omit: ['dragging', 'handle', 'hOff', 'key', 'keyT', 't0', 'x0'],
+    omit: ['dragging', 'handle', 'hOff', 'key', 'keyT', 'keyAt', 'keyGoal', 't0', 'x0'],
     after: (st) => {
       const i = Math.round(st.t)
       if (i !== posRef.current) {
@@ -114,7 +116,10 @@ function Ending(_props: SceneProps) {
       const a = apiRef.current
       if (e.type === 'up' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
         const sc = s.current
-        if (sc.key !== 0 && sc.keyT > 0.35) goTo(Math.round(sc.goal)) // a held scrub comes to rest on a moment
+        // a quick press is one step, whatever the frame rate did meanwhile (event time, not frame time)
+        const pressed = (e.t ?? performance.now()) - sc.keyAt
+        if (sc.key !== 0 && pressed < HOLD_MS) goTo(sc.keyGoal)
+        else if (sc.key !== 0 && sc.keyT > 0.35) goTo(Math.round(sc.goal)) // a held scrub comes to rest on a moment
         sc.key = 0
       }
       if (e.type !== 'down' || a.paused) return
@@ -123,6 +128,8 @@ function Ending(_props: SceneProps) {
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         s.current.key = e.key === 'ArrowRight' ? 1 : -1
         s.current.keyT = 0
+        s.current.keyAt = e.t ?? performance.now()
+        s.current.keyGoal = Math.max(0, Math.min(STEPS, cur + s.current.key))
       }
       if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'Enter' || e.key === 'Space') goTo(cur + 1)
       else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'Backspace') goTo(cur - 1)
@@ -158,7 +165,8 @@ function Ending(_props: SceneProps) {
     // holding Left / Right past a short press scrubs continuously
     if (st.key !== 0) {
       st.keyT += dt
-      if (st.keyT > 0.35) goTo(st.goal + st.key * 2.4 * dt)
+      // a hold is told by the clock, like a keyboard's own repeat delay: a slow frame does not turn a press into a scrub
+      if (st.keyT > 0.35 && performance.now() - st.keyAt > HOLD_MS) goTo(st.goal + st.key * 2.4 * dt)
     }
     st.t = reduced ? st.goal : damp(st.t, st.goal, st.dragging ? 14 : 4.2, dt)
     if (Math.abs(st.t - st.goal) < 0.002) st.t = st.goal
