@@ -16,7 +16,7 @@ Minimal on-screen text; the story is told by movement and gesture.
 | `--void` | `#0a0a0c` | page background, app theme colour |
 | `--white` | `#fff` | text of light |
 | `--blue` | `#a9c7e8` | the Pet's resting light, focus ring |
-| `--amber` | `#f2c27a` | the Partner's light (never offered to the Pet) |
+| `--amber` | `#f2c27a` | a warm accent (the Partner is now rose, `#f59ab4`, so it never reads as the Pet's own amber) |
 | `--sheet` | `#141418` | rare solid surface |
 | `--sheet-stroke` | `rgba(255,255,255,.12)` | its edge |
 
@@ -167,12 +167,15 @@ Auto continue (on by default, in Settings): a finished scene waits 4 s, goes to 
 
 - **Pet** (the player): eight original drawings, one per state (`pet-<state>.svg`). The player can draw its outline,
   name it (up to 18 characters) and choose its light.
-- **Partner**: the amber blob (`partner-amber-blob-*.svg`: default, glance, pulse, quiet).
+- **Partner** (the new connection): a rose flower (`partner-rose-flower-*.svg`: default, glance, pulse, quiet), its own
+  shape and colour, so it is never mistaken for the Pet or for the first person.
 - **The Other** (rejection): `other-figure-*.svg`.
 
 ## 9. Gestures
 
 Tap, keep tapping, hold, drag, flick, circle, stroke. They work the same with mouse, touch and pen.
+Every cue is drawn where the gesture is done, by the character, and its one word (Tap, Hold, Drag...) sits right under
+it: never at the bottom of the interface.
 Keyboard: Enter or Space acts, Escape pauses or closes, G Graph, N next, R again.
 
 Speed and direction carry the feeling (research notes, 2026-12-13): slow, smooth gestures read as calm and tender;
@@ -182,7 +185,7 @@ weights a gesture by its speed (full up to 650 px/s, a quarter when rushed).
 | Scene | Main gesture |
 |---|---|
 | Prologue | tap, drag |
-| Curiosity | drag (gently; rushing makes the other wary) |
+| Curiosity | drag (gently; rushing makes the other wary); once met, **tap the other light** to say hello |
 | Connection | tap, hold, drag; **bring two fingers together** (or a trackpad pinch) to hold the two lights, spread them to let go |
 | Uncertainty | tap, flick; **frantic tapping makes the heart race** |
 | Rejection | keep tapping, hold, drag |
@@ -195,11 +198,20 @@ weights a gesture by its speed (full up to 650 px/s, a quarter when rushed).
 
 - Time runs left to right, feeling up (good) and down (bad).
 - Each character is one line of simple light, brightest at its head and dimmer behind, like a shooting star.
+- Two people, two lines: the first person's line (violet) ends at the rejection and drifts away; the new partner's
+  line (rose) starts on its own after the Withdrawal. Nothing joins them. On a new connection the old line steps back
+  to a faint memory.
 - A faint haze of each episode's light sits behind its part.
 - The meetings are marked by lights.
 - Dust: 90 faint points.
 
-## 11. App and security
+## 11. Sound
+
+Only emotional sound: abstract beds and cues (warmth, tension, a heartbeat, breath, shimmer). The realistic recordings
+of the library (city, crowd, restaurant, party, clocks, keyboard, chatter, notifications, water) are never played:
+`EMOTIONAL` in `src/sound/library.ts` swaps each for a sound of the same feeling, or for silence.
+
+## 12. App and security
 
 - **Icon**: the Pet's light on the void (`public/icons/`).
 - **Install**: `public/manifest.webmanifest` (full screen, theme `#0a0a0c`).
