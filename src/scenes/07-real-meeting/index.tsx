@@ -236,7 +236,7 @@ function RealMeeting(_props: SceneProps) {
     const reduced = a.reducedMotion
 
     // the veil over the new person: swiped away, or lifting by itself (quickly once the Pet is on its way)
-    if (st.veil > 0 && !st.sw) st.veil = Math.max(0, st.veil - dt * (p === 'start' ? 0.035 : 0.45))
+    if (st.veil > 0 && !st.sw) st.veil = Math.max(0, st.veil - dt * (p === 'start' ? 0.05 : 0.45))
     if (!st.seen && st.veil < 0.2) {
       st.seen = true
       sound.cue('noticing') // their light, seen for the first time
@@ -247,7 +247,8 @@ function RealMeeting(_props: SceneProps) {
     if (p === 'start' || p === 'alt') {
       if (uLive > 0.1 && (st.grabbed || st.goal > 0)) setPhase('acting')
       else if (p === 'start') {
-        st.idle += dt
+        // hesitation is counted once the new person is seen: the veil is theirs to lift first
+        if (st.veil < 0.3) st.idle += dt
         if (st.idle > 6 && !st.grabbed) setPhase('alt')
       }
     }
