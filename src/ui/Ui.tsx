@@ -498,7 +498,7 @@ function useOverlayPresence(kind: 'settings' | 'pause' | null, reduced: boolean)
   return lingering ? { kind: lastKind, closing: true } : { kind: null, closing: false }
 }
 
-const GESTURE_WORD = { tap: 'Tap', hold: 'Hold', drag: 'Drag', flick: 'Flick', circle: 'Circle', taps: 'Keep tapping', stroke: 'Stroke' } as const
+const GESTURE_WORD = { tap: 'Tap', hold: 'Hold', drag: 'Drag', flick: 'Flick', circle: 'Circle', taps: 'Keep tapping', stroke: 'Stroke', swipe: 'Swipe' } as const
 
 /** The word for the gesture the scene is asking for, under its animated cue (polite live region). */
 function GestureCaption() {
@@ -512,7 +512,8 @@ function GestureCaption() {
       const el = ref.current
       if (el && captionAt.x >= 0) {
         const x = Math.min(window.innerWidth - 80, Math.max(80, captionAt.x))
-        const y = Math.min(window.innerHeight - 60, Math.max(60, captionAt.y))
+        // above the narrative band at the bottom, so the word never sits on the story line
+        const y = Math.min(window.innerHeight - 190, Math.max(60, captionAt.y))
         el.style.left = `${x}px`
         el.style.top = `${y}px`
       }
