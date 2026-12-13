@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber'
 import { GestureCue, Partner, Pet, type PartnerState, type PetState } from '../../characters'
 import { ENDING_COPY, SCENE_META } from '../../data/journey'
 import { fieldState } from '../../engine/field'
+import { framing } from '../../engine/framing'
 import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
 import { usePhysics } from '../../physics'
 import { useScene } from '../api'
@@ -140,6 +141,8 @@ function Ending(_props: SceneProps) {
 
   useEffect(() => {
     fieldState.dim = 0.3
+    // the timeline is scrubbed 1:1 under the finger: the camera stays still here
+    framing.strength = 0
     return () => {
       fieldState.dim = 0
       fieldState.energy = 0
