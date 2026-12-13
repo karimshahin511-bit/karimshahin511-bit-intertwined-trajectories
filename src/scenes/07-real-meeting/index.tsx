@@ -72,7 +72,8 @@ function RealMeeting(_props: SceneProps) {
     // a nervous heart at the first real meeting, calming once they are together
     setAnxiety(p === 'start' ? 0.35 : 0.1)
     // the light answers: the camera comes in on the two of them
-    setShot(p === 'hold' ? { zoom: 1.5, focus: 'pair' } : p === 'consequence' ? { zoom: 1.9, focus: 'pair' } : null)
+    // no shot while the pair is being stroked: the camera must not move them from under the finger
+    setShot(p === 'consequence' ? { zoom: 1.9, focus: 'pair' } : null)
     setPhaseState(p)
     const a = apiRef.current
     a.narrate(meta.narrative[p] ?? meta.narrative.start)

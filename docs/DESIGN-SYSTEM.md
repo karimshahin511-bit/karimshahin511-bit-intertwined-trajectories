@@ -142,7 +142,7 @@ stay between 1× and 4.5×, and end when the scene ends.
 | 03 Connection | the pair, 1.7×, while they are woven together |
 | 05 Rejection | the Pet alone, 3×, in the dark |
 | 06 Withdrawal | the Pet, 4.2×, pulling back to 1× as the light returns |
-| 07 Real meeting | the pair, 1.5× while stroked, 1.9× when their light answers |
+| 07 Real meeting | the pair, 1.9×, once their light answers (never while they are stroked) |
 
 ### Flow
 
