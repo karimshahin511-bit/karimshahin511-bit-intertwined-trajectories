@@ -7,6 +7,7 @@ import { input, subscribeGesture, subscribeKeys } from '../../engine/input'
 import { usePhysics } from '../../physics'
 import { useScene } from '../api'
 import { setShot, type Shot } from '../../engine/framing'
+import { liveView } from '../../engine/stage'
 import { setRelational } from '../../engine/relational'
 import { emitNarrative } from '../../narrative/events'
 import { useSceneBeats } from '../../narrative/useBeat'
@@ -22,6 +23,8 @@ const SHRUNK = { x: 634, y: 405 } // alt (tap): Pet 83.2, curled in
 const HOLD_TOTAL = 8 // acting 4s + acting-2 4s
 const TAP_MAX = 0.28
 const HIT = 170
+/** The Pet's own body, in world units: always pressable, however close the camera is. */
+const PET_R = 55
 /** Seconds of breath one loop traced around the Pet is worth (about four loops bring the light back). */
 const CIRCLE_S = 2
 
@@ -170,8 +173,11 @@ function Withdrawal(_props: SceneProps) {
         traceAdd(trace.step(e.x, e.y) * slowness(v))
       }
       else if (e.type === 'up') down = false
-      if (e.type === 'down' && Math.hypot(e.x - pet.pos.x, e.y - pet.pos.y) <= HIT) press()
-      else if (e.type === 'down' && Math.hypot(e.x - pet.pos.x, e.y - pet.pos.y) > HIT + 90) s.current.farDown = { x: e.x, y: e.y, t: performance.now() }
+      // reach is measured on screen: in a close-up the Pet is big, and the empty space is still the edge of the frame
+      const zoom = Math.max(1, liveView.zoom)
+      const reach = Math.hypot(e.x - pet.pos.x, e.y - pet.pos.y) * zoom
+      if (e.type === 'down' && reach <= Math.max(HIT, PET_R * zoom)) press()
+      else if (e.type === 'down' && reach > Math.max(HIT, PET_R * zoom) + 90) s.current.farDown = { x: e.x, y: e.y, t: performance.now() }
       else if (e.type === 'up') {
         const f = s.current.farDown
         s.current.farDown = null
