@@ -128,6 +128,24 @@ test.describe('scenes 6-9 and the final reveal', () => {
     expect(errors, errors.join('\n')).toEqual([])
   })
 
+  test('07 Real meeting: swiping across the veiled Partner uncovers its light', async ({ page }) => {
+    const errors = watchErrors(page)
+    await gotoScene(page, 7, 'A warm light, already turning toward you.')
+    const meeting = () => page.evaluate(() => (window as unknown as { __IT_B: { meeting: { veil: number; swiped: number; partnerOnScreen: { x: number; y: number } } } }).__IT_B.meeting)
+    const { partnerOnScreen: at } = await meeting()
+    await page.mouse.move(at.x - 120, at.y)
+    await page.mouse.down()
+    for (let i = 0; i < 3; i++) {
+      await page.mouse.move(at.x + 120, at.y + 10, { steps: 2 })
+      await page.mouse.move(at.x - 120, at.y - 10, { steps: 2 })
+    }
+    await page.mouse.up()
+    const m = await meeting()
+    expect(m.swiped).toBeGreaterThan(400)
+    await expect.poll(async () => (await meeting()).veil, { timeout: 10_000 }).toBeLessThan(0.3)
+    expect(errors, errors.join('\n')).toEqual([])
+  })
+
   test('07 Real meeting: keyboard (Right x2, then hold Space)', async ({ page }) => {
     const errors = watchErrors(page)
     await gotoScene(page, 7, 'A warm light, already turning toward you.')

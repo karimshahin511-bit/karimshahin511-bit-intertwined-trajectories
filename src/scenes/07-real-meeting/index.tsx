@@ -42,6 +42,13 @@ const pairOnScreen = (a: { x: number; y: number }, b: { x: number; y: number }) 
   return { x: Math.round(p.x), y: Math.round(p.y) }
 }
 const HIT = 135
+/**
+ * Owner review (2026-12-13): the new person arrives veiled, their light covered. SWIPE across them to uncover it
+ * (screen px of brushing over the Partner that clears the whole veil). Arrow Up clears it from the keyboard; left
+ * alone it lifts by itself, slowly, so no one is stuck.
+ */
+const UNVEIL_PX = 650
+const VEIL_NEAR = 250
 
 const petPath = (u: number) => ({ x: PET0.x + (PET1.x - PET0.x) * u, y: PET0.y + (PET1.y - PET0.y) * u + 37 * Math.sin(Math.PI * u) })
 const partnerPath = (u: number) => ({ x: PA0.x + (PA1.x - PA0.x) * u, y: PA0.y + (PA1.y - PA0.y) * u + 10 * Math.sin(Math.PI * u) })
@@ -94,9 +101,9 @@ function RealMeeting(_props: SceneProps) {
 
   const meter = useMemo(() => new SpeedMeter(), [])
   const light = useRef<QuadState>({ x: 720, y: 377, w: 60, h: 60, opacity: 0 })
-  const s = useRef({ goal: 0, holding: false, hold: 0, idle: 0, level: 0, grabbed: false, prox: 0, near: 0, t: 0, stroking: false, sx: 0, sy: 0, gain: 0, since: -1e9 })
+  const s = useRef({ goal: 0, holding: false, hold: 0, idle: 0, level: 0, grabbed: false, prox: 0, near: 0, t: 0, stroking: false, sx: 0, sy: 0, gain: 0, since: -1e9, veil: 1, sw: false, seen: false, swiped: 0 })
 
-  useRewindRef('s', s, { omit: ['grabbed', 'holding', 'stroking', 'gain'] })
+  useRewindRef('s', s, { omit: ['grabbed', 'holding', 'stroking', 'gain', 'sw'] })
   useRewindRef('light', light)
   useRewindState(
     'phase',
@@ -158,11 +165,22 @@ function RealMeeting(_props: SceneProps) {
       const st = s.current
       const p = phaseRef.current
       if (e.type === 'down') {
+        // a brush that starts on the veiled Partner (not on the Pet) uncovers its light
+        st.sw = st.veil > 0 && Math.hypot(e.x - partner.pos.x, e.y - partner.pos.y) < VEIL_NEAR && Math.hypot(e.x - pet.pos.x, e.y - pet.pos.y) > HIT && !apiRef.current.paused
         st.stroking = (p === 'meet' || p === 'hold') && overPair(e.x, e.y) && !apiRef.current.paused
         st.sx = e.x
         st.sy = e.y
         meter.reset()
         meter.push(e.x, e.y, e.t ?? performance.now())
+      } else if (e.type === 'move' && st.sw) {
+        const step = Math.hypot(e.x - st.sx, e.y - st.sy)
+        st.sx = e.x
+        st.sy = e.y
+        if (step < 400 && Math.hypot(e.x - partner.pos.x, e.y - partner.pos.y) < VEIL_NEAR * 1.4) {
+          st.veil = Math.max(0, st.veil - (step * Math.max(1, liveView.zoom)) / UNVEIL_PX)
+          st.swiped += step
+          st.idle = 0
+        }
       } else if (e.type === 'move' && st.stroking) {
         const step = Math.hypot(e.x - st.sx, e.y - st.sy)
         st.sx = e.x
@@ -178,6 +196,7 @@ function RealMeeting(_props: SceneProps) {
         }
       } else if (e.type === 'up') {
         st.stroking = false
+        st.sw = false
         release()
       }
     })
@@ -186,7 +205,8 @@ function RealMeeting(_props: SceneProps) {
         if (e.key === 'Space') {
           if (phaseRef.current === 'meet' || phaseRef.current === 'hold') press()
           else if (!e.repeat) advance(0.5)
-        } else if (e.key === 'ArrowRight' || (e.key === 'Enter' && !e.repeat)) advance(0.5)
+        } else if (e.key === 'ArrowUp' && s.current.veil > 0) s.current.veil = Math.max(0, s.current.veil - 0.34)
+        else if (e.key === 'ArrowRight' || (e.key === 'Enter' && !e.repeat)) advance(0.5)
         else if (e.key === 'ArrowLeft') advance(-0.5)
       } else if (e.key === 'Space') release()
     })
@@ -214,6 +234,13 @@ function RealMeeting(_props: SceneProps) {
     const st = s.current
     const p = phaseRef.current
     const reduced = a.reducedMotion
+
+    // the veil over the new person: swiped away, or lifting by itself (quickly once the Pet is on its way)
+    if (st.veil > 0 && !st.sw) st.veil = Math.max(0, st.veil - dt * (p === 'start' ? 0.035 : 0.45))
+    if (!st.seen && st.veil < 0.2) {
+      st.seen = true
+      sound.cue('noticing') // their light, seen for the first time
+    }
 
     // live progress of the Pet along the path drives the Partner ("every step is seen, they move too")
     const uLive = st.grabbed ? projectU(pet.pos.x) : Math.max(projectU(pet.pos.x), 0)
@@ -273,21 +300,28 @@ function RealMeeting(_props: SceneProps) {
     L.w = L.h = 60 + 150 * lv
     L.opacity = damp(L.opacity, lv * 0.9, 4, dt)
     fieldState.energy = damp(fieldState.energy, 0.25 + 0.4 * closeness + 0.3 * hp + 0.2 * st.prox, 2, dt)
-    dbgB('meeting', { caress, mid: pairOnScreen(pet.pos, partner.pos), stroke: hp, near: st.near, prox: st.prox, dist, light: L.opacity, partnerY: partner.pos.y, petY: pet.pos.y })
+    dbgB('meeting', { veil: st.veil, swiped: st.swiped, partnerOnScreen: pairOnScreen(partner.pos, partner.pos), caress, mid: pairOnScreen(pet.pos, partner.pos), stroke: hp, near: st.near, prox: st.prox, dist, light: L.opacity, partnerY: partner.pos.y, petY: pet.pos.y })
   })
 
 
   const firstInput = useFirstInputPending()
+  // the swipe cue stays while the veil is still mostly there (a state, so the cue can fade out)
+  const [veiled, setVeiled] = useState(true)
+  useFrame(() => {
+    const v = s.current.veil > 0.3
+    if (v !== veiled) setVeiled(v)
+  })
   // drag the Pet toward the Partner (up and to the right), then stroke the two once they meet (Space: hold)
   const toPartner = { x: PA1.x - PET0.x, y: PA1.y - PET0.y }
   return (
     <>
       <GlowDot state={light} renderOrder={8} />
-      <GestureCue gesture="drag" size={300} at={() => ({ x: pet.pos.x + 190, y: pet.pos.y - 45 })} dir={toPartner} on={(phase === 'start' && firstInput) || phase === 'alt'} />
+      <GestureCue gesture="swipe" size={280} at={() => partner.pos} on={phase === 'start' && veiled} />
+      <GestureCue gesture="drag" size={300} at={() => ({ x: pet.pos.x + 190, y: pet.pos.y - 45 })} dir={toPartner} on={(phase === 'start' && firstInput && !veiled) || phase === 'alt'} />
       <GestureCue gesture="stroke" size={300} at={() => ({ x: (pet.pos.x + partner.pos.x) / 2, y: (pet.pos.y + partner.pos.y) / 2 })} on={phase === 'meet'} />
       {/* a new common light, built with the partner */}
       <CommonLight a={() => pet.pos} b={() => partner.pos} />
-      <Partner body={partner} size={192} state={PARTNER_OF[phase]} />
+      <Partner body={partner} size={192} state={PARTNER_OF[phase]} light={() => 0.2 + 0.8 * (1 - s.current.veil)} />
       <Pet body={pet} size={192} state={PET_OF[phase]} />
     </>
   )

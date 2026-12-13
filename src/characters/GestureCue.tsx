@@ -16,7 +16,8 @@ import { useJourney } from '../state/store'
  * Reduced motion: a still pose of the same gesture.
  */
 /** flick: a quick throw (letting go); circle: loops traced around the target (holding yourself); taps: tap again and again. */
-export type Gesture = 'tap' | 'hold' | 'drag' | 'flick' | 'circle' | 'taps' | 'stroke'
+/** swipe: a quick brush across the target (the drag animation, faster). */
+export type Gesture = 'tap' | 'hold' | 'drag' | 'flick' | 'circle' | 'taps' | 'stroke' | 'swipe'
 
 /* ---------------------------------------------------------------- caption: one word, shown by the UI layer */
 const captions = new Map<number, Gesture>()
@@ -156,8 +157,8 @@ void main(){
   gl_FragColor = vec4(vec3(0.92, 0.95, 1.0), clamp(a, 0.0, 1.0) * uOp);
 }`
 const QUAD = new THREE.PlaneGeometry(1, 1)
-const PERIOD: Record<Gesture, number> = { tap: 1.8, hold: 2.8, drag: 2.0, flick: 1.6, circle: 2.6, taps: 1.9, stroke: 2.4 }
-const KIND: Record<Gesture, number> = { tap: 0, hold: 1, drag: 2, flick: 3, circle: 4, taps: 5, stroke: 6 }
+const PERIOD: Record<Gesture, number> = { tap: 1.8, hold: 2.8, drag: 2.0, flick: 1.6, circle: 2.6, taps: 1.9, stroke: 2.4, swipe: 1.2 }
+const KIND: Record<Gesture, number> = { tap: 0, hold: 1, drag: 2, flick: 3, circle: 4, taps: 5, stroke: 6, swipe: 2 }
 
 export interface GestureCueProps {
   gesture: Gesture
